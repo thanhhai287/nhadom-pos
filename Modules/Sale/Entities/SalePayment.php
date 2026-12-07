@@ -15,6 +15,10 @@ class SalePayment extends Model
 
     protected $guarded = [];
 
+    public ?string $cashbookTypeCode = null;
+    public ?int $cashbookAccountId = null;
+    public ?int $cashbookShiftId = null;
+
     public function sale() {
         return $this->belongsTo(Sale::class, 'sale_id', 'id');
     }

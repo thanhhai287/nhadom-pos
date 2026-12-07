@@ -69,6 +69,11 @@ class PermissionsTableSeeder extends Seeder
             'delete_expenses',
             //Expense Categories
             'access_expense_categories',
+            //Cashbook (T22)
+            'access_cashbook',
+            'create_cash_vouchers',
+            'void_cash_vouchers',
+            'manage_cash_accounts',
             //Customers
             'access_customers',
             'create_customers',

@@ -92,6 +92,18 @@
                                     <td>Tiền mặt hoàn trả hàng bán (-)</td>
                                     <td class="text-right">-{{ format_currency($summary['cash_refunds']) }}</td>
                                 </tr>
+                                @if(($summary['other_cash_in'] ?? 0) > 0)
+                                    <tr>
+                                        <td>Thu tiền mặt khác trong ca (Sổ quỹ +)</td>
+                                        <td class="text-right">{{ format_currency($summary['other_cash_in']) }}</td>
+                                    </tr>
+                                @endif
+                                @if(($summary['other_cash_out'] ?? 0) > 0)
+                                    <tr>
+                                        <td>Chi tiền mặt khác trong ca (Sổ quỹ -)</td>
+                                        <td class="text-right">-{{ format_currency($summary['other_cash_out']) }}</td>
+                                    </tr>
+                                @endif
                                 <tr class="table-info">
                                     <td><strong>Tiền mặt dự kiến cuối ca</strong></td>
                                     <td class="text-right"><strong>{{ format_currency($summary['expected_cash']) }}</strong></td>

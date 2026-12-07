@@ -114,7 +114,15 @@ class CashShiftService
         // Note: SalePayment('Cash') stores net cash collected (= cash_tendered - change_given).
         $cashSalesNetVnd = $byMethod['Cash'];
         $cashTenderedVnd = $cashSalesNetVnd + $changeGivenVnd;
-        $expectedCashVnd = $openingCashVnd + $cashTenderedVnd - $changeGivenVnd - $cashRefundsVnd;
+
+        $cashbookShift = app(\Modules\Cashbook\Services\CashbookService::class)->shiftCashSummary($shift->id);
+        $cashbookCashInVnd = $cashbookShift['cash_in'];
+        $cashbookCashOutVnd = $cashbookShift['cash_out'];
+        $otherCashInVnd = max(0, $cashbookCashInVnd - $cashSalesNetVnd);
+        $otherCashOutVnd = max(0, $cashbookCashOutVnd - $cashRefundsVnd);
+
+        // Expected drawer cash is derived from the Cashbook ledger for this shift
+        $expectedCashVnd = $openingCashVnd + $cashbookCashInVnd - $cashbookCashOutVnd;
 
         $countedCashVnd = $shift->counted_cash !== null ? (int) round($shift->counted_cash) : null;
         $differenceVnd = $shift->difference !== null
@@ -132,6 +140,10 @@ class CashShiftService
             'change_given' => $changeGivenVnd,
             'cash_sales_net' => $cashSalesNetVnd,
             'cash_refunds' => $cashRefundsVnd,
+            'cashbook_cash_in' => $cashbookCashInVnd,
+            'cashbook_cash_out' => $cashbookCashOutVnd,
+            'other_cash_in' => $otherCashInVnd,
+            'other_cash_out' => $otherCashOutVnd,
             'expected_cash' => $shift->status === 'closed' && $shift->expected_cash !== null
                 ? (int) round($shift->expected_cash)
                 : $expectedCashVnd,

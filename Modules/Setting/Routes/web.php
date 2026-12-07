@@ -9,6 +9,8 @@ Route::group(['middleware' => 'auth'], function () {
     Route::patch('/settings/receipt', 'SettingController@updateReceipt')->name('settings.receipt.update');
     // POS & Shift Operation Settings
     Route::patch('/settings/pos', 'SettingController@updatePos')->name('settings.pos.update');
+    // Cashbook Payment Account Mapping Settings
+    Route::patch('/settings/cashbook', 'SettingController@updateCashbook')->name('settings.cashbook.update');
     // General Settings
     Route::get('/settings', 'SettingController@index')->name('settings.index');
     Route::patch('/settings', 'SettingController@update')->name('settings.update');

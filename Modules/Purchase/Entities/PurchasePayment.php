@@ -12,6 +12,10 @@ class PurchasePayment extends Model
 
     protected $guarded = [];
 
+    public ?string $cashbookTypeCode = null;
+    public ?int $cashbookAccountId = null;
+    public ?int $cashbookShiftId = null;
+
     public function purchase() {
         return $this->belongsTo(Purchase::class, 'purchase_id', 'id');
     }

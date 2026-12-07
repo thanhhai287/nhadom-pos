@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use Illuminate\Database\Seeder;
+use Modules\Cashbook\Database\Seeders\CashbookDatabaseSeeder;
 use Modules\Currency\Database\Seeders\CurrencyDatabaseSeeder;
 use Modules\People\Database\Seeders\VietnamAdministrativeSeeder;
 use Modules\People\Database\Seeders\WalkInCustomerSeeder;
@@ -25,6 +26,7 @@ class DatabaseSeeder extends Seeder
         $this->call(SettingDatabaseSeeder::class);
         $this->call(VietnamAdministrativeSeeder::class);
         $this->call(WalkInCustomerSeeder::class);
+        $this->call(CashbookDatabaseSeeder::class);
         $this->call(ProductDatabaseSeeder::class);
     }
 }

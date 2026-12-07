@@ -211,34 +211,27 @@
     </li>
 @endcanany
 
-{{--@can('access_expenses')--}}
-{{--    <li class="c-sidebar-nav-item c-sidebar-nav-dropdown {{ request()->routeIs('expenses.*') || request()->routeIs('expense-categories.*') ? 'c-show' : '' }}">--}}
-{{--        <a class="c-sidebar-nav-link c-sidebar-nav-dropdown-toggle" href="#">--}}
-{{--            <i class="c-sidebar-nav-icon bi bi-wallet2" style="line-height: 1;"></i> Expenses--}}
-{{--        </a>--}}
-{{--        <ul class="c-sidebar-nav-dropdown-items">--}}
-{{--            @can('access_expense_categories')--}}
-{{--                <li class="c-sidebar-nav-item">--}}
-{{--                    <a class="c-sidebar-nav-link {{ request()->routeIs('expense-categories.*') ? 'c-active' : '' }}" href="{{ route('expense-categories.index') }}">--}}
-{{--                        <i class="c-sidebar-nav-icon bi bi-collection" style="line-height: 1;"></i> Categories--}}
-{{--                    </a>--}}
-{{--                </li>--}}
-{{--            @endcan--}}
-{{--            @can('create_expenses')--}}
-{{--                <li class="c-sidebar-nav-item">--}}
-{{--                    <a class="c-sidebar-nav-link {{ request()->routeIs('expenses.create') ? 'c-active' : '' }}" href="{{ route('expenses.create') }}">--}}
-{{--                        <i class="c-sidebar-nav-icon bi bi-journal-plus" style="line-height: 1;"></i> Create Expense--}}
-{{--                    </a>--}}
-{{--                </li>--}}
-{{--            @endcan--}}
-{{--            <li class="c-sidebar-nav-item">--}}
-{{--                <a class="c-sidebar-nav-link {{ request()->routeIs('expenses.index') ? 'c-active' : '' }}" href="{{ route('expenses.index') }}">--}}
-{{--                    <i class="c-sidebar-nav-icon bi bi-journals" style="line-height: 1;"></i> All Expenses--}}
-{{--                </a>--}}
-{{--            </li>--}}
-{{--        </ul>--}}
-{{--    </li>--}}
-{{--@endcan--}}
+@canany(['access_cashbook', 'manage_cash_accounts'])
+    <li class="c-sidebar-nav-item c-sidebar-nav-dropdown {{ request()->routeIs('cashbook.*') ? 'c-show' : '' }}">
+        <a class="c-sidebar-nav-link c-sidebar-nav-dropdown-toggle" href="#">
+            <i class="c-sidebar-nav-icon bi bi-wallet2" style="line-height: 1;"></i> Sổ quỹ
+        </a>
+        <ul class="c-sidebar-nav-dropdown-items">
+            @can('access_cashbook')
+                <li class="c-sidebar-nav-item">
+                    <a class="c-sidebar-nav-link {{ request()->routeIs('cashbook.index') ? 'c-active' : '' }}" href="{{ route('cashbook.index') }}">
+                        <i class="c-sidebar-nav-icon bi bi-journal-text" style="line-height: 1;"></i> Phiếu thu / chi
+                    </a>
+                </li>
+            @endcan
+            <li class="c-sidebar-nav-item">
+                <a class="c-sidebar-nav-link {{ request()->routeIs('cashbook.accounts.*') ? 'c-active' : '' }}" href="{{ route('cashbook.accounts.index') }}">
+                    <i class="c-sidebar-nav-icon bi bi-bank" style="line-height: 1;"></i> Quỹ &amp; Tài khoản
+                </a>
+            </li>
+        </ul>
+    </li>
+@endcanany
 
 @canany(['access_customers', 'access_suppliers'])
     <li class="c-sidebar-nav-item c-sidebar-nav-dropdown {{ request()->routeIs('customers.*') || request()->routeIs('customer-groups.*') || request()->routeIs('suppliers.*') ? 'c-show' : '' }}">

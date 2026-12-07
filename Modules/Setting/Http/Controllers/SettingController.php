@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Log;
 use Modules\Setting\Entities\Setting;
 use Modules\Setting\Http\Requests\StoreSettingsRequest;
 use Modules\Setting\Http\Requests\StoreSmtpSettingsRequest;
+use Modules\Setting\Http\Requests\UpdateCashbookSettingsRequest;
 use Modules\Setting\Http\Requests\UpdatePosSettingsRequest;
 use Modules\Setting\Http\Requests\UpdateReceiptSettingsRequest;
 use Modules\Setting\Http\Requests\UpdateVietQrSettingsRequest;
@@ -22,8 +23,13 @@ class SettingController extends Controller
 
         $settings = Setting::firstOrFail();
         $vietqrBanks = VietQrBankCatalog::all();
+        app(\Modules\Cashbook\Services\CashbookService::class)->ensureDefaultCatalog();
+        $cashAccounts = \Modules\Cashbook\Entities\CashAccount::query()
+            ->where('is_active', true)
+            ->orderBy('id')
+            ->get();
 
-        return view('setting::index', compact('settings', 'vietqrBanks'));
+        return view('setting::index', compact('settings', 'vietqrBanks', 'cashAccounts'));
     }
 
     public function update(StoreSettingsRequest $request)
@@ -124,6 +130,34 @@ class SettingController extends Controller
         cache()->forget('settings');
 
         toast('Đã cập nhật cài đặt vận hành POS, tồn kho & giá vốn!', 'success');
+
+        return redirect()->route('settings.index');
+    }
+
+    public function updateCashbook(UpdateCashbookSettingsRequest $request)
+    {
+        abort_if(Gate::denies('access_settings'), 403);
+
+        $validated = $request->validated();
+
+        Setting::firstOrFail()->update([
+            'cash_account_cash_id' => !empty($validated['cash_account_cash_id'])
+                ? (int) $validated['cash_account_cash_id']
+                : null,
+            'cash_account_bank_transfer_id' => !empty($validated['cash_account_bank_transfer_id'])
+                ? (int) $validated['cash_account_bank_transfer_id']
+                : null,
+            'cash_account_card_id' => !empty($validated['cash_account_card_id'])
+                ? (int) $validated['cash_account_card_id']
+                : null,
+            'cash_account_ewallet_id' => !empty($validated['cash_account_ewallet_id'])
+                ? (int) $validated['cash_account_ewallet_id']
+                : null,
+        ]);
+
+        cache()->forget('settings');
+
+        toast('Đã cập nhật ánh xạ phương thức thanh toán vào Sổ quỹ!', 'success');
 
         return redirect()->route('settings.index');
     }

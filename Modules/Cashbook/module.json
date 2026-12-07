@@ -1,0 +1,13 @@
+{
+    "name": "Cashbook",
+    "alias": "cashbook",
+    "description": "Sổ quỹ thu chi và quản lý dòng tiền cửa hàng",
+    "keywords": ["cashbook", "voucher", "cashflow"],
+    "priority": 0,
+    "providers": [
+        "Modules\\Cashbook\\Providers\\CashbookServiceProvider"
+    ],
+    "aliases": {},
+    "files": [],
+    "requires": []
+}

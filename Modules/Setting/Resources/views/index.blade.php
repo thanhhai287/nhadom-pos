@@ -334,6 +334,51 @@
             </div>
 
             <div class="col-lg-12">
+                <div class="card">
+                    <div class="card-header bg-warning text-dark">
+                        <h5 class="mb-0">Ánh xạ phương thức thanh toán vào Sổ quỹ</h5>
+                    </div>
+                    <div class="card-body">
+                        <form action="{{ route('settings.cashbook.update') }}" method="POST">
+                            @csrf
+                            @method('patch')
+                            <p class="text-muted mb-3">
+                                Chọn quỹ/tài khoản nhận tiền hoặc chi tiền tương ứng khi phát sinh giao dịch bán hàng, nhập hàng, hoàn trả hoặc thu/trả nợ. Nếu để trống, hệ thống tự động chọn quỹ mặc định cùng loại.
+                            </p>
+                            <div class="form-row">
+                                @foreach([
+                                    'cash_account_cash_id' => ['Tiền mặt (Cash)', '-- Mặc định: Quỹ tiền mặt --'],
+                                    'cash_account_bank_transfer_id' => ['Chuyển khoản (Bank Transfer)', '-- Mặc định: Tài khoản ngân hàng --'],
+                                    'cash_account_card_id' => ['Quẹt thẻ (Card)', '-- Mặc định: Tài khoản ngân hàng --'],
+                                    'cash_account_ewallet_id' => ['Ví điện tử (E-Wallet)', '-- Mặc định: Ví điện tử --'],
+                                ] as $fieldName => [$fieldLabel, $placeholder])
+                                    <div class="col-lg-3 col-md-6">
+                                        <div class="form-group">
+                                            <label for="{{ $fieldName }}" class="font-weight-bold">{{ $fieldLabel }}</label>
+                                            <select name="{{ $fieldName }}" id="{{ $fieldName }}" class="form-control">
+                                                <option value="">{{ $placeholder }}</option>
+                                                @foreach($cashAccounts ?? [] as $acc)
+                                                    <option value="{{ $acc->id }}" {{ (int) ($settings->{$fieldName} ?? 0) === (int) $acc->id ? 'selected' : '' }}>
+                                                        {{ $acc->name }} ({{ $acc->type_label }})
+                                                    </option>
+                                                @endforeach
+                                            </select>
+                                        </div>
+                                    </div>
+                                @endforeach
+                            </div>
+
+                            <div class="form-group mb-0">
+                                <button type="submit" class="btn btn-warning font-weight-bold">
+                                    <i class="bi bi-wallet2"></i> Lưu ánh xạ Sổ quỹ
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-12">
                 @if (session()->has('settings_smtp_message'))
                     <div class="alert alert-warning alert-dismissible fade show" role="alert">
                         <div class="alert-body">

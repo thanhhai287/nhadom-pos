@@ -228,6 +228,18 @@
             <span>Hoàn trả hàng tiền mặt (-):</span>
             <span>-{{ format_currency($summary['cash_refunds']) }}</span>
         </div>
+        @if(($summary['other_cash_in'] ?? 0) > 0)
+        <div class="row-line">
+            <span>Thu tiền mặt khác (Sổ quỹ +):</span>
+            <span>{{ format_currency($summary['other_cash_in']) }}</span>
+        </div>
+        @endif
+        @if(($summary['other_cash_out'] ?? 0) > 0)
+        <div class="row-line">
+            <span>Chi tiền mặt khác (Sổ quỹ -):</span>
+            <span>-{{ format_currency($summary['other_cash_out']) }}</span>
+        </div>
+        @endif
         <div class="row-line highlight">
             <span>Tiền mặt dự kiến:</span>
             <span>{{ format_currency($summary['expected_cash']) }}</span>

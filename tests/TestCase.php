@@ -55,6 +55,7 @@ abstract class TestCase extends BaseTestCase
         );
 
         $this->seed(WalkInCustomerSeeder::class);
+        $this->seed(\Modules\Cashbook\Database\Seeders\CashbookDatabaseSeeder::class);
     }
 
     /**

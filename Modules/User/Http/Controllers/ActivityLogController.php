@@ -37,6 +37,10 @@ class ActivityLogController extends Controller
                 'label' => 'Thanh toán đơn bán',
                 'classes' => [SalePayment::class],
             ],
+            'cash_voucher' => [
+                'label' => 'Phiếu thu / chi (Sổ quỹ)',
+                'classes' => [\Modules\Cashbook\Entities\CashVoucher::class],
+            ],
             'customer' => [
                 'label' => 'Khách hàng',
                 'classes' => [Customer::class],
@@ -99,6 +103,10 @@ class ActivityLogController extends Controller
             'payment_status' => 'TT thanh toán',
             'payment_method' => 'Phương thức TT',
             'sale_id' => 'Mã đơn bán',
+            'code' => 'Mã phiếu',
+            'kind' => 'Loại phiếu',
+            'cash_account_id' => 'Mã quỹ',
+            'void_reason' => 'Lý do hủy',
             'note' => 'Ghi chú',
             'name' => 'Tên',
             'email' => 'Email',
