@@ -101,6 +101,7 @@ class PosCheckoutController extends Controller
         return response()->json([
             'sale_id' => $sale->id,
             'reference' => $sale->reference,
+            'payment_ref' => $sale->payment_ref,
             'total' => $total,
             'paid' => $paid,
             'change' => $change,

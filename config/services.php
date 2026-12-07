@@ -30,4 +30,25 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    'bank_webhook' => [
+        'polling_enabled' => (bool) env('BANK_WEBHOOK_POLLING_ENABLED', false),
+        'providers' => [
+            'hmac' => [
+                'secret' => env('BANK_WEBHOOK_HMAC_SECRET'),
+                'api_key' => env('BANK_WEBHOOK_API_KEY'),
+            ],
+            'sepay' => [
+                'secret' => env('SEPAY_WEBHOOK_SECRET'),
+                'api_key' => env('SEPAY_WEBHOOK_API_KEY'),
+            ],
+            'casso' => [
+                'secret' => env('CASSO_WEBHOOK_SECRET'),
+                'api_key' => env('CASSO_SECURE_TOKEN'),
+            ],
+            'payos' => [
+                'secret' => env('PAYOS_CHECKSUM_KEY'),
+            ],
+        ],
+    ],
+
 ];

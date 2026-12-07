@@ -13,12 +13,20 @@ class Sale extends Model
 
     protected $guarded = [];
 
+    protected $casts = [
+        'bank_confirmed_at' => 'datetime',
+    ];
+
     public function saleDetails() {
         return $this->hasMany(SaleDetails::class, 'sale_id', 'id');
     }
 
     public function salePayments() {
         return $this->hasMany(SalePayment::class, 'sale_id', 'id');
+    }
+
+    public function bankTransactions() {
+        return $this->hasMany(BankTransaction::class, 'matched_sale_id', 'id');
     }
 
     public static function boot() {

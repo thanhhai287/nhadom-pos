@@ -1,15 +1,9 @@
 <?php
 
-/*
-|--------------------------------------------------------------------------
-| Web Routes
-|--------------------------------------------------------------------------
-|
-| Here is where you can register web routes for your application. These
-| routes are loaded by the RouteServiceProvider within a group which
-| contains the "web" middleware group. Now create something great!
-|
-*/
+// Public signed bank webhook endpoint (exempt from auth and CSRF, rate-limited)
+Route::post('/webhooks/bank/{provider}', 'BankWebhookController@handle')
+    ->middleware('throttle:60,1')
+    ->name('webhooks.bank.handle');
 
 Route::group(['middleware' => 'auth'], function () {
 
@@ -19,6 +13,8 @@ Route::group(['middleware' => 'auth'], function () {
     Route::get('/app/pos/products', 'PosCatalogController@products')->name('app.pos.products');
     Route::get('/app/pos/categories', 'PosCatalogController@categories')->name('app.pos.categories');
     Route::post('/app/pos/checkout', 'PosCheckoutController@store')->name('app.pos.checkout');
+    Route::get('/app/pos/payment-status/{paymentRef}', 'BankWebhookController@paymentStatus')->name('app.pos.payment-status');
+
     //Generate PDF
     Route::get('/sales/pdf/{id}', function ($id) {
         $sale = \Modules\Sale\Entities\Sale::findOrFail($id);
@@ -60,6 +56,3 @@ Route::group(['middleware' => 'auth'], function () {
     // @deprecated Use route('app.pos.checkout') (POST /app/pos/checkout) instead.
     Route::post('/store-sale', 'PosCheckoutController@storeLegacy')->name('store-sale');
 });
-
-
-

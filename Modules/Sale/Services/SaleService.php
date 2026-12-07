@@ -321,6 +321,7 @@ class SaleService
                 }
 
                 $paymentMethodLabel = $this->resolvePrimaryPaymentLabel($paymentEntries, $dueVnd);
+                $paymentRef = make_pos_payment_ref($clientUuid);
                 $nowFormatted = now()->format('Y-m-d H:i:s');
 
                 $orderNote = isset($data['note']) ? trim((string) $data['note']) : null;
@@ -331,6 +332,7 @@ class SaleService
                 $sale = Sale::create([
                     'date' => $nowFormatted,
                     'client_uuid' => $clientUuid,
+                    'payment_ref' => $paymentRef,
                     'customer_id' => $customer->id,
                     'customer_name' => $customer->customer_name,
                     'tax_percentage' => 0,
@@ -387,7 +389,13 @@ class SaleService
                     }
                 }
 
-                return $sale;
+                $bankTransferPaidVnd = collect($paymentEntries)
+                    ->where('method', 'bank_transfer')
+                    ->sum('amount');
+
+                app(BankReconciliationService::class)->reconcilePreArrivedForSale($sale, (int) $bankTransferPaidVnd);
+
+                return $sale->fresh();
             });
         } catch (QueryException $e) {
             if ($clientUuid !== null) {

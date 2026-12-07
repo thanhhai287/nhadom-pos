@@ -2,8 +2,6 @@
 
 namespace Modules\Setting\Http\Controllers;
 
-use Illuminate\Contracts\Support\Renderable;
-use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Gate;
@@ -11,20 +9,25 @@ use Illuminate\Support\Facades\Log;
 use Modules\Setting\Entities\Setting;
 use Modules\Setting\Http\Requests\StoreSettingsRequest;
 use Modules\Setting\Http\Requests\StoreSmtpSettingsRequest;
+use Modules\Setting\Http\Requests\UpdateVietQrSettingsRequest;
+use Modules\Setting\Support\VietQrBankCatalog;
 
 class SettingController extends Controller
 {
-
-    public function index() {
+    public function index()
+    {
         abort_if(Gate::denies('access_settings'), 403);
 
         $settings = Setting::firstOrFail();
+        $vietqrBanks = VietQrBankCatalog::all();
 
-        return view('setting::index', compact('settings'));
+        return view('setting::index', compact('settings', 'vietqrBanks'));
     }
 
+    public function update(StoreSettingsRequest $request)
+    {
+        abort_if(Gate::denies('access_settings'), 403);
 
-    public function update(StoreSettingsRequest $request) {
         Setting::firstOrFail()->update([
             'company_name' => $request->company_name,
             'company_email' => $request->company_email,
@@ -37,13 +40,48 @@ class SettingController extends Controller
 
         cache()->forget('settings');
 
-        toast('Settings Updated!', 'info');
+        toast('Đã lưu cài đặt cửa hàng!', 'info');
 
         return redirect()->route('settings.index');
     }
 
+    public function updateVietQr(UpdateVietQrSettingsRequest $request)
+    {
+        abort_if(Gate::denies('access_settings'), 403);
 
-    public function updateSmtp(StoreSmtpSettingsRequest $request) {
+        $validated = $request->validated();
+        $bankBin = !empty($validated['bank_bin']) ? trim((string) $validated['bank_bin']) : null;
+        $matchedBank = VietQrBankCatalog::findByBin($bankBin);
+        $bankShortName = $matchedBank ? (string) ($matchedBank['shortName'] ?? $matchedBank['code'] ?? '') : null;
+
+        $cleanAccountNo = !empty($validated['bank_account_no'])
+            ? (preg_replace('/[^A-Za-z0-9]/', '', (string) $validated['bank_account_no']) ?: null)
+            : null;
+
+        $normalizedAccountName = !empty($validated['bank_account_name'])
+            ? (normalize_vietqr_account_name((string) $validated['bank_account_name']) ?: null)
+            : null;
+
+        Setting::firstOrFail()->update([
+            'vietqr_enabled' => $request->boolean('vietqr_enabled'),
+            'bank_bin' => $bankBin,
+            'bank_short_name' => $bankShortName,
+            'bank_account_no' => $cleanAccountNo,
+            'bank_account_name' => $normalizedAccountName,
+            'vietqr_template' => !empty($validated['vietqr_template']) ? (string) $validated['vietqr_template'] : 'compact2',
+        ]);
+
+        cache()->forget('settings');
+
+        toast('Đã cập nhật cài đặt tài khoản nhận tiền VietQR!', 'success');
+
+        return redirect()->route('settings.index');
+    }
+
+    public function updateSmtp(StoreSmtpSettingsRequest $request)
+    {
+        abort_if(Gate::denies('access_settings'), 403);
+
         $toReplace = array(
             'MAIL_MAILER='.env('MAIL_HOST'),
             'MAIL_HOST="'.env('MAIL_HOST').'"',
@@ -69,10 +107,10 @@ class SettingController extends Controller
             file_put_contents(base_path('.env'), str_replace($toReplace, $replaceWith, file_get_contents(base_path('.env'))));
             Artisan::call('cache:clear');
 
-            toast('Mail Settings Updated!', 'info');
+            toast('Đã cập nhật cấu hình gửi email!', 'info');
         } catch (\Exception $exception) {
             Log::error($exception);
-            session()->flash('settings_smtp_message', 'Something Went Wrong!');
+            session()->flash('settings_smtp_message', 'Không thể cập nhật cấu hình gửi email!');
         }
 
         return redirect()->route('settings.index');

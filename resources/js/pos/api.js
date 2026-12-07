@@ -96,6 +96,15 @@ export async function fetchPosWards(provinceCode, baseUrl = '/app/pos/locations/
     return unwrapListPayload(response.data);
 }
 
+export async function fetchPosPaymentStatus(paymentRef, amountVnd = null, baseUrl = '/app/pos/payment-status') {
+    const params = {};
+    if (amountVnd !== null && amountVnd !== undefined) {
+        params.amount = Math.max(0, Math.round(Number(amountVnd) || 0));
+    }
+    const response = await posHttp.get(`${baseUrl}/${encodeURIComponent(paymentRef)}`, { params });
+    return response.data;
+}
+
 export function extractApiError(
     error,
     fallbackMessage = 'Không thể hoàn tất thanh toán. Vui lòng kiểm tra lại thông tin và thử lại.'

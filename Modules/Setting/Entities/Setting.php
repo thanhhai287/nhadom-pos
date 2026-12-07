@@ -14,6 +14,7 @@ class Setting extends Model
 
     protected $casts = [
         'allow_negative_stock' => 'boolean',
+        'vietqr_enabled' => 'boolean',
     ];
 
     protected $with = ['currency'];

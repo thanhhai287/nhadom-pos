@@ -159,6 +159,17 @@
                     </div>
                 </template>
 
+                <VietQrBox
+                    v-if="bankTransferAmount > 0 && vietqrConfig"
+                    :config="vietqrConfig"
+                    :amount="bankTransferAmount"
+                    :payment-ref="paymentRef"
+                    :disabled="!canConfirmCheckout || isSubmitting"
+                    :is-polling="isPollingWebhook"
+                    :webhook-confirmed="webhookConfirmed"
+                    @confirm-received="emit('confirm')"
+                />
+
                 <slot name="vietqr"></slot>
 
                 <div v-if="hasCashMethod && quickCashSuggestions.length > 0" class="pos-quick-cash">
@@ -226,6 +237,7 @@
 <script setup>
 import { computed } from 'vue';
 import { formatNumber, formatPrice, parseMoney } from '../composables/useMoney';
+import VietQrBox from './VietQrBox.vue';
 
 const paymentMethodOptions = [
     { value: 'cash', label: 'Tiền mặt' },
@@ -291,6 +303,22 @@ const props = defineProps({
         type: Boolean,
         default: false,
     },
+    vietqrConfig: {
+        type: Object,
+        default: null,
+    },
+    paymentRef: {
+        type: String,
+        default: '',
+    },
+    isPollingWebhook: {
+        type: Boolean,
+        default: false,
+    },
+    webhookConfirmed: {
+        type: Boolean,
+        default: false,
+    },
     isSubmitting: {
         type: Boolean,
         default: false,
@@ -341,6 +369,12 @@ const cashAmount = computed(() =>
 const nonCashAmount = computed(() =>
     normalizedRows.value
         .filter((row) => row.method !== 'cash')
+        .reduce((sum, row) => sum + row.amount, 0)
+);
+
+const bankTransferAmount = computed(() =>
+    normalizedRows.value
+        .filter((row) => row.method === 'bank_transfer')
         .reduce((sum, row) => sum + row.amount, 0)
 );
 

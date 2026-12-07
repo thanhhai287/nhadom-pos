@@ -312,6 +312,14 @@
     </li>
 @endcan
 
+@can('access_settings')
+    <li class="c-sidebar-nav-item">
+        <a class="c-sidebar-nav-link {{ request()->routeIs('settings*') ? 'c-active' : '' }}" href="{{ route('settings.index') }}">
+            <i class="c-sidebar-nav-icon bi bi-sliders" style="line-height: 1;"></i> Cài đặt hệ thống
+        </a>
+    </li>
+@endcan
+
 {{--@can('access_currencies|access_settings')--}}
 {{--    <li class="c-sidebar-nav-item c-sidebar-nav-dropdown {{ request()->routeIs('currencies*') || request()->routeIs('units*') ? 'c-show' : '' }}">--}}
 {{--        <a class="c-sidebar-nav-link c-sidebar-nav-dropdown-toggle" href="#">--}}

@@ -1,5 +1,7 @@
 <?php
 
+use Illuminate\Support\Str;
+
 if (!function_exists('settings')) {
     function settings() {
         $settings = cache()->remember('settings', 24*60, function () {
@@ -53,5 +55,99 @@ if (!function_exists('array_merge_numeric_values')) {
         }
 
         return $merged;
+    }
+}
+
+if (!function_exists('normalize_vietqr_account_name')) {
+    function normalize_vietqr_account_name(?string $name): string
+    {
+        if ($name === null || trim($name) === '') {
+            return '';
+        }
+
+        $ascii = Str::upper(Str::ascii($name));
+        $cleaned = preg_replace('/[^A-Z0-9 ]/', ' ', $ascii) ?? '';
+        $collapsed = preg_replace('/\s+/', ' ', trim($cleaned)) ?? '';
+
+        return $collapsed;
+    }
+}
+
+if (!function_exists('sanitize_vietqr_add_info')) {
+    function sanitize_vietqr_add_info(?string $addInfo): string
+    {
+        if ($addInfo === null || trim($addInfo) === '') {
+            return '';
+        }
+
+        $ascii = Str::ascii($addInfo);
+        $cleaned = preg_replace('/[^A-Za-z0-9 ]/', ' ', $ascii) ?? '';
+        $collapsed = preg_replace('/\s+/', ' ', trim($cleaned)) ?? '';
+
+        return trim(substr($collapsed, 0, 25));
+    }
+}
+
+if (!function_exists('make_pos_payment_ref')) {
+    function make_pos_payment_ref(?string $clientUuid): ?string
+    {
+        if ($clientUuid === null || trim($clientUuid) === '') {
+            return null;
+        }
+
+        $alnum = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $clientUuid) ?? '');
+        if ($alnum === '') {
+            return null;
+        }
+
+        return 'ND' . substr($alnum, 0, 8);
+    }
+}
+
+if (!function_exists('vietqr_image_url')) {
+    function vietqr_image_url(int $amountVnd, string $addInfo, ?array $account = null): ?string
+    {
+        if ($account === null) {
+            $s = settings();
+            $enabled = (bool) ($s->vietqr_enabled ?? true);
+            $bin = trim((string) ($s->bank_bin ?? ''));
+            $accountNo = preg_replace('/[^A-Za-z0-9]/', '', (string) ($s->bank_account_no ?? '')) ?? '';
+            $accountName = normalize_vietqr_account_name((string) ($s->bank_account_name ?? ''));
+            $template = trim((string) ($s->vietqr_template ?: 'compact2')) ?: 'compact2';
+        } else {
+            $enabled = array_key_exists('enabled', $account)
+                ? (bool) $account['enabled']
+                : (array_key_exists('vietqr_enabled', $account) ? (bool) $account['vietqr_enabled'] : true);
+            $bin = trim((string) ($account['bin'] ?? $account['bank_bin'] ?? ''));
+            $accountNo = preg_replace('/[^A-Za-z0-9]/', '', (string) ($account['account_no'] ?? $account['bank_account_no'] ?? '')) ?? '';
+            $accountName = normalize_vietqr_account_name((string) ($account['account_name'] ?? $account['bank_account_name'] ?? ''));
+            $template = trim((string) ($account['template'] ?? $account['vietqr_template'] ?? 'compact2')) ?: 'compact2';
+        }
+
+        if (!$enabled || $bin === '' || $accountNo === '') {
+            return null;
+        }
+
+        $safeAmount = max(0, $amountVnd);
+        $safeAddInfo = sanitize_vietqr_add_info($addInfo);
+
+        $queryParams = [
+            'amount' => $safeAmount,
+            'addInfo' => $safeAddInfo,
+        ];
+
+        if ($accountName !== '') {
+            $queryParams['accountName'] = $accountName;
+        }
+
+        $queryString = http_build_query($queryParams, '', '&', PHP_QUERY_RFC3986);
+
+        return sprintf(
+            'https://img.vietqr.io/image/%s-%s-%s.png?%s',
+            rawurlencode($bin),
+            rawurlencode($accountNo),
+            rawurlencode($template),
+            $queryString
+        );
     }
 }

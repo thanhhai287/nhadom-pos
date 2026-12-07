@@ -1827,3 +1827,131 @@
 .pos-payment-success__row.is-shortfall {
     color: var(--pos-danger);
 }
+
+/* T13 — Dynamic VietQR Box on CheckoutModal */
+.pos-vietqr {
+    margin-top: 0.85rem;
+    padding: 0.75rem 0.9rem;
+    border-radius: var(--pos-radius-md);
+    border: 1px solid var(--pos-accent);
+    background: var(--pos-accent-soft);
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+}
+
+.pos-vietqr__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+}
+
+.pos-vietqr__badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-weight: 700;
+    color: var(--pos-accent);
+    font-size: 0.92rem;
+}
+
+.pos-vietqr__status {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    font-size: 0.82rem;
+    font-weight: 600;
+}
+
+.pos-vietqr__status.is-confirmed {
+    color: var(--pos-primary);
+}
+
+.pos-vietqr__status.is-polling {
+    color: var(--pos-text-muted);
+}
+
+.pos-vietqr__content {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    flex-wrap: wrap;
+}
+
+.pos-vietqr__qr-wrap {
+    flex: 0 0 auto;
+    background: #ffffff;
+    padding: 0.4rem;
+    border-radius: var(--pos-radius-sm);
+    border: 1px solid var(--pos-border);
+}
+
+.pos-vietqr__qr-img {
+    display: block;
+    width: 156px;
+    height: auto;
+    max-height: 196px;
+    object-fit: contain;
+}
+
+.pos-vietqr__fallback {
+    width: 100%;
+    padding: 0.5rem 0.65rem;
+    border-radius: var(--pos-radius-sm);
+    background: #ffffff;
+    border: 1px dashed var(--pos-accent);
+}
+
+.pos-vietqr__fallback-title {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.84rem;
+    font-weight: 600;
+    color: var(--pos-accent);
+}
+
+.pos-vietqr__details {
+    flex: 1 1 180px;
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    font-size: 0.88rem;
+}
+
+.pos-vietqr__detail-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+
+.pos-vietqr__mono,
+.pos-vietqr__ref {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    letter-spacing: 0.03em;
+}
+
+.pos-vietqr__amount {
+    color: var(--pos-primary);
+    font-size: 0.96rem;
+}
+
+.pos-vietqr__ref {
+    background: #ffffff;
+    padding: 0.1rem 0.45rem;
+    border-radius: 4px;
+    border: 1px solid var(--pos-border);
+    color: var(--pos-accent);
+}
+
+.pos-vietqr__actions {
+    display: flex;
+    justify-content: flex-end;
+}
+
+.pos-app .pos-vietqr__confirm-btn {
+    width: 100%;
+}

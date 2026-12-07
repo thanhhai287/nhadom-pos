@@ -139,6 +139,10 @@
             :quick-cash-suggestions="quickCashSuggestions"
             :can-sell-on-credit="canSellOnCredit"
             :sell-on-credit="sellOnCredit"
+            :vietqr-config="resolvedVietqrConfig"
+            :payment-ref="currentPaymentRef"
+            :is-polling-webhook="isPollingWebhook"
+            :webhook-confirmed="webhookConfirmed"
             :is-submitting="isSubmitting"
             :error="checkoutError"
             @close="closeCheckout"
@@ -231,10 +235,11 @@
 
 <script setup>
 import html2canvas from 'html2canvas';
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import {
     extractApiError,
     fetchPosCategories,
+    fetchPosPaymentStatus,
     fetchPosProducts,
     submitPosCheckout,
 } from './api';
@@ -256,6 +261,7 @@ import { buildQuickCashSuggestions, formatPrice } from './composables/useMoney';
 import { MAX_POS_TABS, useOrderTabs } from './composables/useOrderTabs';
 import { findProductByExactCode, matchesProductQuery } from './composables/useProductSearch';
 import { playBeep, vibrateSuccess } from './composables/useSound';
+import { makePaymentRefFromUuid } from './composables/useVietQr';
 
 const props = defineProps({
     products_url: {
@@ -302,6 +308,22 @@ const props = defineProps({
         type: Array,
         default: () => [],
     },
+    vietqr_config: {
+        type: Object,
+        default: null,
+    },
+    vietqrConfig: {
+        type: Object,
+        default: null,
+    },
+    payment_status_base_url: {
+        type: String,
+        default: '',
+    },
+    paymentStatusBaseUrl: {
+        type: String,
+        default: '',
+    },
 });
 
 const resolvedProductsUrl = computed(() => props.productsUrl || props.products_url || '/app/pos/products');
@@ -311,6 +333,10 @@ const resolvedProvincesUrl = computed(
     () => props.provincesUrl || props.provinces_url || '/app/pos/locations/provinces'
 );
 const resolvedCheckoutUrl = computed(() => props.saleStore || props.sale_store || '/app/pos/checkout');
+const resolvedPaymentStatusBaseUrl = computed(
+    () => props.paymentStatusBaseUrl || props.payment_status_base_url || '/app/pos/payment-status'
+);
+const resolvedVietqrConfig = computed(() => props.vietqrConfig || props.vietqr_config || null);
 
 const canDiscount = computed(
     () => Array.isArray(props.permissions) && props.permissions.includes('pos_discount')
@@ -383,6 +409,19 @@ const isSubmitting = ref(false);
 const checkoutError = ref('');
 const completedSale = ref(null);
 const copyFeedback = ref('');
+const isPollingWebhook = ref(false);
+const webhookConfirmed = ref(false);
+let webhookPollTimer = null;
+let webhookPollStartedAt = 0;
+const WEBHOOK_POLL_INTERVAL_MS = 3000;
+const WEBHOOK_POLL_MAX_MS = 5 * 60 * 1000;
+
+const currentPaymentRef = computed(() => makePaymentRefFromUuid(activeTab.value?.client_uuid || ''));
+const bankTransferPaymentTotal = computed(() =>
+    paymentRows.value
+        .filter((row) => row.method === 'bank_transfer')
+        .reduce((sum, row) => sum + Math.max(0, Math.round(Number(row.amount) || 0)), 0)
+);
 
 const toasts = ref([]);
 let nextToastId = 1;
@@ -665,6 +704,63 @@ function handleSelectQuickCash(amount) {
     }
 }
 
+function stopWebhookPolling() {
+    if (webhookPollTimer !== null) {
+        clearInterval(webhookPollTimer);
+        webhookPollTimer = null;
+    }
+    isPollingWebhook.value = false;
+}
+
+function startWebhookPollingIfApplicable() {
+    stopWebhookPolling();
+
+    if (
+        !isShowCheckout.value ||
+        !resolvedVietqrConfig.value?.webhook_polling_enabled ||
+        bankTransferPaymentTotal.value <= 0 ||
+        !currentPaymentRef.value
+    ) {
+        return;
+    }
+
+    isPollingWebhook.value = true;
+    webhookPollStartedAt = Date.now();
+
+    webhookPollTimer = setInterval(async () => {
+        if (Date.now() - webhookPollStartedAt > WEBHOOK_POLL_MAX_MS || !isShowCheckout.value) {
+            stopWebhookPolling();
+            return;
+        }
+
+        try {
+            const status = await fetchPosPaymentStatus(
+                currentPaymentRef.value,
+                bankTransferPaymentTotal.value,
+                resolvedPaymentStatusBaseUrl.value
+            );
+            if (status && status.received) {
+                webhookConfirmed.value = true;
+                stopWebhookPolling();
+                pushToast('Đã nhận được chuyển khoản ngân hàng tự động!', 'info');
+            }
+        } catch (err) {
+            // Keep polling quietly on transient error until timeout
+        }
+    }, WEBHOOK_POLL_INTERVAL_MS);
+}
+
+watch(
+    [isShowCheckout, bankTransferPaymentTotal, currentPaymentRef],
+    () => {
+        if (!isShowCheckout.value) {
+            stopWebhookPolling();
+            return;
+        }
+        startWebhookPollingIfApplicable();
+    }
+);
+
 function openCheckout() {
     if (items.value.length === 0) {
         return;
@@ -674,6 +770,7 @@ function openCheckout() {
         return;
     }
     checkoutError.value = '';
+    webhookConfirmed.value = false;
     resetPaymentRowsToTotal();
     isMobileCartOpen.value = false;
     searchRef.value?.closeDropdown?.();
@@ -684,6 +781,7 @@ function closeCheckout() {
     if (isSubmitting.value) {
         return;
     }
+    stopWebhookPolling();
     checkoutError.value = '';
     isShowCheckout.value = false;
 }
@@ -982,6 +1080,7 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+    stopWebhookPolling();
     window.removeEventListener('keydown', handleGlobalKeydown);
 });
 </script>

@@ -18,7 +18,9 @@
                 customers-url="{{ route('app.pos.customers.index', [], false) }}"
                 provinces-url="{{ route('app.pos.locations.provinces', [], false) }}"
                 sale-store="{{ route('app.pos.checkout', [], false) }}"
+                payment-status-base-url="/app/pos/payment-status"
                 :permissions='@json($posPermissions ?? [])'
+                :vietqr-config='@json($vietqrConfig ?? [])'
             ></pos-app>
         </div>
     </div>

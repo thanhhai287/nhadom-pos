@@ -28,7 +28,18 @@ class PosController extends Controller
             Gate::allows('pos_sell_on_credit') ? 'pos_sell_on_credit' : null,
         ]));
 
-        return view('sale::pos.index', compact('posPermissions'));
+        $s = settings();
+        $vietqrConfig = [
+            'enabled' => (bool) ($s->vietqr_enabled ?? true),
+            'bank_bin' => (string) ($s->bank_bin ?? ''),
+            'bank_short_name' => (string) ($s->bank_short_name ?? ''),
+            'bank_account_no' => (string) ($s->bank_account_no ?? ''),
+            'bank_account_name' => (string) ($s->bank_account_name ?? ''),
+            'template' => (string) ($s->vietqr_template ?: 'compact2'),
+            'webhook_polling_enabled' => (bool) config('services.bank_webhook.polling_enabled', false),
+        ];
+
+        return view('sale::pos.index', compact('posPermissions', 'vietqrConfig'));
     }
 
 
