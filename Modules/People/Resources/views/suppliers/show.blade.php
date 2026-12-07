@@ -1,12 +1,12 @@
 @extends('layouts.app')
 
-@section('title', 'Supplier Details')
+@section('title', 'Chi tiết nhà cung cấp')
 
 @section('breadcrumb')
     <ol class="breadcrumb border-0 m-0">
-        <li class="breadcrumb-item"><a href="{{ route('home') }}">Home</a></li>
-        <li class="breadcrumb-item"><a href="{{ route('suppliers.index') }}">Suppliers</a></li>
-        <li class="breadcrumb-item active">Details</li>
+        <li class="breadcrumb-item"><a href="{{ route('home') }}">Trang chủ</a></li>
+        <li class="breadcrumb-item"><a href="{{ route('suppliers.index') }}">Nhà cung cấp</a></li>
+        <li class="breadcrumb-item active">Chi tiết</li>
     </ol>
 @endsection
 
@@ -19,28 +19,32 @@
                         <div class="table-responsive">
                             <table class="table table-bordered">
                                 <tr>
-                                    <th>Supplier Name</th>
+                                    <th>Tên nhà cung cấp</th>
                                     <td>{{ $supplier->supplier_name }}</td>
                                 </tr>
                                 <tr>
-                                    <th>Supplier Email</th>
-                                    <td>{{ $supplier->supplier_email }}</td>
-                                </tr>
-                                <tr>
-                                    <th>Supplier Phone</th>
+                                    <th>Số điện thoại</th>
                                     <td>{{ $supplier->supplier_phone }}</td>
                                 </tr>
                                 <tr>
-                                    <th>City</th>
-                                    <td>{{ $supplier->city }}</td>
+                                    <th>Email</th>
+                                    <td>{{ $supplier->supplier_email ?: '—' }}</td>
                                 </tr>
                                 <tr>
-                                    <th>Country</th>
-                                    <td>{{ $supplier->country }}</td>
+                                    <th>Tỉnh / Thành phố</th>
+                                    <td>{{ $supplier->province?->name ?? $supplier->city ?? '—' }}</td>
                                 </tr>
                                 <tr>
-                                    <th>Address</th>
-                                    <td>{{ $supplier->address }}</td>
+                                    <th>Xã / Phường / Đặc khu</th>
+                                    <td>{{ $supplier->ward?->name ?? '—' }}</td>
+                                </tr>
+                                <tr>
+                                    <th>Số nhà, tên đường</th>
+                                    <td>{{ $supplier->address ?: '—' }}</td>
+                                </tr>
+                                <tr>
+                                    <th>Ghi chú</th>
+                                    <td>{{ $supplier->note ?: '—' }}</td>
                                 </tr>
                             </table>
                         </div>
@@ -50,4 +54,3 @@
         </div>
     </div>
 @endsection
-

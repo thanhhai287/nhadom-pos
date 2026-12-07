@@ -22,6 +22,13 @@
 
                 <div class="pos-checkout-summary">
                     <div class="pos-checkout-summary__row">
+                        <span>Khách hàng</span>
+                        <strong>
+                            {{ customerName }}
+                            <template v-if="customerPhone"> ({{ customerPhone }})</template>
+                        </strong>
+                    </div>
+                    <div class="pos-checkout-summary__row">
                         <span>Tổng số lượng</span>
                         <span>{{ totalQuantity }} sản phẩm</span>
                     </div>
@@ -112,12 +119,17 @@
 </template>
 
 <script setup>
+import { computed } from 'vue';
 import { formatPrice } from '../composables/useMoney';
 
-defineProps({
+const props = defineProps({
     open: {
         type: Boolean,
         default: false,
+    },
+    customer: {
+        type: Object,
+        default: null,
     },
     items: {
         type: Array,
@@ -164,4 +176,7 @@ const emit = defineEmits([
     'update:paymentMethod',
     'select-cash',
 ]);
+
+const customerName = computed(() => props.customer?.customer_name || 'Khách lẻ');
+const customerPhone = computed(() => props.customer?.customer_phone || '');
 </script>

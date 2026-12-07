@@ -1,12 +1,12 @@
 @extends('layouts.app')
 
-@section('title', 'Create Supplier')
+@section('title', 'Thêm nhà cung cấp')
 
 @section('breadcrumb')
     <ol class="breadcrumb border-0 m-0">
-        <li class="breadcrumb-item"><a href="{{ route('home') }}">Home</a></li>
-        <li class="breadcrumb-item"><a href="{{ route('suppliers.index') }}">Suppliers</a></li>
-        <li class="breadcrumb-item active">Add</li>
+        <li class="breadcrumb-item"><a href="{{ route('home') }}">Trang chủ</a></li>
+        <li class="breadcrumb-item"><a href="{{ route('suppliers.index') }}">Nhà cung cấp</a></li>
+        <li class="breadcrumb-item active">Thêm mới</li>
     </ol>
 @endsection
 
@@ -18,53 +18,73 @@
                 <div class="col-lg-12">
                     @include('utils.alerts')
                     <div class="form-group">
-                        <button class="btn btn-primary">Create Supplier <i class="bi bi-check"></i></button>
+                        <button class="btn btn-primary">Lưu nhà cung cấp <i class="bi bi-check"></i></button>
                     </div>
                 </div>
                 <div class="col-lg-12">
                     <div class="card">
                         <div class="card-body">
                             <div class="form-row">
-                                <div class="col-lg-6">
+                                <div class="col-lg-4">
                                     <div class="form-group">
-                                        <label for="supplier_name">Supplier Name <span class="text-danger">*</span></label>
-                                        <input type="text" class="form-control" name="supplier_name" required>
+                                        <label for="supplier_name">Tên nhà cung cấp <span class="text-danger">*</span></label>
+                                        <input id="supplier_name" type="text" class="form-control" name="supplier_name" required value="{{ old('supplier_name') }}">
                                     </div>
                                 </div>
-                                <div class="col-lg-6">
+                                <div class="col-lg-4">
                                     <div class="form-group">
-                                        <label for="supplier_email">Email <span class="text-danger">*</span></label>
-                                        <input type="email" class="form-control" name="supplier_email" required>
+                                        <label for="supplier_phone">Số điện thoại <span class="text-danger">*</span></label>
+                                        <input id="supplier_phone" type="text" class="form-control" name="supplier_phone" required placeholder="VD: 0912345678" value="{{ old('supplier_phone') }}">
+                                    </div>
+                                </div>
+                                <div class="col-lg-4">
+                                    <div class="form-group">
+                                        <label for="supplier_email">Email</label>
+                                        <input id="supplier_email" type="email" class="form-control" name="supplier_email" placeholder="Không bắt buộc" value="{{ old('supplier_email') }}">
                                     </div>
                                 </div>
                             </div>
 
                             <div class="form-row">
-                                <div class="col-lg-4">
+                                <div class="col-lg-6">
                                     <div class="form-group">
-                                        <label for="supplier_phone">Phone <span class="text-danger">*</span></label>
-                                        <input type="text" class="form-control" name="supplier_phone" required>
+                                        <label for="province_code">Tỉnh / Thành phố</label>
+                                        <select id="province_code" name="province_code" class="form-control">
+                                            <option value="">-- Chọn Tỉnh / Thành phố --</option>
+                                            @foreach($provinces as $province)
+                                                <option value="{{ $province->code }}" {{ old('province_code') === $province->code ? 'selected' : '' }}>
+                                                    {{ $province->name }}
+                                                </option>
+                                            @endforeach
+                                        </select>
                                     </div>
                                 </div>
-                                <div class="col-lg-4">
+                                <div class="col-lg-6">
                                     <div class="form-group">
-                                        <label for="city">City <span class="text-danger">*</span></label>
-                                        <input type="text" class="form-control" name="city" required>
-                                    </div>
-                                </div>
-                                <div class="col-lg-4">
-                                    <div class="form-group">
-                                        <label for="country">Country <span class="text-danger">*</span></label>
-                                        <input type="text" class="form-control" name="country" required>
+                                        <label for="ward_code">Xã / Phường / Đặc khu</label>
+                                        <select id="ward_code" name="ward_code" class="form-control">
+                                            <option value="">-- Chọn Xã / Phường / Đặc khu --</option>
+                                            @foreach($wards as $ward)
+                                                <option value="{{ $ward->code }}" {{ old('ward_code') === $ward->code ? 'selected' : '' }}>
+                                                    {{ $ward->name }}
+                                                </option>
+                                            @endforeach
+                                        </select>
                                     </div>
                                 </div>
                             </div>
 
                             <div class="form-row">
-                                <div class="col-lg-12">
+                                <div class="col-lg-6">
                                     <div class="form-group">
-                                        <label for="address">Address <span class="text-danger">*</span></label>
-                                        <input type="text" class="form-control" name="address" required>
+                                        <label for="address">Số nhà, tên đường</label>
+                                        <input id="address" type="text" class="form-control" name="address" value="{{ old('address') }}">
+                                    </div>
+                                </div>
+                                <div class="col-lg-6">
+                                    <div class="form-group">
+                                        <label for="note">Ghi chú</label>
+                                        <input id="note" type="text" class="form-control" name="note" value="{{ old('note') }}">
                                     </div>
                                 </div>
                             </div>
@@ -76,3 +96,6 @@
     </div>
 @endsection
 
+@push('page_scripts')
+    @include('people::includes.vn-address-script')
+@endpush

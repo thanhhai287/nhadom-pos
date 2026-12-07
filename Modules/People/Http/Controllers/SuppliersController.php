@@ -2,104 +2,94 @@
 
 namespace Modules\People\Http\Controllers;
 
-use Modules\People\DataTables\SuppliersDataTable;
-use Illuminate\Contracts\Support\Renderable;
-use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Gate;
+use Modules\People\DataTables\SuppliersDataTable;
+use Modules\People\Entities\Province;
 use Modules\People\Entities\Supplier;
+use Modules\People\Entities\Ward;
+use Modules\People\Http\Requests\StoreSupplierRequest;
+use Modules\People\Http\Requests\UpdateSupplierRequest;
+use Modules\People\Services\SupplierService;
 
 class SuppliersController extends Controller
 {
+    public function __construct(
+        private readonly SupplierService $supplierService
+    ) {
+    }
 
-    public function index(SuppliersDataTable $dataTable) {
+    public function index(SuppliersDataTable $dataTable)
+    {
         abort_if(Gate::denies('access_suppliers'), 403);
 
         return $dataTable->render('people::suppliers.index');
     }
 
-
-    public function create() {
+    public function create()
+    {
         abort_if(Gate::denies('create_suppliers'), 403);
 
-        return view('people::suppliers.create');
+        $provinces = Province::query()->orderBy('name')->get(['code', 'name']);
+        $selectedProvince = old('province_code');
+        $wards = $selectedProvince
+            ? Ward::query()->where('province_code', $selectedProvince)->orderBy('name')->get(['code', 'name'])
+            : collect();
+
+        return view('people::suppliers.create', compact('provinces', 'wards'));
     }
 
-
-    public function store(Request $request) {
+    public function store(StoreSupplierRequest $request)
+    {
         abort_if(Gate::denies('create_suppliers'), 403);
 
-        $request->validate([
-            'supplier_name'  => 'required|string|max:255',
-            'supplier_phone' => 'required|max:255',
-            'supplier_email' => 'required|email|max:255',
-            'city'           => 'required|string|max:255',
-            'country'        => 'required|string|max:255',
-            'address'        => 'required|string|max:500',
-        ]);
+        $this->supplierService->createSupplier($request->validated());
 
-        Supplier::create([
-            'supplier_name'  => $request->supplier_name,
-            'supplier_phone' => $request->supplier_phone,
-            'supplier_email' => $request->supplier_email,
-            'city'           => $request->city,
-            'country'        => $request->country,
-            'address'        => $request->address
-        ]);
-
-        toast('Supplier Created!', 'success');
+        toast('Đã thêm nhà cung cấp mới!', 'success');
 
         return redirect()->route('suppliers.index');
     }
 
-
-    public function show(Supplier $supplier) {
+    public function show(Supplier $supplier)
+    {
         abort_if(Gate::denies('show_suppliers'), 403);
+
+        $supplier->load(['province', 'ward']);
 
         return view('people::suppliers.show', compact('supplier'));
     }
 
-
-    public function edit(Supplier $supplier) {
+    public function edit(Supplier $supplier)
+    {
         abort_if(Gate::denies('edit_suppliers'), 403);
 
-        return view('people::suppliers.edit', compact('supplier'));
+        $provinces = Province::query()->orderBy('name')->get(['code', 'name']);
+        $selectedProvince = old('province_code', $supplier->province_code);
+        $wards = $selectedProvince
+            ? Ward::query()->where('province_code', $selectedProvince)->orderBy('name')->get(['code', 'name'])
+            : collect();
+
+        return view('people::suppliers.edit', compact('supplier', 'provinces', 'wards'));
     }
 
-
-    public function update(Request $request, Supplier $supplier) {
+    public function update(UpdateSupplierRequest $request, Supplier $supplier)
+    {
         abort_if(Gate::denies('edit_suppliers'), 403);
 
-        $request->validate([
-            'supplier_name'  => 'required|string|max:255',
-            'supplier_phone' => 'required|max:255',
-            'supplier_email' => 'required|email|max:255',
-            'city'           => 'required|string|max:255',
-            'country'        => 'required|string|max:255',
-            'address'        => 'required|string|max:500',
-        ]);
+        $this->supplierService->updateSupplier($supplier, $request->validated());
 
-        $supplier->update([
-            'supplier_name'  => $request->supplier_name,
-            'supplier_phone' => $request->supplier_phone,
-            'supplier_email' => $request->supplier_email,
-            'city'           => $request->city,
-            'country'        => $request->country,
-            'address'        => $request->address
-        ]);
-
-        toast('Supplier Updated!', 'info');
+        toast('Đã cập nhật thông tin nhà cung cấp!', 'info');
 
         return redirect()->route('suppliers.index');
     }
 
-
-    public function destroy(Supplier $supplier) {
+    public function destroy(Supplier $supplier)
+    {
         abort_if(Gate::denies('delete_suppliers'), 403);
 
         $supplier->delete();
 
-        toast('Supplier Deleted!', 'warning');
+        toast('Đã xóa nhà cung cấp!', 'warning');
 
         return redirect()->route('suppliers.index');
     }

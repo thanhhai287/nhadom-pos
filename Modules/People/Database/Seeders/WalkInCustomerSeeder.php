@@ -16,9 +16,10 @@ class WalkInCustomerSeeder extends Seeder
             ['id' => 1],
             [
                 'customer_name' => 'Khách lẻ',
-                'customer_email' => 'khachle@nhadom.local',
+                'customer_email' => null,
                 'customer_phone' => '0000000000',
-                'city' => 'TP. Hồ Chí Minh',
+                'phone_normalized' => null,
+                'city' => 'Thành phố Hồ Chí Minh',
                 'country' => 'Việt Nam',
                 'address' => 'Mua tại quầy',
             ]

@@ -1,32 +1,26 @@
 <?php
+
 namespace Modules\People\Database\factories;
 
 use Illuminate\Database\Eloquent\Factories\Factory;
+use Modules\People\Entities\Customer;
 
 class CustomerFactory extends Factory
 {
-    /**
-     * The name of the factory's corresponding model.
-     *
-     * @var string
-     */
-    protected $model = \Modules\People\Entities\Customer::class;
+    protected $model = Customer::class;
 
-    /**
-     * Define the model's default state.
-     *
-     * @return array
-     */
-    public function definition()
+    public function definition(): array
     {
+        $phone = '09' . $this->faker->unique()->numerify('########');
+
         return [
             'customer_name' => $this->faker->name(),
-            'customer_email' => $this->faker->safeEmail(),
-            'customer_phone' => $this->faker->phoneNumber(),
-            'city' => $this->faker->city(),
-            'country' => $this->faker->country(),
-            'address' => $this->faker->streetAddress()
+            'customer_email' => $this->faker->unique()->safeEmail(),
+            'customer_phone' => $phone,
+            'phone_normalized' => $phone,
+            'city' => 'Thành phố Hồ Chí Minh',
+            'country' => 'Việt Nam',
+            'address' => $this->faker->streetAddress(),
         ];
     }
 }
-

@@ -5,7 +5,7 @@
     "isDynamicEntry": true
   },
   "resources/js/app.js": {
-    "file": "assets/app-C1siuazE.js",
+    "file": "assets/app-DJxyAqvE.js",
     "src": "resources/js/app.js",
     "isEntry": true,
     "dynamicImports": [
@@ -18,7 +18,7 @@
     "isEntry": true
   },
   "resources/sass/app.scss": {
-    "file": "assets/app-h56vwSAY.css",
+    "file": "assets/app-IAyAzDdF.css",
     "src": "resources/sass/app.scss",
     "isEntry": true
   }

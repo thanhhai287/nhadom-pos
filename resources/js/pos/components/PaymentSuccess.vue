@@ -24,6 +24,10 @@
                         <span>Mã đơn</span>
                         <strong>{{ sale.reference }}</strong>
                     </div>
+                    <div v-if="sale.customer_name" class="pos-payment-success__row">
+                        <span>Khách hàng</span>
+                        <strong>{{ sale.customer_name }}</strong>
+                    </div>
                     <div class="pos-payment-success__row">
                         <span>Tổng tiền</span>
                         <strong class="pos-payment-success__total">{{ formatPrice(sale.total) }}</strong>

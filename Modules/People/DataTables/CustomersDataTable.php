@@ -2,30 +2,38 @@
 
 namespace Modules\People\DataTables;
 
-
 use Modules\People\Entities\Customer;
 use Yajra\DataTables\Html\Button;
 use Yajra\DataTables\Html\Column;
-use Yajra\DataTables\Html\Editor\Editor;
-use Yajra\DataTables\Html\Editor\Fields;
 use Yajra\DataTables\Services\DataTable;
 
 class CustomersDataTable extends DataTable
 {
-
-    public function dataTable($query) {
+    public function dataTable($query)
+    {
         return datatables()
             ->eloquent($query)
+            ->editColumn('customer_email', fn (Customer $data) => $data->customer_email ?: '—')
+            ->addColumn('area', function (Customer $data) {
+                $parts = array_filter([
+                    $data->ward?->name,
+                    $data->province?->name ?? $data->city,
+                ]);
+
+                return !empty($parts) ? e(implode(', ', $parts)) : '—';
+            })
             ->addColumn('action', function ($data) {
                 return view('people::customers.partials.actions', compact('data'));
             });
     }
 
-    public function query(Customer $model) {
-        return $model->newQuery();
+    public function query(Customer $model)
+    {
+        return $model->newQuery()->with(['province:code,name', 'ward:code,province_code,name']);
     }
 
-    public function html() {
+    public function html()
+    {
         return $this->builder()
             ->setTableId('customers-table')
             ->columns($this->getColumns())
@@ -33,41 +41,51 @@ class CustomersDataTable extends DataTable
             ->dom("<'row'<'col-md-3'l><'col-md-5 mb-2'B><'col-md-4'f>> .
                                        'tr' .
                                  <'row'<'col-md-5'i><'col-md-7 mt-2'p>>")
-            ->orderBy(4)
+            ->orderBy(5)
             ->buttons(
                 Button::make('excel')
                     ->text('<i class="bi bi-file-earmark-excel-fill"></i> Excel'),
                 Button::make('print')
-                    ->text('<i class="bi bi-printer-fill"></i> Print'),
+                    ->text('<i class="bi bi-printer-fill"></i> In'),
                 Button::make('reset')
-                    ->text('<i class="bi bi-x-circle"></i> Reset'),
+                    ->text('<i class="bi bi-x-circle"></i> Đặt lại'),
                 Button::make('reload')
-                    ->text('<i class="bi bi-arrow-repeat"></i> Reload')
+                    ->text('<i class="bi bi-arrow-repeat"></i> Tải lại')
             );
     }
 
-    protected function getColumns() {
+    protected function getColumns()
+    {
         return [
             Column::make('customer_name')
-                ->className('text-center align-middle'),
-
-            Column::make('customer_email')
+                ->title('Tên khách hàng')
                 ->className('text-center align-middle'),
 
             Column::make('customer_phone')
+                ->title('Số điện thoại')
+                ->className('text-center align-middle'),
+
+            Column::make('customer_email')
+                ->title('Email')
+                ->className('text-center align-middle'),
+
+            Column::computed('area')
+                ->title('Tỉnh/Thành - Xã/Phường')
                 ->className('text-center align-middle'),
 
             Column::computed('action')
+                ->title('Thao tác')
                 ->exportable(false)
                 ->printable(false)
                 ->className('text-center align-middle'),
 
             Column::make('created_at')
-                ->visible(false)
+                ->visible(false),
         ];
     }
 
-    protected function filename(): string {
-        return 'Customers_' . date('YmdHis');
+    protected function filename(): string
+    {
+        return 'KhachHang_' . date('YmdHis');
     }
 }

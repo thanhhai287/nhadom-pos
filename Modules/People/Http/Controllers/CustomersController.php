@@ -2,104 +2,100 @@
 
 namespace Modules\People\Http\Controllers;
 
-use Modules\People\DataTables\CustomersDataTable;
-use Illuminate\Contracts\Support\Renderable;
-use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Gate;
+use Modules\People\DataTables\CustomersDataTable;
 use Modules\People\Entities\Customer;
+use Modules\People\Entities\Province;
+use Modules\People\Entities\Ward;
+use Modules\People\Http\Requests\StoreCustomerRequest;
+use Modules\People\Http\Requests\UpdateCustomerRequest;
+use Modules\People\Services\CustomerService;
 
 class CustomersController extends Controller
 {
+    public function __construct(
+        private readonly CustomerService $customerService
+    ) {
+    }
 
-    public function index(CustomersDataTable $dataTable) {
+    public function index(CustomersDataTable $dataTable)
+    {
         abort_if(Gate::denies('access_customers'), 403);
 
         return $dataTable->render('people::customers.index');
     }
 
-
-    public function create() {
+    public function create()
+    {
         abort_if(Gate::denies('create_customers'), 403);
 
-        return view('people::customers.create');
+        $provinces = Province::query()->orderBy('name')->get(['code', 'name']);
+        $selectedProvince = old('province_code');
+        $wards = $selectedProvince
+            ? Ward::query()->where('province_code', $selectedProvince)->orderBy('name')->get(['code', 'name'])
+            : collect();
+
+        return view('people::customers.create', compact('provinces', 'wards'));
     }
 
-
-    public function store(Request $request) {
+    public function store(StoreCustomerRequest $request)
+    {
         abort_if(Gate::denies('create_customers'), 403);
 
-        $request->validate([
-            'customer_name'  => 'required|string|max:255',
-            'customer_phone' => 'required|max:255',
-            'customer_email' => 'required|email|max:255',
-            'city'           => 'required|string|max:255',
-            'country'        => 'required|string|max:255',
-            'address'        => 'required|string|max:500',
-        ]);
+        $this->customerService->createCustomer($request->validated());
 
-        Customer::create([
-            'customer_name'  => $request->customer_name,
-            'customer_phone' => $request->customer_phone,
-            'customer_email' => $request->customer_email,
-            'city'           => $request->city,
-            'country'        => $request->country,
-            'address'        => $request->address
-        ]);
-
-        toast('Customer Created!', 'success');
+        toast('Đã thêm khách hàng mới!', 'success');
 
         return redirect()->route('customers.index');
     }
 
-
-    public function show(Customer $customer) {
+    public function show(Customer $customer)
+    {
         abort_if(Gate::denies('show_customers'), 403);
+
+        $customer->load(['province', 'ward']);
 
         return view('people::customers.show', compact('customer'));
     }
 
-
-    public function edit(Customer $customer) {
+    public function edit(Customer $customer)
+    {
         abort_if(Gate::denies('edit_customers'), 403);
 
-        return view('people::customers.edit', compact('customer'));
+        $provinces = Province::query()->orderBy('name')->get(['code', 'name']);
+        $selectedProvince = old('province_code', $customer->province_code);
+        $wards = $selectedProvince
+            ? Ward::query()->where('province_code', $selectedProvince)->orderBy('name')->get(['code', 'name'])
+            : collect();
+
+        return view('people::customers.edit', compact('customer', 'provinces', 'wards'));
     }
 
+    public function update(UpdateCustomerRequest $request, Customer $customer)
+    {
+        abort_if(Gate::denies('edit_customers'), 403);
 
-    public function update(Request $request, Customer $customer) {
-        abort_if(Gate::denies('update_customers'), 403);
+        $this->customerService->updateCustomer($customer, $request->validated());
 
-        $request->validate([
-            'customer_name'  => 'required|string|max:255',
-            'customer_phone' => 'required|max:255',
-            'customer_email' => 'required|email|max:255',
-            'city'           => 'required|string|max:255',
-            'country'        => 'required|string|max:255',
-            'address'        => 'required|string|max:500',
-        ]);
-
-        $customer->update([
-            'customer_name'  => $request->customer_name,
-            'customer_phone' => $request->customer_phone,
-            'customer_email' => $request->customer_email,
-            'city'           => $request->city,
-            'country'        => $request->country,
-            'address'        => $request->address
-        ]);
-
-        toast('Customer Updated!', 'info');
+        toast('Đã cập nhật thông tin khách hàng!', 'info');
 
         return redirect()->route('customers.index');
     }
 
-
-    public function destroy(Customer $customer) {
+    public function destroy(Customer $customer)
+    {
         abort_if(Gate::denies('delete_customers'), 403);
+
+        if ((int) $customer->id === 1) {
+            toast('Không thể xóa khách hàng mặc định "Khách lẻ".', 'error');
+
+            return redirect()->route('customers.index');
+        }
 
         $customer->delete();
 
-        toast('Customer Deleted!', 'warning');
+        toast('Đã xóa khách hàng!', 'warning');
 
         return redirect()->route('customers.index');
     }

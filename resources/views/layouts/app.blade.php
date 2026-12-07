@@ -14,7 +14,7 @@
 </head>
 
 <body class="c-app">
-    @canany(['access_user_management', 'access_activity_log'])
+    @canany(['access_user_management', 'access_activity_log', 'access_customers', 'access_suppliers', 'access_products'])
         @include('layouts.sidebar')
     @endcanany
     <div class="c-wrapper">

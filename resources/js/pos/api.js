@@ -71,6 +71,31 @@ export async function submitPosCheckout(payload, url = '/app/pos/checkout') {
     return response.data;
 }
 
+export async function searchPosCustomers(query = '', url = '/app/pos/customers') {
+    const response = await posHttp.get(url, {
+        params: { q: query },
+    });
+    return unwrapListPayload(response.data);
+}
+
+export async function createPosCustomer(payload, url = '/app/pos/customers') {
+    const response = await posHttp.post(url, payload);
+    return response.data && response.data.data ? response.data.data : response.data;
+}
+
+export async function fetchPosProvinces(url = '/app/pos/locations/provinces') {
+    const response = await posHttp.get(url);
+    return unwrapListPayload(response.data);
+}
+
+export async function fetchPosWards(provinceCode, baseUrl = '/app/pos/locations/provinces') {
+    if (!provinceCode) {
+        return [];
+    }
+    const response = await posHttp.get(`${baseUrl}/${encodeURIComponent(provinceCode)}/wards`);
+    return unwrapListPayload(response.data);
+}
+
 export function extractApiError(
     error,
     fallbackMessage = 'Không thể hoàn tất thanh toán. Vui lòng kiểm tra lại thông tin và thử lại.'

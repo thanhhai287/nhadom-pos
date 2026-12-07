@@ -4,18 +4,16 @@
 |--------------------------------------------------------------------------
 | Web Routes
 |--------------------------------------------------------------------------
-|
-| Here is where you can register web routes for your application. These
-| routes are loaded by the RouteServiceProvider within a group which
-| contains the "web" middleware group. Now create something great!
-|
 */
 
 Route::group(['middleware' => 'auth'], function () {
+    // POS Customer & 2-Level Vietnam Location API
+    Route::get('/app/pos/customers', 'PosCustomerController@index')->name('app.pos.customers.index');
+    Route::post('/app/pos/customers', 'PosCustomerController@store')->name('app.pos.customers.store');
+    Route::get('/app/pos/locations/provinces', 'PosCustomerController@provinces')->name('app.pos.locations.provinces');
+    Route::get('/app/pos/locations/provinces/{code}/wards', 'PosCustomerController@wards')->name('app.pos.locations.wards');
 
-    //Customers
+    // Customers & Suppliers CRUD
     Route::resource('customers', 'CustomersController');
-    //Suppliers
     Route::resource('suppliers', 'SuppliersController');
-
 });

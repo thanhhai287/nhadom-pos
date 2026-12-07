@@ -1,12 +1,12 @@
 @extends('layouts.app')
 
-@section('title', 'Edit Customer')
+@section('title', 'Cập nhật khách hàng')
 
 @section('breadcrumb')
     <ol class="breadcrumb border-0 m-0">
-        <li class="breadcrumb-item"><a href="{{ route('home') }}">Home</a></li>
-        <li class="breadcrumb-item"><a href="{{ route('customers.index') }}">Customers</a></li>
-        <li class="breadcrumb-item active">Edit</li>
+        <li class="breadcrumb-item"><a href="{{ route('home') }}">Trang chủ</a></li>
+        <li class="breadcrumb-item"><a href="{{ route('customers.index') }}">Khách hàng</a></li>
+        <li class="breadcrumb-item active">Chỉnh sửa</li>
     </ol>
 @endsection
 
@@ -19,53 +19,93 @@
                 <div class="col-lg-12">
                     @include('utils.alerts')
                     <div class="form-group">
-                        <button class="btn btn-primary">Update Customer <i class="bi bi-check"></i></button>
+                        <button class="btn btn-primary">Cập nhật khách hàng <i class="bi bi-check"></i></button>
                     </div>
                 </div>
                 <div class="col-lg-12">
                     <div class="card">
                         <div class="card-body">
                             <div class="form-row">
-                                <div class="col-lg-6">
+                                <div class="col-lg-4">
                                     <div class="form-group">
-                                        <label for="customer_name">Customer Name <span class="text-danger">*</span></label>
-                                        <input type="text" class="form-control" name="customer_name" required value="{{ $customer->customer_name }}">
+                                        <label for="customer_name">Tên khách hàng <span class="text-danger">*</span></label>
+                                        <input id="customer_name" type="text" class="form-control" name="customer_name" required value="{{ old('customer_name', $customer->customer_name) }}">
                                     </div>
                                 </div>
-                                <div class="col-lg-6">
+                                <div class="col-lg-4">
                                     <div class="form-group">
-                                        <label for="customer_email">Email <span class="text-danger">*</span></label>
-                                        <input type="email" class="form-control" name="customer_email" required value="{{ $customer->customer_email }}">
+                                        <label for="customer_phone">Số điện thoại <span class="text-danger">*</span></label>
+                                        <input id="customer_phone" type="text" class="form-control" name="customer_phone" required value="{{ old('customer_phone', $customer->customer_phone) }}">
+                                    </div>
+                                </div>
+                                <div class="col-lg-4">
+                                    <div class="form-group">
+                                        <label for="customer_email">Email</label>
+                                        <input id="customer_email" type="email" class="form-control" name="customer_email" placeholder="Không bắt buộc" value="{{ old('customer_email', $customer->customer_email) }}">
                                     </div>
                                 </div>
                             </div>
 
                             <div class="form-row">
-                                <div class="col-lg-4">
+                                <div class="col-lg-3">
                                     <div class="form-group">
-                                        <label for="customer_phone">Phone <span class="text-danger">*</span></label>
-                                        <input type="text" class="form-control" name="customer_phone" required value="{{ $customer->customer_phone }}">
+                                        <label for="gender">Giới tính</label>
+                                        @php($currentGender = old('gender', $customer->gender))
+                                        <select id="gender" name="gender" class="form-control">
+                                            <option value="">-- Chọn --</option>
+                                            <option value="male" {{ $currentGender === 'male' ? 'selected' : '' }}>Nam</option>
+                                            <option value="female" {{ $currentGender === 'female' ? 'selected' : '' }}>Nữ</option>
+                                            <option value="other" {{ $currentGender === 'other' ? 'selected' : '' }}>Khác</option>
+                                        </select>
                                     </div>
                                 </div>
-                                <div class="col-lg-4">
+                                <div class="col-lg-3">
                                     <div class="form-group">
-                                        <label for="city">City <span class="text-danger">*</span></label>
-                                        <input type="text" class="form-control" name="city" required value="{{ $customer->city }}">
+                                        <label for="birthday">Ngày sinh</label>
+                                        <input id="birthday" type="date" class="form-control" name="birthday" value="{{ old('birthday', optional($customer->birthday)->format('Y-m-d')) }}">
                                     </div>
                                 </div>
-                                <div class="col-lg-4">
+                                <div class="col-lg-3">
                                     <div class="form-group">
-                                        <label for="country">Country <span class="text-danger">*</span></label>
-                                        <input type="text" class="form-control" name="country" required value="{{ $customer->country }}">
+                                        <label for="province_code">Tỉnh / Thành phố</label>
+                                        @php($selectedProvince = old('province_code', $customer->province_code))
+                                        <select id="province_code" name="province_code" class="form-control">
+                                            <option value="">-- Chọn Tỉnh / Thành phố --</option>
+                                            @foreach($provinces as $province)
+                                                <option value="{{ $province->code }}" {{ $selectedProvince === $province->code ? 'selected' : '' }}>
+                                                    {{ $province->name }}
+                                                </option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="col-lg-3">
+                                    <div class="form-group">
+                                        <label for="ward_code">Xã / Phường / Đặc khu</label>
+                                        @php($selectedWard = old('ward_code', $customer->ward_code))
+                                        <select id="ward_code" name="ward_code" class="form-control">
+                                            <option value="">-- Chọn Xã / Phường / Đặc khu --</option>
+                                            @foreach($wards as $ward)
+                                                <option value="{{ $ward->code }}" {{ $selectedWard === $ward->code ? 'selected' : '' }}>
+                                                    {{ $ward->name }}
+                                                </option>
+                                            @endforeach
+                                        </select>
                                     </div>
                                 </div>
                             </div>
 
                             <div class="form-row">
-                                <div class="col-lg-12">
+                                <div class="col-lg-6">
                                     <div class="form-group">
-                                        <label for="address">Address <span class="text-danger">*</span></label>
-                                        <input type="text" class="form-control" name="address" required value="{{ $customer->address }}">
+                                        <label for="address">Số nhà, tên đường</label>
+                                        <input id="address" type="text" class="form-control" name="address" value="{{ old('address', $customer->address) }}">
+                                    </div>
+                                </div>
+                                <div class="col-lg-6">
+                                    <div class="form-group">
+                                        <label for="note">Ghi chú</label>
+                                        <input id="note" type="text" class="form-control" name="note" value="{{ old('note', $customer->note) }}">
                                     </div>
                                 </div>
                             </div>
@@ -77,3 +117,6 @@
     </div>
 @endsection
 
+@push('page_scripts')
+    @include('people::includes.vn-address-script')
+@endpush

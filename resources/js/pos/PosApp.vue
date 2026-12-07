@@ -85,7 +85,18 @@
                 @open-checkout="openCheckout"
                 @copy-receipt="captureAndSave"
                 @close-mobile="isMobileCartOpen = false"
-            />
+            >
+                <template #customer>
+                    <CustomerPicker
+                        ref="customerInputRef"
+                        :customer="customer"
+                        :customers-url="resolvedCustomersUrl"
+                        @select="handleSelectCustomer"
+                        @reset="resetCustomerToWalkIn"
+                        @open-create="handleOpenQuickCreateCustomer"
+                    />
+                </template>
+            </CartPanel>
         </div>
 
         <div v-if="items.length > 0 && isSmallDevice" class="pos-mobile-cart-bar">
@@ -110,6 +121,7 @@
 
         <CheckoutModal
             :open="isShowCheckout"
+            :customer="customer"
             :items="items"
             :total-quantity="totalQuantity"
             :total-price="totalPrice"
@@ -132,6 +144,15 @@
             @print="printReceipt"
             @copy-receipt="captureAndSave"
             @new-order="startNewOrder"
+        />
+
+        <QuickCreateCustomerModal
+            :open="isShowQuickCustomerModal"
+            :initial-query="quickCustomerSeedQuery"
+            :customers-url="resolvedCustomersUrl"
+            :provinces-url="resolvedProvincesUrl"
+            @close="isShowQuickCustomerModal = false"
+            @created="handleCustomerCreated"
         />
 
         <CameraScannerModal
@@ -157,6 +178,9 @@
                 <div v-if="completedSale" class="pos-receipt-capture__header">
                     <strong>HÓA ĐƠN BÁN HÀNG</strong>
                     <div class="pos-receipt-capture__sub">Mã đơn: {{ completedSale.reference }}</div>
+                    <div v-if="completedSale.customer_name" class="pos-receipt-capture__sub">
+                        Khách hàng: {{ completedSale.customer_name }}
+                    </div>
                 </div>
                 <div
                     v-for="item in receiptPreviewItems"
@@ -203,10 +227,12 @@ import CartPanel from './components/CartPanel.vue';
 import CategoryBar from './components/CategoryBar.vue';
 import CheckoutModal from './components/CheckoutModal.vue';
 import ConfirmCloseTabModal from './components/ConfirmCloseTabModal.vue';
+import CustomerPicker from './components/CustomerPicker.vue';
 import OrderTabsBar from './components/OrderTabsBar.vue';
 import PaymentSuccess from './components/PaymentSuccess.vue';
 import ProductGrid from './components/ProductGrid.vue';
 import ProductSearch from './components/ProductSearch.vue';
+import QuickCreateCustomerModal from './components/QuickCreateCustomerModal.vue';
 import ShortcutHelpModal from './components/ShortcutHelpModal.vue';
 import { useUsbScanner } from './composables/useBarcodeScanner';
 import { useMedia } from './composables/useMedia';
@@ -224,6 +250,14 @@ const props = defineProps({
         type: String,
         default: '',
     },
+    customers_url: {
+        type: String,
+        default: '',
+    },
+    provinces_url: {
+        type: String,
+        default: '',
+    },
     sale_store: {
         type: String,
         default: '',
@@ -236,6 +270,14 @@ const props = defineProps({
         type: String,
         default: '',
     },
+    customersUrl: {
+        type: String,
+        default: '',
+    },
+    provincesUrl: {
+        type: String,
+        default: '',
+    },
     saleStore: {
         type: String,
         default: '',
@@ -244,6 +286,10 @@ const props = defineProps({
 
 const resolvedProductsUrl = computed(() => props.productsUrl || props.products_url || '/app/pos/products');
 const resolvedCategoriesUrl = computed(() => props.categoriesUrl || props.categories_url || '/app/pos/categories');
+const resolvedCustomersUrl = computed(() => props.customersUrl || props.customers_url || '/app/pos/customers');
+const resolvedProvincesUrl = computed(
+    () => props.provincesUrl || props.provinces_url || '/app/pos/locations/provinces'
+);
 const resolvedCheckoutUrl = computed(() => props.saleStore || props.sale_store || '/app/pos/checkout');
 
 const {
@@ -261,7 +307,6 @@ const {
     quantityByProductId,
     addTab,
     switchTab,
-    switchTabByIndex,
     requestCloseTab,
     confirmCloseTab,
     cancelCloseTab,
@@ -273,6 +318,8 @@ const {
     removeItem,
     toggleNote,
     updateNote,
+    setCustomer,
+    resetCustomerToWalkIn,
     ensureClientUuid,
     buildCheckoutItemsPayload,
 } = useOrderTabs();
@@ -299,6 +346,8 @@ const isMobileCartOpen = ref(false);
 const isShowCheckout = ref(false);
 const isShowCameraScanner = ref(false);
 const isShowShortcutHelp = ref(false);
+const isShowQuickCustomerModal = ref(false);
+const quickCustomerSeedQuery = ref('');
 const cameraScanStatus = ref(null);
 const paymentMethod = ref('Cash');
 const isSubmitting = ref(false);
@@ -368,6 +417,22 @@ function handleRequestCloseTab(tabId) {
         return;
     }
     requestCloseTab(tabId);
+}
+
+function handleSelectCustomer(selected) {
+    setCustomer(selected);
+}
+
+function handleOpenQuickCreateCustomer(seedQuery = '') {
+    quickCustomerSeedQuery.value = typeof seedQuery === 'string' ? seedQuery : '';
+    isShowQuickCustomerModal.value = true;
+}
+
+function handleCustomerCreated(created) {
+    setCustomer(created);
+    isShowQuickCustomerModal.value = false;
+    quickCustomerSeedQuery.value = '';
+    pushToast(`Đã thêm và chọn khách hàng "${created.customer_name}".`, 'info');
 }
 
 async function loadCatalog() {
@@ -469,7 +534,8 @@ useUsbScanner(handleUsbScanned, {
         !isShowCheckout.value &&
         !completedSale.value &&
         !isSubmitting.value &&
-        !pendingCloseTab.value,
+        !pendingCloseTab.value &&
+        !isShowQuickCustomerModal.value,
 });
 
 function openCheckout() {
@@ -503,7 +569,8 @@ async function submitSale() {
     const clientUuid = ensureClientUuid();
     const itemsSnapshot = items.value.map((entry) => ({ ...entry }));
     const quantitySnapshot = totalQuantity.value;
-    const customerIdPayload = customer.value && customer.value.id ? customer.value.id : 1;
+    const customerIdPayload = customer.value && customer.value.id ? Number(customer.value.id) : 1;
+    const customerNameSnapshot = customer.value?.customer_name || 'Khách lẻ';
     const notePayload = orderNote.value && orderNote.value.trim() !== '' ? orderNote.value.trim() : null;
 
     const payload = {
@@ -528,6 +595,7 @@ async function submitSale() {
             total: response.total,
             change: response.change,
             print_url: response.print_url,
+            customer_name: customerNameSnapshot,
             items: itemsSnapshot,
             quantity: quantitySnapshot,
         };
@@ -604,6 +672,9 @@ function isEditableElement(target) {
 }
 
 function focusCustomerField() {
+    if (isSmallDevice.value && !isMobileCartOpen.value) {
+        isMobileCartOpen.value = true;
+    }
     if (customerInputRef.value && typeof customerInputRef.value.focusInput === 'function') {
         customerInputRef.value.focusInput();
         return;
@@ -621,7 +692,7 @@ function handleGlobalKeydown(event) {
         return;
     }
 
-    // Alt + T or Alt + N -> Open new invoice tab
+    // Alt + T / Alt + N / Alt + 1..9 / Alt + 0
     if (event.altKey && !event.ctrlKey && !event.metaKey) {
         const lowerKey = String(event.key || '').toLowerCase();
         if (lowerKey === 't' || lowerKey === 'n') {
@@ -659,7 +730,7 @@ function handleGlobalKeydown(event) {
             startNewOrder();
         } else if (isShowCheckout.value) {
             submitSale();
-        } else if (items.value.length > 0) {
+        } else if (items.value.length > 0 && !isShowQuickCustomerModal.value) {
             openCheckout();
         }
         return;
@@ -669,6 +740,11 @@ function handleGlobalKeydown(event) {
         if (pendingCloseTab.value) {
             event.preventDefault();
             cancelCloseTab();
+            return;
+        }
+        if (isShowQuickCustomerModal.value) {
+            event.preventDefault();
+            isShowQuickCustomerModal.value = false;
             return;
         }
         if (isShowShortcutHelp.value) {
@@ -713,7 +789,8 @@ function handleGlobalKeydown(event) {
         completedSale.value ||
         isShowCameraScanner.value ||
         isShowShortcutHelp.value ||
-        pendingCloseTab.value
+        pendingCloseTab.value ||
+        isShowQuickCustomerModal.value
     ) {
         return;
     }
