@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Log;
 use Modules\Setting\Entities\Setting;
 use Modules\Setting\Http\Requests\StoreSettingsRequest;
 use Modules\Setting\Http\Requests\StoreSmtpSettingsRequest;
+use Modules\Setting\Http\Requests\UpdatePosSettingsRequest;
 use Modules\Setting\Http\Requests\UpdateReceiptSettingsRequest;
 use Modules\Setting\Http\Requests\UpdateVietQrSettingsRequest;
 use Modules\Setting\Support\VietQrBankCatalog;
@@ -101,6 +102,22 @@ class SettingController extends Controller
         cache()->forget('settings');
 
         toast('Đã cập nhật cài đặt mẫu in hóa đơn!', 'success');
+
+        return redirect()->route('settings.index');
+    }
+
+    public function updatePos(UpdatePosSettingsRequest $request)
+    {
+        abort_if(Gate::denies('access_settings'), 403);
+
+        Setting::firstOrFail()->update([
+            'require_shift' => $request->boolean('require_shift'),
+            'allow_negative_stock' => $request->boolean('allow_negative_stock'),
+        ]);
+
+        cache()->forget('settings');
+
+        toast('Đã cập nhật cài đặt vận hành POS & ca bán hàng!', 'success');
 
         return redirect()->route('settings.index');
     }

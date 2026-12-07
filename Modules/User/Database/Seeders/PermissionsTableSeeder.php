@@ -81,6 +81,9 @@ class PermissionsTableSeeder extends Seeder
             'create_pos_sales',
             'pos_discount',
             'pos_sell_on_credit',
+            //Cash Shifts
+            'manage_cash_shifts',
+            'view_all_cash_shifts',
             //Sale Payments
             'access_sale_payments',
             //Sale Returns

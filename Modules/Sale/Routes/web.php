@@ -14,6 +14,16 @@ Route::group(['middleware' => 'auth'], function () {
     Route::get('/app/pos/categories', 'PosCatalogController@categories')->name('app.pos.categories');
     Route::post('/app/pos/checkout', 'PosCheckoutController@store')->name('app.pos.checkout');
     Route::get('/app/pos/payment-status/{paymentRef}', 'BankWebhookController@paymentStatus')->name('app.pos.payment-status');
+    Route::get('/app/pos/shift/current', 'CashShiftController@currentJson')->name('app.pos.shift.current');
+    Route::post('/app/pos/shift/open', 'CashShiftController@openJson')->name('app.pos.shift.open');
+    Route::post('/app/pos/shift/{shift}/close', 'CashShiftController@closeJson')->name('app.pos.shift.close');
+
+    // Cash Shifts Management & Handover Slips
+    Route::get('/cash-shifts', 'CashShiftController@index')->name('cash-shifts.index');
+    Route::post('/cash-shifts', 'CashShiftController@store')->name('cash-shifts.store');
+    Route::get('/cash-shifts/{shift}', 'CashShiftController@show')->name('cash-shifts.show');
+    Route::post('/cash-shifts/{shift}/close', 'CashShiftController@close')->name('cash-shifts.close');
+    Route::get('/cash-shifts/{shift}/print', 'CashShiftController@print')->name('cash-shifts.print');
 
     // Direct browser receipt printing (K57 / K80 / A4)
     Route::get('/sales/{sale}/receipt', 'SaleReceiptController@show')->name('sales.receipt');

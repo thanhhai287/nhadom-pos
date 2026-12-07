@@ -79,6 +79,14 @@ class SaleService
 
                 $setting = Setting::without(['currency'])->first();
                 $allowNegativeStock = $setting ? (bool) ($setting->allow_negative_stock ?? true) : true;
+                $requireShift = $setting ? (bool) ($setting->require_shift ?? false) : false;
+
+                $openShift = app(CashShiftService::class)->getOpenShiftForUser($user);
+                if ($requireShift && $openShift === null) {
+                    throw ValidationException::withMessages([
+                        'shift' => ['Cửa hàng yêu cầu mở ca bán hàng trước khi thanh toán. Vui lòng mở ca làm việc.'],
+                    ]);
+                }
 
                 $insufficientProducts = [];
                 foreach ($requestedQtyByProduct as $pid => $requestedQty) {
@@ -335,6 +343,7 @@ class SaleService
                     'payment_ref' => $paymentRef,
                     'customer_id' => $customer->id,
                     'user_id' => $user->id,
+                    'cash_shift_id' => $openShift?->id,
                     'customer_name' => $customer->customer_name,
                     'tax_percentage' => 0,
                     'tax_amount' => 0,

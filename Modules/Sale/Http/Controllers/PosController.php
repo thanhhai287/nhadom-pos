@@ -44,7 +44,22 @@ class PosController extends Controller
             'auto_print' => (bool) ($s->receipt_auto_print ?? false),
         ];
 
-        return view('sale::pos.index', compact('posPermissions', 'vietqrConfig', 'receiptConfig'));
+        $shiftService = app(\Modules\Sale\Services\CashShiftService::class);
+        $shiftCtrl = app(\Modules\Sale\Http\Controllers\CashShiftController::class);
+        $openShift = auth()->user() ? $shiftService->getOpenShiftForUser(auth()->user()) : null;
+        if ($openShift) {
+            $openShift->load('user');
+        }
+
+        $shiftConfig = [
+            'require_shift' => (bool) ($s->require_shift ?? false),
+            'current_url' => route('app.pos.shift.current', [], false),
+            'open_url' => route('app.pos.shift.open', [], false),
+            'shift' => $openShift ? $shiftCtrl->formatShiftPayload($openShift) : null,
+            'summary' => $openShift ? $shiftService->summarizeShift($openShift) : null,
+        ];
+
+        return view('sale::pos.index', compact('posPermissions', 'vietqrConfig', 'receiptConfig', 'shiftConfig'));
     }
 
 

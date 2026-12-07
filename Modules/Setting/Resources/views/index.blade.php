@@ -262,6 +262,61 @@
             </div>
 
             <div class="col-lg-12">
+                <div class="card">
+                    <div class="card-header bg-dark text-white">
+                        <h5 class="mb-0">Vận hành POS &amp; Ca bán hàng</h5>
+                    </div>
+                    <div class="card-body">
+                        <form action="{{ route('settings.pos.update') }}" method="POST">
+                            @csrf
+                            @method('patch')
+                            <div class="form-row mb-3">
+                                <div class="col-lg-6 mb-2">
+                                    <input type="hidden" name="require_shift" value="0">
+                                    <div class="custom-control custom-switch">
+                                        <input
+                                            type="checkbox"
+                                            class="custom-control-input"
+                                            id="require_shift"
+                                            name="require_shift"
+                                            value="1"
+                                            {{ ($settings->require_shift ?? false) ? 'checked' : '' }}
+                                        >
+                                        <label class="custom-control-label font-weight-bold" for="require_shift">
+                                            Bắt buộc mở ca bán hàng trước khi thanh toán tại POS
+                                        </label>
+                                    </div>
+                                </div>
+
+                                <div class="col-lg-6 mb-2">
+                                    <input type="hidden" name="allow_negative_stock" value="0">
+                                    <div class="custom-control custom-switch">
+                                        <input
+                                            type="checkbox"
+                                            class="custom-control-input"
+                                            id="allow_negative_stock"
+                                            name="allow_negative_stock"
+                                            value="1"
+                                            {{ ($settings->allow_negative_stock ?? true) ? 'checked' : '' }}
+                                        >
+                                        <label class="custom-control-label" for="allow_negative_stock">
+                                            Cho phép bán âm tồn kho tại POS
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="form-group mb-0">
+                                <button type="submit" class="btn btn-dark">
+                                    <i class="bi bi-clock"></i> Lưu cài đặt vận hành POS
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-12">
                 @if (session()->has('settings_smtp_message'))
                     <div class="alert alert-warning alert-dismissible fade show" role="alert">
                         <div class="alert-body">

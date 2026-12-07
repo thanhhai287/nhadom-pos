@@ -14,6 +14,7 @@ class Setting extends Model
 
     protected $casts = [
         'allow_negative_stock' => 'boolean',
+        'require_shift' => 'boolean',
         'vietqr_enabled' => 'boolean',
         'receipt_show_logo' => 'boolean',
         'receipt_show_address' => 'boolean',

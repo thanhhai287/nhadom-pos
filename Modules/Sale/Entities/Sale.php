@@ -33,6 +33,10 @@ class Sale extends Model
         return $this->belongsTo(\App\Models\User::class, 'user_id', 'id');
     }
 
+    public function cashShift() {
+        return $this->belongsTo(CashShift::class, 'cash_shift_id', 'id');
+    }
+
     public static function boot() {
         parent::boot();
 

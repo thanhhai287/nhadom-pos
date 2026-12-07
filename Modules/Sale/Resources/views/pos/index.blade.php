@@ -22,6 +22,7 @@
                 :permissions='@json($posPermissions ?? [])'
                 :vietqr-config='@json($vietqrConfig ?? [])'
                 :receipt-config='@json($receiptConfig ?? [])'
+                :shift-config='@json($shiftConfig ?? [])'
             ></pos-app>
         </div>
     </div>

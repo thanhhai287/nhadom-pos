@@ -143,24 +143,16 @@
         <a class="c-sidebar-nav-link {{ request()->routeIs('sales.index') ? 'c-active' : '' }}" href="{{ route('sales.index') }}">
             <i class="c-sidebar-nav-icon bi bi-journals" style="line-height: 1;"></i> Báo cáo
         </a>
-{{--        @can('create_sales')--}}
-{{--            <ul class="c-sidebar-nav-dropdown-items">--}}
-{{--                <li class="c-sidebar-nav-item">--}}
-{{--                    <a class="c-sidebar-nav-link {{ request()->routeIs('sales.create') ? 'c-active' : '' }}" href="{{ route('sales.create') }}">--}}
-{{--                        <i class="c-sidebar-nav-icon bi bi-journal-plus" style="line-height: 1;"></i> Create Sale--}}
-{{--                    </a>--}}
-{{--                </li>--}}
-{{--            </ul>--}}
-{{--        @endcan--}}
-{{--        <ul class="c-sidebar-nav-dropdown-items">--}}
-{{--            <li class="c-sidebar-nav-item">--}}
-{{--                <a class="c-sidebar-nav-link {{ request()->routeIs('sales.index') ? 'c-active' : '' }}" href="{{ route('sales.index') }}">--}}
-{{--                    <i class="c-sidebar-nav-icon bi bi-journals" style="line-height: 1;"></i> All Sales--}}
-{{--                </a>--}}
-{{--            </li>--}}
-{{--        </ul>--}}
     </li>
 @endcan
+
+@canany(['manage_cash_shifts', 'create_pos_sales', 'view_all_cash_shifts'])
+    <li class="c-sidebar-nav-item">
+        <a class="c-sidebar-nav-link {{ request()->routeIs('cash-shifts.*') ? 'c-active' : '' }}" href="{{ route('cash-shifts.index') }}">
+            <i class="c-sidebar-nav-icon bi bi-cash-coin" style="line-height: 1;"></i> Ca bán hàng
+        </a>
+    </li>
+@endcanany
 
 {{--@can('access_sale_returns')--}}
 {{--    <li class="c-sidebar-nav-item c-sidebar-nav-dropdown {{ request()->routeIs('sale-returns.*') || request()->routeIs('sale-return-payments.*') ? 'c-show' : '' }}">--}}

@@ -27,7 +27,30 @@
             @switch-tab="handleSwitchTab"
             @add-tab="handleAddTab"
             @close-tab="handleRequestCloseTab"
-        />
+        >
+            <template #actions>
+                <button
+                    type="button"
+                    class="pos-btn pos-shift-pill"
+                    :class="currentShift ? 'pos-shift-pill--open' : 'pos-shift-pill--closed'"
+                    @click="openShiftModal"
+                >
+                    <i class="bi bi-cash-coin" aria-hidden="true"></i>
+                    <span v-if="currentShift">Ca #{{ currentShift.id }} (Đang mở)</span>
+                    <span v-else>Mở ca bán hàng</span>
+                </button>
+            </template>
+        </OrderTabsBar>
+
+        <div v-if="isShiftRequired && !currentShift" class="pos-shift-required-banner" role="alert">
+            <div class="pos-shift-required-banner__text">
+                <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
+                <span>Cửa hàng yêu cầu mở ca bán hàng trước khi thanh toán đơn hàng.</span>
+            </div>
+            <button type="button" class="pos-btn pos-btn--primary pos-shift-required-banner__btn" @click="openShiftModal">
+                Mở ca ngay
+            </button>
+        </div>
 
         <div class="pos-workspace">
             <CategoryBar
@@ -190,6 +213,21 @@
             @cancel="cancelCloseTab()"
         />
 
+        <CashShiftModal
+            :open="isShowShiftModal"
+            :require-shift="isShiftRequired"
+            :shift="currentShift"
+            :summary="currentShiftSummary"
+            :closed-report="lastClosedShiftReport"
+            :is-submitting="isShiftSubmitting"
+            :error="shiftModalError"
+            @close="closeShiftModal"
+            @open-shift="handleOpenShift"
+            @close-shift="handleCloseShift"
+            @print-handover="handlePrintShiftHandover"
+            @start-open-form="lastClosedShiftReport = null"
+        />
+
         <iframe
             ref="printIframeRef"
             class="pos-print-iframe"
@@ -245,14 +283,18 @@
 import html2canvas from 'html2canvas';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import {
+    closePosCashShift,
     extractApiError,
+    fetchCurrentCashShift,
     fetchPosCategories,
     fetchPosPaymentStatus,
     fetchPosProducts,
+    openPosCashShift,
     submitPosCheckout,
 } from './api';
 import CameraScannerModal from './components/CameraScannerModal.vue';
 import CartPanel from './components/CartPanel.vue';
+import CashShiftModal from './components/CashShiftModal.vue';
 import CategoryBar from './components/CategoryBar.vue';
 import CheckoutModal from './components/CheckoutModal.vue';
 import ConfirmCloseTabModal from './components/ConfirmCloseTabModal.vue';
@@ -340,6 +382,14 @@ const props = defineProps({
         type: Object,
         default: null,
     },
+    shift_config: {
+        type: Object,
+        default: null,
+    },
+    shiftConfig: {
+        type: Object,
+        default: null,
+    },
 });
 
 const resolvedProductsUrl = computed(() => props.productsUrl || props.products_url || '/app/pos/products');
@@ -359,6 +409,14 @@ const resolvedPaperSize = computed(() => {
     return ['k57', 'k80', 'a4'].includes(raw) ? raw : 'k80';
 });
 const isAutoPrintEnabled = computed(() => Boolean(resolvedReceiptConfig.value?.auto_print));
+const resolvedShiftConfig = computed(() => props.shiftConfig || props.shift_config || {});
+const isShiftRequired = ref(Boolean(resolvedShiftConfig.value?.require_shift));
+const currentShift = ref(resolvedShiftConfig.value?.shift || null);
+const currentShiftSummary = ref(resolvedShiftConfig.value?.summary || null);
+const isShowShiftModal = ref(false);
+const isShiftSubmitting = ref(false);
+const shiftModalError = ref('');
+const lastClosedShiftReport = ref(null);
 
 const canDiscount = computed(
     () => Array.isArray(props.permissions) && props.permissions.includes('pos_discount')
@@ -668,8 +726,102 @@ useUsbScanner(handleUsbScanned, {
         !completedSale.value &&
         !isSubmitting.value &&
         !pendingCloseTab.value &&
-        !isShowQuickCustomerModal.value,
+        !isShowQuickCustomerModal.value &&
+        !isShowShiftModal.value,
 });
+
+async function refreshShiftState() {
+    const currentUrl = resolvedShiftConfig.value?.current_url || '/app/pos/shift/current';
+    try {
+        const data = await fetchCurrentCashShift(currentUrl);
+        if (data && typeof data === 'object') {
+            isShiftRequired.value = Boolean(data.require_shift);
+            currentShift.value = data.shift || null;
+            currentShiftSummary.value = data.summary || null;
+        }
+    } catch (err) {
+        // Keep last known shift state on transient failure
+    }
+}
+
+function openShiftModal() {
+    shiftModalError.value = '';
+    if (currentShift.value) {
+        lastClosedShiftReport.value = null;
+        refreshShiftState();
+    }
+    isShowShiftModal.value = true;
+}
+
+function closeShiftModal() {
+    if (isShiftSubmitting.value) {
+        return;
+    }
+    shiftModalError.value = '';
+    isShowShiftModal.value = false;
+}
+
+async function handleOpenShift(payload) {
+    if (isShiftSubmitting.value) {
+        return;
+    }
+    isShiftSubmitting.value = true;
+    shiftModalError.value = '';
+
+    try {
+        const openUrl = resolvedShiftConfig.value?.open_url || '/app/pos/shift/open';
+        const data = await openPosCashShift(payload, openUrl);
+        currentShift.value = data.shift || null;
+        currentShiftSummary.value = data.summary || null;
+        lastClosedShiftReport.value = null;
+        isShowShiftModal.value = false;
+        pushToast(`Đã mở Ca #${data.shift?.id || ''} thành công.`, 'info');
+    } catch (err) {
+        shiftModalError.value = extractApiError(err, 'Không thể mở ca bán hàng.');
+    } finally {
+        isShiftSubmitting.value = false;
+    }
+}
+
+async function handleCloseShift(payload) {
+    if (isShiftSubmitting.value || !currentShift.value) {
+        return;
+    }
+    isShiftSubmitting.value = true;
+    shiftModalError.value = '';
+
+    try {
+        const data = await closePosCashShift(
+            currentShift.value.id,
+            payload,
+            currentShift.value.close_url || null
+        );
+        lastClosedShiftReport.value = {
+            shift: data.shift,
+            summary: data.summary,
+        };
+        currentShift.value = null;
+        currentShiftSummary.value = null;
+        pushToast('Đã kết ca bán hàng thành công.', 'info');
+    } catch (err) {
+        shiftModalError.value = extractApiError(err, 'Không thể kết ca bán hàng.');
+    } finally {
+        isShiftSubmitting.value = false;
+    }
+}
+
+function handlePrintShiftHandover({ url }) {
+    if (!url) {
+        return;
+    }
+    const separator = url.includes('?') ? '&' : '?';
+    const targetUrl = `${url}${separator}autoprint=1&_t=${Date.now()}`;
+    if (printIframeRef.value) {
+        printIframeRef.value.src = targetUrl;
+        return;
+    }
+    window.open(targetUrl, '_blank', 'noopener');
+}
 
 function resetPaymentRowsToTotal() {
     paymentRows.value = [
@@ -788,6 +940,11 @@ function openCheckout() {
     if (items.value.length === 0) {
         return;
     }
+    if (isShiftRequired.value && !currentShift.value) {
+        pushToast('Cửa hàng yêu cầu mở ca bán hàng trước khi thanh toán.', 'error');
+        openShiftModal();
+        return;
+    }
     if (canDiscount.value && hasInvalidDiscount.value) {
         pushToast('Chiết khấu vượt quá giá trị hợp lệ. Vui lòng kiểm tra lại.', 'error');
         return;
@@ -894,6 +1051,10 @@ async function submitSale() {
         }
 
         clearTabAfterCheckout(checkoutTabId);
+
+        if (currentShift.value) {
+            refreshShiftState();
+        }
 
         if (isAutoPrintEnabled.value) {
             printReceipt(resolvedPaperSize.value);

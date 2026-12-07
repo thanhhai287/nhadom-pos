@@ -105,6 +105,22 @@ export async function fetchPosPaymentStatus(paymentRef, amountVnd = null, baseUr
     return response.data;
 }
 
+export async function fetchCurrentCashShift(url = '/app/pos/shift/current') {
+    const response = await posHttp.get(url);
+    return response.data;
+}
+
+export async function openPosCashShift(payload, url = '/app/pos/shift/open') {
+    const response = await posHttp.post(url, payload);
+    return response.data;
+}
+
+export async function closePosCashShift(shiftId, payload, closeUrl = null) {
+    const targetUrl = closeUrl || `/app/pos/shift/${encodeURIComponent(shiftId)}/close`;
+    const response = await posHttp.post(targetUrl, payload);
+    return response.data;
+}
+
 export function extractApiError(
     error,
     fallbackMessage = 'Không thể hoàn tất thanh toán. Vui lòng kiểm tra lại thông tin và thử lại.'

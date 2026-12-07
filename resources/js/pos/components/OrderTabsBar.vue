@@ -43,6 +43,10 @@
                 <i class="bi bi-plus-lg" aria-hidden="true"></i>
             </button>
         </div>
+
+        <div v-if="$slots.actions" class="pos-tabs-bar__actions">
+            <slot name="actions"></slot>
+        </div>
     </div>
 </template>
 
