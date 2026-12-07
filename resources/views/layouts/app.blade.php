@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="vi">
 <head>
     <meta charset="UTF-8">
-    <title>Nhà Đòm</title>
+    <title>@hasSection('title')@yield('title') — @endif Nha Dom POS</title>
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <meta content="Thanh Hai" name="author">
-    <meta content='width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no' name='viewport'>
+    <meta content="Nha Dom POS" name="author">
+    <meta content="width=device-width, initial-scale=1" name="viewport">
 
     <!-- Favicon -->
     <link rel="icon" href="{{ asset('images/favicon.png') }}">
@@ -18,15 +18,24 @@
         @include('layouts.sidebar')
     @endcanany
     <div class="c-wrapper">
-        <header class="c-header c-header-light c-header-fixed"  style="@if(auth()->user()->name == 'thungan') background-color: #0e873f; @endif">
+        <header class="c-header c-header-light c-header-fixed" style="@if(auth()->user()->name == 'thungan') background-color: #0e873f; @endif">
             @include('layouts.header')
-
         </header>
         <div class="c-body">
+            @if(!request()->routeIs('app.pos.*'))
+                @hasSection('breadcrumb')
+                    <div class="c-subheader justify-content-between px-3 py-1 bg-white border-bottom">
+                        @yield('breadcrumb')
+                    </div>
+                @endif
+            @endif
             <main class="c-main" style="padding: 0!important;">
                 @yield('content')
             </main>
         </div>
+        @if(!request()->routeIs('app.pos.*'))
+            @include('layouts.footer')
+        @endif
     </div>
 
     @include('includes.main-js')

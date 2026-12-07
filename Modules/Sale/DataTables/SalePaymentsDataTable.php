@@ -2,19 +2,20 @@
 
 namespace Modules\Sale\DataTables;
 
+use Carbon\Carbon;
 use Modules\Sale\Entities\SalePayment;
 use Yajra\DataTables\Html\Button;
 use Yajra\DataTables\Html\Column;
-use Yajra\DataTables\Html\Editor\Editor;
-use Yajra\DataTables\Html\Editor\Fields;
 use Yajra\DataTables\Services\DataTable;
 
 class SalePaymentsDataTable extends DataTable
 {
-
-    public function dataTable($query) {
+    public function dataTable($query)
+    {
         return datatables()
             ->eloquent($query)
+            ->editColumn('date', fn ($data) => $data->date ? Carbon::parse($data->date)->format('d/m/Y') : '—')
+            ->editColumn('payment_method', fn ($data) => format_payment_method_vi($data->payment_method))
             ->addColumn('amount', function ($data) {
                 return format_currency($data->amount);
             })
@@ -23,46 +24,49 @@ class SalePaymentsDataTable extends DataTable
             });
     }
 
-    public function query(SalePayment $model) {
+    public function query(SalePayment $model)
+    {
         return $model->newQuery()->bySale()->with('sale');
     }
 
-    public function html() {
+    public function html()
+    {
         return $this->builder()
             ->setTableId('sale-payments-table')
             ->columns($this->getColumns())
             ->minifiedAjax()
-            ->dom("<'row'<'col-md-3'l><'col-md-5 mb-2'B><'col-md-4'f>> .
-                                'tr' .
-                                <'row'<'col-md-5'i><'col-md-7 mt-2'p>>")
+            ->dom("<'row align-items-center mb-2'<'col-sm-12 col-md-3 mb-2 mb-md-0'l><'col-sm-12 col-md-5 mb-2 mb-md-0'B><'col-sm-12 col-md-4'f>><'nd-table-scroll'tr><'row align-items-center mt-2'<'col-sm-12 col-md-5 mb-2 mb-md-0'i><'col-sm-12 col-md-7'p>>")
+            ->parameters(['language' => ['url' => '/js/datatables-vi.json']])
             ->orderBy(5)
             ->buttons(
-                Button::make('excel')
-                    ->text('<i class="bi bi-file-earmark-excel-fill"></i> Excel'),
-                Button::make('print')
-                    ->text('<i class="bi bi-printer-fill"></i> Print'),
-                Button::make('reset')
-                    ->text('<i class="bi bi-x-circle"></i> Reset'),
-                Button::make('reload')
-                    ->text('<i class="bi bi-arrow-repeat"></i> Reload')
+                Button::make('excel')->text('<i class="bi bi-file-earmark-excel-fill"></i> Xuất Excel'),
+                Button::make('print')->text('<i class="bi bi-printer-fill"></i> In'),
+                Button::make('reset')->text('<i class="bi bi-x-circle"></i> Đặt lại'),
+                Button::make('reload')->text('<i class="bi bi-arrow-repeat"></i> Tải lại')
             );
     }
 
-    protected function getColumns() {
+    protected function getColumns()
+    {
         return [
             Column::make('date')
+                ->title('Ngày thanh toán')
                 ->className('align-middle text-center'),
 
             Column::make('reference')
+                ->title('Mã thanh toán')
                 ->className('align-middle text-center'),
 
             Column::computed('amount')
+                ->title('Số tiền')
                 ->className('align-middle text-center'),
 
             Column::make('payment_method')
+                ->title('Phương thức TT')
                 ->className('align-middle text-center'),
 
             Column::computed('action')
+                ->title('Thao tác')
                 ->exportable(false)
                 ->printable(false)
                 ->className('align-middle text-center'),
@@ -72,7 +76,8 @@ class SalePaymentsDataTable extends DataTable
         ];
     }
 
-    protected function filename(): string {
+    protected function filename(): string
+    {
         return 'SalePayments_' . date('YmdHis');
     }
 }

@@ -88,7 +88,7 @@ class CategoriesController extends Controller
 
         $category->delete();
 
-        toast('Product Category Deleted!', 'warning');
+        toast('Đã xóa danh mục sản phẩm!', 'warning');
 
         return redirect()->route('product-categories.index');
     }

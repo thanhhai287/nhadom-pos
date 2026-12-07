@@ -52,13 +52,12 @@ class CustomersDataTable extends DataTable
             ->setTableId('customers-table')
             ->columns($this->getColumns())
             ->minifiedAjax($ajaxUrl)
-            ->dom("<'row'<'col-md-3'l><'col-md-5 mb-2'B><'col-md-4'f>> .
-                                       'tr' .
-                                 <'row'<'col-md-5'i><'col-md-7 mt-2'p>>")
+            ->dom("<'row align-items-center mb-2'<'col-sm-12 col-md-3 mb-2 mb-md-0'l><'col-sm-12 col-md-5 mb-2 mb-md-0'B><'col-sm-12 col-md-4'f>><'nd-table-scroll'tr><'row align-items-center mt-2'<'col-sm-12 col-md-5 mb-2 mb-md-0'i><'col-sm-12 col-md-7'p>>")
+            ->parameters(['language' => ['url' => '/js/datatables-vi.json']])
             ->orderBy(5)
             ->buttons(
                 Button::make('excel')
-                    ->text('<i class="bi bi-file-earmark-excel-fill"></i> Excel'),
+                    ->text('<i class="bi bi-file-earmark-excel-fill"></i> Xuất Excel'),
                 Button::make('print')
                     ->text('<i class="bi bi-printer-fill"></i> In'),
                 Button::make('reset')

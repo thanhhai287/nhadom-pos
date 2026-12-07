@@ -132,7 +132,7 @@ class SaleController extends Controller
             }
         });
 
-        toast('Sale Created!', 'success');
+        toast('Đã tạo đơn bán hàng thành công!', 'success');
 
         return redirect()->route('sales.index');
     }
@@ -294,7 +294,7 @@ class SaleController extends Controller
             Cart::instance('sale')->destroy();
         });
 
-        toast('Sale Updated!', 'info');
+        toast('Đã cập nhật đơn bán hàng!', 'info');
 
         return redirect()->route('sales.index');
     }
@@ -313,7 +313,7 @@ class SaleController extends Controller
 
         $sale->delete();
 
-        toast('Sale Deleted!', 'warning');
+        toast('Đã xóa đơn bán hàng!', 'warning');
 
         return redirect()->route('sales.index');
     }

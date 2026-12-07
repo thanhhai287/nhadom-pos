@@ -131,7 +131,7 @@
                         <div class="form-row">
                             <div class="col-md-4 form-group">
                                 <label class="font-weight-bold">Mã quỹ <span class="text-danger">*</span></label>
-                                <input type="text" name="code" class="form-control text-uppercase" placeholder="VD: BANK_VCB" required>
+                                <input type="text" name="code" class="form-control text-uppercase" placeholder="VD: TK_VCB" required>
                             </div>
                             <div class="col-md-4 form-group">
                                 <label class="font-weight-bold">Tên quỹ / Tài khoản <span class="text-danger">*</span></label>
@@ -150,7 +150,7 @@
                         <div class="form-row">
                             <div class="col-md-4 form-group">
                                 <label class="font-weight-bold">Số dư đầu kỳ (₫)</label>
-                                <input type="number" name="opening_balance" min="0" step="1" class="form-control" value="0">
+                                <input type="text" data-money-input name="opening_balance" class="form-control" value="0">
                             </div>
                             <div class="col-md-4 form-group">
                                 <label class="font-weight-bold">Ngân hàng (BIN)</label>
@@ -238,7 +238,7 @@
                         <div class="form-row">
                             <div class="col-md-4 form-group">
                                 <label class="font-weight-bold">Số dư đầu kỳ (₫)</label>
-                                <input type="number" name="opening_balance" id="edit_acc_opening" min="0" step="1" class="form-control">
+                                <input type="text" data-money-input name="opening_balance" id="edit_acc_opening" class="form-control">
                             </div>
                             <div class="col-md-4 form-group">
                                 <label class="font-weight-bold">Ngân hàng (BIN)</label>
@@ -304,7 +304,13 @@
                 document.getElementById('edit_acc_code').value = btn.getAttribute('data-code') || '';
                 document.getElementById('edit_acc_name').value = btn.getAttribute('data-name') || '';
                 document.getElementById('edit_acc_type').value = btn.getAttribute('data-type') || 'cash';
-                document.getElementById('edit_acc_opening').value = btn.getAttribute('data-opening') || '0';
+                var openingVal = btn.getAttribute('data-opening') || '0';
+                var openingEl = document.getElementById('edit_acc_opening');
+                if (window.ndSetMoneyInputValue) {
+                    window.ndSetMoneyInputValue(openingEl, openingVal);
+                } else {
+                    openingEl.value = openingVal;
+                }
                 document.getElementById('edit_acc_bank_bin').value = btn.getAttribute('data-bank-bin') || '';
                 document.getElementById('edit_acc_number').value = btn.getAttribute('data-account-number') || '';
                 document.getElementById('edit_acc_holder').value = btn.getAttribute('data-account-holder') || '';

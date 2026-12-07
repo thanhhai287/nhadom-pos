@@ -397,5 +397,169 @@ a:hover {
     gap: var(--nd-space-8);
 }
 
-// 6. Vue 3 POS Styles (consumes --nd-* CSS Custom Properties from _tokens.scss)
+// 6. Admin DataTables Action Dropdowns, Collapsible "Nâng cao" Forms & 360px Responsive Layout (T34)
+.nd-actions-dropdown {
+    position: relative;
+    display: inline-flex;
+}
+
+.nd-actions-trigger {
+    min-width: 38px;
+    min-height: 38px;
+    padding: 0.25rem 0.55rem;
+    border-radius: var(--nd-radius-sm);
+    border: 1px solid var(--nd-border-strong);
+    background-color: var(--nd-surface);
+    color: var(--nd-text-secondary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.25rem;
+}
+
+.nd-actions-trigger:hover,
+.nd-actions-trigger:focus {
+    border-color: var(--nd-primary);
+    background-color: var(--nd-primary-surface);
+    color: var(--nd-primary-text);
+}
+
+.nd-actions-dropdown .dropdown-menu {
+    min-width: 190px;
+    border-radius: var(--nd-radius-md);
+    border: 1px solid var(--nd-border-color);
+    box-shadow: var(--nd-shadow-md);
+    padding: 0.35rem 0;
+    z-index: 1050;
+}
+
+.nd-actions-dropdown .dropdown-item {
+    min-height: 40px;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: var(--nd-font-size-14);
+    color: var(--nd-text-primary);
+    padding: 0.45rem 0.9rem;
+}
+
+.nd-actions-dropdown .dropdown-item:hover,
+.nd-actions-dropdown .dropdown-item:focus {
+    background-color: var(--nd-neutral-50);
+    color: var(--nd-text-primary);
+}
+
+.nd-table-scroll:has(.dropdown-menu.show),
+.table-responsive:has(.dropdown-menu.show) {
+    padding-bottom: 180px;
+}
+
+// Collapsible "Nâng cao" Form Section
+.nd-advanced-card {
+    border: 1px solid var(--nd-border-color);
+    border-radius: var(--nd-radius-md);
+    background-color: var(--nd-surface);
+    margin-bottom: var(--nd-space-16);
+}
+
+.nd-advanced-toggle {
+    width: 100%;
+    min-height: var(--nd-control-height);
+    padding: 0.75rem 1rem;
+    background-color: var(--nd-neutral-50);
+    border: 0;
+    border-radius: var(--nd-radius-md);
+    color: var(--nd-text-primary);
+    font-weight: 600;
+    font-size: var(--nd-font-size-16);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--nd-space-12);
+    text-align: left;
+    cursor: pointer;
+}
+
+.nd-advanced-toggle:hover,
+.nd-advanced-toggle:focus {
+    background-color: var(--nd-primary-surface);
+    color: var(--nd-primary-text);
+    outline: none;
+}
+
+.nd-advanced-toggle[aria-expanded="true"] {
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+    border-bottom: 1px solid var(--nd-border-color);
+}
+
+.nd-advanced-toggle__chevron {
+    transition: transform 0.2s ease;
+}
+
+.nd-advanced-toggle[aria-expanded="true"] .nd-advanced-toggle__chevron {
+    transform: rotate(180deg);
+}
+
+// 360px Mobile Responsive Layout Guarantees
+.c-wrapper,
+.c-body,
+.c-main {
+    min-width: 0;
+    max-width: 100vw;
+}
+
+.breadcrumb {
+    flex-wrap: wrap;
+}
+
+@media (max-width: 767.98px) {
+    .container-fluid {
+        padding-left: var(--nd-space-12);
+        padding-right: var(--nd-space-12);
+    }
+
+    .card-body {
+        padding: var(--nd-space-12);
+    }
+
+    .card-header {
+        padding: 0.65rem var(--nd-space-12);
+    }
+
+    .dataTables_wrapper .dt-buttons {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--nd-space-4);
+        width: 100%;
+    }
+
+    .dataTables_wrapper .dt-buttons .btn,
+    .dataTables_wrapper .dt-buttons .dt-button {
+        flex: 1 1 auto;
+        font-size: 0.8125rem;
+        padding: 0.35rem 0.55rem;
+    }
+
+    div.dataTables_wrapper div.dataTables_filter,
+    div.dataTables_wrapper div.dataTables_length,
+    div.dataTables_wrapper div.dataTables_info,
+    div.dataTables_wrapper div.dataTables_paginate {
+        text-align: left !important;
+    }
+
+    div.dataTables_wrapper div.dataTables_filter input {
+        width: 100% !important;
+        margin-left: 0 !important;
+        margin-top: 0.25rem;
+    }
+
+    div.dataTables_wrapper div.dataTables_paginate ul.pagination {
+        justify-content: flex-start !important;
+        flex-wrap: wrap;
+        gap: 2px;
+    }
+}
+
+// 7. Vue 3 POS Styles (consumes --nd-* CSS Custom Properties from _tokens.scss)
 @import '../js/pos/pos.scss';

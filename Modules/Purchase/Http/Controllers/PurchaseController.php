@@ -136,7 +136,7 @@ class PurchaseController extends Controller
             }
         });
 
-        toast('Purchase Created!', 'success');
+        toast('Đã tạo phiếu nhập hàng thành công!', 'success');
 
         return redirect()->route('purchases.index');
     }
@@ -292,7 +292,7 @@ class PurchaseController extends Controller
             Cart::instance('purchase')->destroy();
         });
 
-        toast('Purchase Updated!', 'info');
+        toast('Đã cập nhật phiếu nhập hàng!', 'info');
 
         return redirect()->route('purchases.index');
     }
@@ -303,7 +303,7 @@ class PurchaseController extends Controller
 
         $purchase->delete();
 
-        toast('Purchase Deleted!', 'warning');
+        toast('Đã xóa phiếu nhập hàng!', 'warning');
 
         return redirect()->route('purchases.index');
     }

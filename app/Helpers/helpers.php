@@ -158,3 +158,30 @@ if (!function_exists('so_tien_bang_chu')) {
         return \App\Support\VietnameseMoneyReader::read($vnd);
     }
 }
+
+if (!function_exists('format_payment_method_vi')) {
+    function format_payment_method_vi(?string $method): string
+    {
+        $raw = trim((string) $method);
+        if ($raw === '') {
+            return '—';
+        }
+
+        $map = [
+            'cash' => 'Tiền mặt',
+            'bank transfer' => 'Chuyển khoản',
+            'bank_transfer' => 'Chuyển khoản',
+            'credit card' => 'Thẻ tín dụng',
+            'card' => 'Quẹt thẻ',
+            'cheque' => 'Séc',
+            'e-wallet' => 'Ví điện tử',
+            'ewallet' => 'Ví điện tử',
+            'points' => 'Điểm tích lũy',
+            'debt' => 'Ghi nợ',
+            'credit' => 'Ghi nợ',
+            'other' => 'Khác',
+        ];
+
+        return $map[strtolower($raw)] ?? __($raw);
+    }
+}

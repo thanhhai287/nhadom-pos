@@ -1,42 +1,40 @@
-<div class="btn-group dropleft">
-    <button type="button" class="btn btn-ghost-primary dropdown rounded" data-toggle="dropdown" aria-expanded="false">
+<div class="btn-group dropleft nd-actions-dropdown">
+    <button type="button" class="nd-actions-trigger" data-toggle="dropdown" aria-expanded="false" aria-label="Thao tác">
         <i class="bi bi-three-dots-vertical"></i>
     </button>
-    <div class="dropdown-menu">
+    <div class="dropdown-menu dropdown-menu-right">
         @can('access_purchase_return_payments')
             <a href="{{ route('purchase-return-payments.index', $data->id) }}" class="dropdown-item">
-                <i class="bi bi-cash-coin mr-2 text-warning" style="line-height: 1;"></i> Show Payments
+                <i class="bi bi-cash-coin text-warning"></i> Lịch sử thanh toán
             </a>
-        @endcan
-        @can('access_purchase_return_payments')
             @if($data->due_amount > 0)
                 <a href="{{ route('purchase-return-payments.create', $data->id) }}" class="dropdown-item">
-                    <i class="bi bi-plus-circle-dotted mr-2 text-success" style="line-height: 1;"></i> Add Payment
+                    <i class="bi bi-plus-circle-dotted text-success"></i> Ghi nhận thanh toán
                 </a>
             @endif
         @endcan
-        @can('edit_purchase_returns')
-            <a href="{{ route('purchase-returns.edit', $data->id) }}" class="dropdown-item">
-                <i class="bi bi-pencil mr-2 text-primary" style="line-height: 1;"></i> Edit
-            </a>
-        @endcan
         @can('show_purchase_returns')
             <a href="{{ route('purchase-returns.show', $data->id) }}" class="dropdown-item">
-                <i class="bi bi-eye mr-2 text-info" style="line-height: 1;"></i> Details
+                <i class="bi bi-eye text-info"></i> Xem chi tiết
+            </a>
+        @endcan
+        @can('edit_purchase_returns')
+            <a href="{{ route('purchase-returns.edit', $data->id) }}" class="dropdown-item">
+                <i class="bi bi-pencil text-primary"></i> Chỉnh sửa
             </a>
         @endcan
         @can('delete_purchase_return')
-            <button id="delete" class="dropdown-item" onclick="
+            <button type="button" class="dropdown-item text-danger" onclick="
                 event.preventDefault();
-                if (confirm('Are you sure? It will delete the data permanently!')) {
-                document.getElementById('destroy{{ $data->id }}').submit()
+                if (confirm('Bạn có chắc chắn muốn xóa phiếu trả hàng nhập này?')) {
+                    document.getElementById('destroy{{ $data->id }}').submit();
                 }">
-                <i class="bi bi-trash mr-2 text-danger" style="line-height: 1;"></i> Delete
-                <form id="destroy{{ $data->id }}" class="d-none" action="{{ route('purchase-returns.destroy', $data->id) }}" method="POST">
-                    @csrf
-                    @method('delete')
-                </form>
+                <i class="bi bi-trash text-danger"></i> Xóa phiếu trả
             </button>
+            <form id="destroy{{ $data->id }}" class="d-none" action="{{ route('purchase-returns.destroy', $data->id) }}" method="POST">
+                @csrf
+                @method('delete')
+            </form>
         @endcan
     </div>
 </div>

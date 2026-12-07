@@ -1,22 +1,18 @@
 @extends('layouts.app')
 
-@section('title', 'Sale Payments')
-
-@section('third_party_stylesheets')
-    <link rel="stylesheet" href="https://cdn.datatables.net/1.10.25/css/dataTables.bootstrap4.min.css">
-@endsection
+@section('title', 'Lịch sử hoàn tiền trả hàng bán')
 
 @section('breadcrumb')
     <ol class="breadcrumb border-0 m-0">
-        <li class="breadcrumb-item"><a href="{{ route('home') }}">Home</a></li>
-        <li class="breadcrumb-item"><a href="{{ route('sale-returns.index') }}">Sale Returns</a></li>
-        <li class="breadcrumb-item"><a href="{{ route('sales.show', $sale_return) }}">{{ $sale_return->reference }}</a></li>
-        <li class="breadcrumb-item active">Payments</li>
+        <li class="breadcrumb-item"><a href="{{ route('home') }}">Trang chủ</a></li>
+        <li class="breadcrumb-item"><a href="{{ route('sale-returns.index') }}">Trả hàng bán</a></li>
+        <li class="breadcrumb-item"><a href="{{ route('sale-returns.show', $sale_return) }}">{{ $sale_return->reference }}</a></li>
+        <li class="breadcrumb-item active">Hoàn tiền</li>
     </ol>
 @endsection
 
 @section('content')
-    <div class="container-fluid">
+    <div class="container-fluid mt-3 mb-4">
         <div class="row">
             <div class="col-12">
                 @include('utils.alerts')

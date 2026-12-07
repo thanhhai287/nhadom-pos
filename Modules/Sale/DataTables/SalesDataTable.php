@@ -23,7 +23,7 @@ class SalesDataTable extends DataTable
                 return format_currency($data->paid_amount);
             })
             ->addColumn('payment_method', function ($data) {
-                return $data->payment_method === 'Bank Transfer' ? 'Chuyển khoản' : 'Tiền mặt' ;
+                return format_payment_method_vi($data->payment_method);
             })
 //            ->addColumn('payment_status', function ($data) {
 //                return view('sale::partials.payment-status', compact('data'));
@@ -69,6 +69,8 @@ class SalesDataTable extends DataTable
             ->setTableId('sales-table')
             ->columns($this->getColumns())
             ->minifiedAjax($ajaxUrl)
+            ->dom("<'row align-items-center mb-2'<'col-sm-12 col-md-6'B><'col-sm-12 col-md-6'f>><'nd-table-scroll'tr>")
+            ->parameters(['language' => ['url' => '/js/datatables-vi.json']])
             ->orderBy(1)->paging(false);
 
     }
@@ -93,7 +95,7 @@ class SalesDataTable extends DataTable
                 ->title('Ngày')
                 ->className('text-center align-middle'),
             Column::computed('detail')
-                ->title('')
+                ->title('Thao tác')
                 ->exportable(false)
                 ->printable(false)
                 ->className('text-center align-middle'),

@@ -32,11 +32,11 @@ class ProductTable extends Component
 
     public function generateBarcodes(Product $product, $quantity) {
         if ($quantity > 100) {
-            return session()->flash('message', 'Max quantity is 100 per barcode generation!');
+            return session()->flash('message', 'Số lượng tối đa cho mỗi lần tạo mã vạch là 100!');
         }
 
         if (!is_numeric($product->product_code)) {
-            return session()->flash('message', 'Can not generate Barcode with this type of Product Code');
+            return session()->flash('message', 'Không thể tạo mã vạch với định dạng mã sản phẩm này.');
         }
 
         $this->barcodes = [];

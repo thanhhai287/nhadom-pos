@@ -93,7 +93,7 @@
         className: 'buttons-excel',
 
         text: function (dt) {
-            return '<i class="fa fa-file-excel-o"></i> ' + dt.i18n('buttons.excel', 'Excel');
+            return '<i class="bi bi-file-earmark-excel-fill"></i> ' + dt.i18n('buttons.excel', 'Xuất Excel');
         },
 
         action: function (e, dt, button, config) {
@@ -106,7 +106,7 @@
         className: 'buttons-excel',
 
         text: function (dt) {
-            return '<i class="fa fa-file-excel-o"></i> ' + dt.i18n('buttons.excel', 'Excel');
+            return '<i class="bi bi-file-earmark-excel-fill"></i> ' + dt.i18n('buttons.excel', 'Xuất Excel');
         },
 
         action: function (e, dt, button, config) {
@@ -121,7 +121,7 @@
         className: 'buttons-excel',
 
         text: function (dt) {
-            return '<i class="fa fa-file-excel-o"></i> ' + dt.i18n('buttons.excel', 'Excel (only visible columns)');
+            return '<i class="bi bi-file-earmark-excel-fill"></i> ' + dt.i18n('buttons.excel', 'Xuất Excel (cột đang hiện)');
         },
 
         action: function (e, dt, button, config) {
@@ -138,7 +138,7 @@
         className: 'buttons-export',
 
         text: function (dt) {
-            return '<i class="fa fa-download"></i> ' + dt.i18n('buttons.export', 'Export') + '&nbsp;<span class="caret"/>';
+            return '<i class="bi bi-download"></i> ' + dt.i18n('buttons.export', 'Xuất dữ liệu') + '&nbsp;<span class="caret"/>';
         },
 
         buttons: ['csv', 'excel', 'pdf']
@@ -219,7 +219,7 @@
         className: 'buttons-print',
 
         text: function (dt) {
-            return  '<i class="fa fa-print"></i> ' + dt.i18n('buttons.print', 'Print');
+            return  '<i class="bi bi-printer-fill"></i> ' + dt.i18n('buttons.print', 'In');
         },
 
         action: function (e, dt, button, config) {
@@ -232,7 +232,7 @@
         className: 'buttons-reset',
 
         text: function (dt) {
-            return '<i class="fa fa-undo"></i> ' + dt.i18n('buttons.reset', 'Reset');
+            return '<i class="bi bi-x-circle"></i> ' + dt.i18n('buttons.reset', 'Đặt lại');
         },
 
         action: function (e, dt, button, config) {
@@ -246,7 +246,7 @@
         className: 'buttons-reload',
 
         text: function (dt) {
-            return '<i class="fa fa-refresh"></i> ' + dt.i18n('buttons.reload', 'Reload');
+            return '<i class="bi bi-arrow-repeat"></i> ' + dt.i18n('buttons.reload', 'Tải lại');
         },
 
         action: function (e, dt, button, config) {
@@ -258,7 +258,7 @@
         className: 'buttons-create',
 
         text: function (dt) {
-            return '<i class="fa fa-plus"></i> ' + dt.i18n('buttons.create', 'Create');
+            return '<i class="bi bi-plus-lg"></i> ' + dt.i18n('buttons.create', 'Thêm mới');
         },
 
         action: function (e, dt, button, config) {
@@ -269,7 +269,7 @@
     if (typeof DataTable.ext.buttons.copyHtml5 !== 'undefined') {
         $.extend(DataTable.ext.buttons.copyHtml5, {
             text: function (dt) {
-                return '<i class="fa fa-copy"></i> ' + dt.i18n('buttons.copy', 'Copy');
+                return '<i class="bi bi-clipboard"></i> ' + dt.i18n('buttons.copy', 'Sao chép');
             }
         });
     }
@@ -277,7 +277,7 @@
     if (typeof DataTable.ext.buttons.colvis !== 'undefined') {
         $.extend(DataTable.ext.buttons.colvis, {
             text: function (dt) {
-                return '<i class="fa fa-eye"></i> ' + dt.i18n('buttons.colvis', 'Column visibility');
+                return '<i class="bi bi-eye"></i> ' + dt.i18n('buttons.colvis', 'Ẩn/hiện cột');
             }
         });
     }

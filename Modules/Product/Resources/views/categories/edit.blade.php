@@ -1,13 +1,13 @@
 @extends('layouts.app')
 
-@section('title', 'Edit Product Category')
+@section('title', 'Chỉnh sửa danh mục sản phẩm')
 
 @section('breadcrumb')
     <ol class="breadcrumb border-0 m-0">
-        <li class="breadcrumb-item"><a href="{{ route('home') }}">Home</a></li>
-        <li class="breadcrumb-item"><a href="{{ route('products.index') }}">Products</a></li>
-        <li class="breadcrumb-item"><a href="{{ route('product-categories.index') }}">Categories</a></li>
-        <li class="breadcrumb-item active">Edit</li>
+        <li class="breadcrumb-item"><a href="{{ route('home') }}">Trang chủ</a></li>
+        <li class="breadcrumb-item"><a href="{{ route('products.index') }}">Sản phẩm</a></li>
+        <li class="breadcrumb-item"><a href="{{ route('product-categories.index') }}">Danh mục</a></li>
+        <li class="breadcrumb-item active">Chỉnh sửa</li>
     </ol>
 @endsection
 

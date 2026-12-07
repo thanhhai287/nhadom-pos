@@ -34,7 +34,7 @@ class   UnitsController extends Controller
             'operation_value' => $request->operation_value,
         ]);
 
-        toast('Unit Created!', 'success');
+        toast('Đã thêm đơn vị tính mới!', 'success');
 
         return redirect()->route('units.index');
     }
@@ -58,7 +58,7 @@ class   UnitsController extends Controller
             'operation_value' => $request->operation_value,
         ]);
 
-        toast('Unit Updated!', 'info');
+        toast('Đã cập nhật đơn vị tính!', 'info');
 
         return redirect()->route('units.index');
     }
@@ -66,7 +66,7 @@ class   UnitsController extends Controller
     public function destroy(Unit $unit) {
         $unit->delete();
 
-        toast('Unit Deleted!', 'warning');
+        toast('Đã xóa đơn vị tính!', 'warning');
 
         return redirect()->route('units.index');
     }

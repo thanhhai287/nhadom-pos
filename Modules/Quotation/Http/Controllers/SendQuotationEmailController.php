@@ -20,11 +20,11 @@ class SendQuotationEmailController extends Controller
                 'status' => 'Sent'
             ]);
 
-            toast('Sent On "' . $quotation->customer->customer_email . '"!', 'success');
+            toast('Đã gửi báo giá tới "' . $quotation->customer->customer_email . '"!', 'success');
 
         } catch (\Exception $exception) {
             Log::error($exception);
-            toast('Something Went Wrong!', 'error');
+            toast('Đã xảy ra lỗi khi gửi email báo giá!', 'error');
         }
 
         return back();

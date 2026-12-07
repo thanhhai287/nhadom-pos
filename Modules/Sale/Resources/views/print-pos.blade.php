@@ -1,74 +1,46 @@
 <!DOCTYPE html>
-<html>
+<html lang="vi">
 <head>
     <meta charset="utf-8">
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title></title>
-    <meta name="description" content="">
+    <title>Hóa đơn {{ $sale->reference }}</title>
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <style>
         * {
             font-size: 12px;
             line-height: 18px;
-            font-family: 'Ubuntu', sans-serif;
+            font-family: 'Be Vietnam Pro', sans-serif;
         }
-        h2 {
-            font-size: 16px;
-        }
-        td,
-        th,
-        tr,
-        table {
-            border-collapse: collapse;
-        }
-        tr {border-bottom: 1px dashed #ddd;}
-        td,th {padding: 7px 0;width: 50%;}
-
-        table {width: 100%;}
-        tfoot tr th:first-child {text-align: left;}
-
-        .centered {
-            text-align: center;
-            align-content: center;
-        }
-        small{font-size:11px;}
-
+        h2 { font-size: 16px; }
+        td, th, tr, table { border-collapse: collapse; }
+        tr { border-bottom: 1px dashed #ddd; }
+        td, th { padding: 7px 0; width: 50%; }
+        table { width: 100%; }
+        tfoot tr th:first-child { text-align: left; }
+        .centered { text-align: center; align-content: center; }
+        small { font-size: 11px; }
         @media print {
-            * {
-                font-size:12px;
-                line-height: 20px;
-            }
-            td,th {padding: 5px 0;}
-            .hidden-print {
-                display: none !important;
-            }
-            tbody::after {
-                content: '';
-                display: block;
-                page-break-after: always;
-                page-break-inside: auto;
-                page-break-before: avoid;
-            }
+            * { font-size: 12px; line-height: 20px; }
+            td, th { padding: 5px 0; }
+            .hidden-print { display: none !important; }
         }
     </style>
 </head>
 <body>
-
 <div style="max-width:400px;margin:0 auto">
     <div id="receipt-data">
         <div class="centered">
             <h2 style="margin-bottom: 5px">{{ settings()->company_name }}</h2>
-
             <p style="font-size: 11px;line-height: 15px;margin-top: 0">
                 {{ settings()->company_email }}, {{ settings()->company_phone }}
                 <br>{{ settings()->company_address }}
             </p>
         </div>
         <p>
-            Date: {{ \Carbon\Carbon::parse($sale->date)->format('d/m/Y H:i') }}<br>
-            Reference: {{ $sale->reference }}<br>
-            Name: {{ $sale->customer_name }}
+            Ngày: {{ \Carbon\Carbon::parse($sale->date)->format('d/m/Y H:i') }}<br>
+            Mã đơn: {{ $sale->reference }}<br>
+            Khách hàng: {{ $sale->customer_name }}
         </p>
         <table class="table-data">
             <tbody>
@@ -84,24 +56,24 @@
 
             @if($sale->tax_percentage)
                 <tr>
-                    <th colspan="2" style="text-align:left">Tax ({{ $sale->tax_percentage }}%)</th>
+                    <th colspan="2" style="text-align:left">Thuế ({{ $sale->tax_percentage }}%)</th>
                     <th style="text-align:right">{{ format_currency($sale->tax_amount) }}</th>
                 </tr>
             @endif
             @if($sale->discount_percentage)
                 <tr>
-                    <th colspan="2" style="text-align:left">Discount ({{ $sale->discount_percentage }}%)</th>
+                    <th colspan="2" style="text-align:left">Chiết khấu ({{ $sale->discount_percentage }}%)</th>
                     <th style="text-align:right">{{ format_currency($sale->discount_amount) }}</th>
                 </tr>
             @endif
             @if($sale->shipping_amount)
                 <tr>
-                    <th colspan="2" style="text-align:left">Shipping</th>
+                    <th colspan="2" style="text-align:left">Phí vận chuyển</th>
                     <th style="text-align:right">{{ format_currency($sale->shipping_amount) }}</th>
                 </tr>
             @endif
             <tr>
-                <th colspan="2" style="text-align:left">Grand Total</th>
+                <th colspan="2" style="text-align:left">Tổng thanh toán</th>
                 <th style="text-align:right">{{ format_currency($sale->total_amount) }}</th>
             </tr>
             </tbody>
@@ -110,10 +82,10 @@
             <tbody>
                 <tr style="background-color:#ddd;">
                     <td class="centered" style="padding: 5px;">
-                        Paid By: {{ $sale->payment_method }}
+                        Thanh toán: {{ format_payment_method_vi($sale->payment_method) }}
                     </td>
                     <td class="centered" style="padding: 5px;">
-                        Amount: {{ format_currency($sale->paid_amount) }}
+                        Đã trả: {{ format_currency($sale->paid_amount) }}
                     </td>
                 </tr>
                 <tr style="border-bottom: 0;">
@@ -127,6 +99,5 @@
         </table>
     </div>
 </div>
-
 </body>
 </html>

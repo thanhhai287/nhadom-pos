@@ -5,7 +5,7 @@
                 <h5 class="modal-title" id="checkoutModalLabel">
                     <i class="bi bi-cart-check text-primary"></i> Xác nhận thanh toán
                 </h5>
-                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                <button type="button" class="close" data-dismiss="modal" aria-label="Đóng">
                     <span aria-hidden="true">&times;</span>
                 </button>
             </div>
@@ -16,7 +16,7 @@
                         <div class="alert alert-success alert-dismissible fade show" role="alert">
                             <div class="alert-body">
                                 <span>{{ session('checkout_message') }}</span>
-                                <button type="button" class="close" data-dismiss="alert" aria-label="Close">
+                                <button type="button" class="close" data-dismiss="alert" aria-label="Đóng">
                                     <span aria-hidden="true">×</span>
                                 </button>
                             </div>

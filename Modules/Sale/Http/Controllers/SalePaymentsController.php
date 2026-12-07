@@ -73,7 +73,7 @@ class SalePaymentsController extends Controller
             ]);
         });
 
-        toast('Sale Payment Created!', 'success');
+        toast('Đã ghi nhận thanh toán đơn bán hàng!', 'success');
 
         return redirect()->route('sales.index');
     }
@@ -129,7 +129,7 @@ class SalePaymentsController extends Controller
             ]);
         });
 
-        toast('Sale Payment Updated!', 'info');
+        toast('Đã cập nhật thanh toán đơn bán hàng!', 'info');
 
         return redirect()->route('sales.index');
     }
@@ -140,7 +140,7 @@ class SalePaymentsController extends Controller
 
         $salePayment->delete();
 
-        toast('Sale Payment Deleted!', 'warning');
+        toast('Đã xóa thanh toán đơn bán hàng!', 'warning');
 
         return redirect()->route('sales.index');
     }

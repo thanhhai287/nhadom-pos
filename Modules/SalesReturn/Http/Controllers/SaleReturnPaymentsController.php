@@ -72,7 +72,7 @@ class SaleReturnPaymentsController extends Controller
             ]);
         });
 
-        toast('Sale Return Payment Created!', 'success');
+        toast('Đã ghi nhận hoàn tiền trả hàng bán!', 'success');
 
         return redirect()->route('sale-returns.index');
     }
@@ -128,7 +128,7 @@ class SaleReturnPaymentsController extends Controller
             ]);
         });
 
-        toast('Sale Return Payment Updated!', 'info');
+        toast('Đã cập nhật hoàn tiền trả hàng bán!', 'info');
 
         return redirect()->route('sale-returns.index');
     }
@@ -139,7 +139,7 @@ class SaleReturnPaymentsController extends Controller
 
         $saleReturnPayment->delete();
 
-        toast('Sale Return Payment Deleted!', 'warning');
+        toast('Đã xóa khoản hoàn tiền trả hàng bán!', 'warning');
 
         return redirect()->route('sale-returns.index');
     }

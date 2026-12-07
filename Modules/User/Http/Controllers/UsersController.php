@@ -57,7 +57,7 @@ class UsersController extends Controller
             }
         }
 
-        toast("User Created & Assigned '$request->role' Role!", 'success');
+        toast("Đã tạo nhân viên và gán vai trò '$request->role'!", 'success');
 
         return redirect()->route('users.index');
     }
@@ -101,7 +101,7 @@ class UsersController extends Controller
             }
         }
 
-        toast("User Updated & Assigned '$request->role' Role!", 'info');
+        toast("Đã cập nhật nhân viên và gán vai trò '$request->role'!", 'info');
 
         return redirect()->route('users.index');
     }
@@ -112,7 +112,7 @@ class UsersController extends Controller
 
         $user->delete();
 
-        toast('User Deleted!', 'warning');
+        toast('Đã xóa tài khoản nhân viên!', 'warning');
 
         return redirect()->route('users.index');
     }

@@ -57,11 +57,12 @@ return [
      * Default html builder parameters.
      */
     'parameters'    => [
-        'dom'     => "<'row'<'col-md-3'l><'col-md-5 mb-2'B><'col-md-4'f>> .
-                                'tr' .
-                                <'row'<'col-md-5'i><'col-md-7 mt-2'p>>",
-        'order'   => [[0, 'desc']],
-        'buttons' => [
+        'dom'      => "<'row align-items-center mb-2'<'col-sm-12 col-md-3 mb-2 mb-md-0'l><'col-sm-12 col-md-5 mb-2 mb-md-0'B><'col-sm-12 col-md-4'f>><'nd-table-scroll'tr><'row align-items-center mt-2'<'col-sm-12 col-md-5 mb-2 mb-md-0'i><'col-sm-12 col-md-7'p>>",
+        'order'    => [[0, 'desc']],
+        'language' => [
+            'url' => '/js/datatables-vi.json',
+        ],
+        'buttons'  => [
             'excel',
             'print',
             'reset',

@@ -1,12 +1,12 @@
 @extends('layouts.app')
 
-@section('title', 'Product Details')
+@section('title', 'Chi tiết sản phẩm')
 
 @section('breadcrumb')
     <ol class="breadcrumb border-0 m-0">
-        <li class="breadcrumb-item"><a href="{{ route('home') }}">Home</a></li>
-        <li class="breadcrumb-item"><a href="{{ route('products.index') }}">Products</a></li>
-        <li class="breadcrumb-item active">Details</li>
+        <li class="breadcrumb-item"><a href="{{ route('home') }}">Trang chủ</a></li>
+        <li class="breadcrumb-item"><a href="{{ route('products.index') }}">Sản phẩm</a></li>
+        <li class="breadcrumb-item active">Chi tiết</li>
     </ol>
 @endsection
 
@@ -161,9 +161,9 @@
                 <div class="card h-100">
                     <div class="card-body">
                         @forelse($product->getMedia('images') as $media)
-                            <img src="{{ $media->getUrl() }}" alt="Product Image" class="img-fluid img-thumbnail mb-2">
+                            <img src="{{ $media->getUrl() }}" alt="Ảnh sản phẩm" class="img-fluid img-thumbnail mb-2">
                         @empty
-                            <img src="{{ $product->getFirstMediaUrl('images') }}" alt="Product Image" class="img-fluid img-thumbnail mb-2">
+                            <img src="{{ $product->getFirstMediaUrl('images') }}" alt="Ảnh sản phẩm" class="img-fluid img-thumbnail mb-2">
                         @endforelse
                     </div>
                 </div>

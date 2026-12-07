@@ -1,27 +1,22 @@
 @extends('layouts.app')
 
-@section('title', 'Units')
-
-@section('third_party_stylesheets')
-    <link rel="stylesheet" href="https://cdn.datatables.net/1.10.25/css/dataTables.bootstrap4.min.css">
-    <link rel="stylesheet" href="https://cdn.datatables.net/select/1.3.3/css/select.dataTables.min.css">
-@endsection
+@section('title', 'Đơn vị tính')
 
 @section('breadcrumb')
     <ol class="breadcrumb border-0 m-0">
-        <li class="breadcrumb-item"><a href="{{ route('home') }}">Home</a></li>
-        <li class="breadcrumb-item active">Units</li>
+        <li class="breadcrumb-item"><a href="{{ route('home') }}">Trang chủ</a></li>
+        <li class="breadcrumb-item active">Đơn vị tính</li>
     </ol>
 @endsection
 
 @section('content')
-    <div class="container-fluid">
+    <div class="container-fluid mt-3 mb-4">
         <div class="row">
             <div class="col-12">
                 <div class="card border-0 shadow-sm">
                     <div class="card-body">
                         <a href="{{ route('units.create') }}" class="btn btn-primary">
-                            Add Unit <i class="bi bi-plus"></i>
+                            <i class="bi bi-plus-lg"></i> Thêm đơn vị tính
                         </a>
 
                         <hr>
@@ -30,12 +25,12 @@
                             <table class="table table-bordered mb-0 text-center" id="data-table">
                                 <thead>
                                 <tr>
-                                    <th class="align-middle">No.</th>
-                                    <th class="align-middle">Name</th>
-                                    <th class="align-middle">Short Name</th>
-                                    <th class="align-middle">Operator</th>
-                                    <th class="align-middle">Operation Value</th>
-                                    <th class="align-middle">Action</th>
+                                    <th class="align-middle">#</th>
+                                    <th class="align-middle">Tên đơn vị</th>
+                                    <th class="align-middle">Ký hiệu viết tắt</th>
+                                    <th class="align-middle">Phép tính</th>
+                                    <th class="align-middle">Hệ số quy đổi</th>
+                                    <th class="align-middle">Thao tác</th>
                                 </tr>
                                 </thead>
                                 <tbody>
@@ -47,22 +42,27 @@
                                         <td class="align-middle">{{ $unit->operator }}</td>
                                         <td class="align-middle">{{ $unit->operation_value }}</td>
                                         <td class="align-middle">
-                                            <a href="{{ route('units.edit', $unit) }}" class="btn btn-primary btn-sm">
-                                                <i class="bi bi-pencil"></i>
-                                            </a>
-                                            <button id="delete" class="btn btn-danger btn-sm delete-confirm" onclick="
-                                                event.preventDefault();
-                                                if (confirm('Are you sure? It will delete the data permanently!')) {
-                                                document.getElementById('destroy{{ $unit->id }}').submit()
-                                                }
-                                                ">
-                                                <i class="bi bi-trash"></i>
-                                                <form id="destroy{{ $unit->id }}" class="d-none" action="{{ route('units.destroy', $unit) }}"
-                                                      method="POST">
-                                                    @csrf
-                                                    @method('delete')
-                                                </form>
-                                            </button>
+                                            <div class="btn-group dropleft nd-actions-dropdown">
+                                                <button type="button" class="nd-actions-trigger" data-toggle="dropdown" aria-expanded="false" aria-label="Thao tác">
+                                                    <i class="bi bi-three-dots-vertical"></i>
+                                                </button>
+                                                <div class="dropdown-menu dropdown-menu-right">
+                                                    <a href="{{ route('units.edit', $unit) }}" class="dropdown-item">
+                                                        <i class="bi bi-pencil text-primary"></i> Chỉnh sửa
+                                                    </a>
+                                                    <button type="button" class="dropdown-item text-danger" onclick="
+                                                        event.preventDefault();
+                                                        if (confirm('Bạn có chắc chắn muốn xóa đơn vị tính này?')) {
+                                                            document.getElementById('destroy{{ $unit->id }}').submit();
+                                                        }">
+                                                        <i class="bi bi-trash text-danger"></i> Xóa đơn vị
+                                                    </button>
+                                                    <form id="destroy{{ $unit->id }}" class="d-none" action="{{ route('units.destroy', $unit) }}" method="POST">
+                                                        @csrf
+                                                        @method('delete')
+                                                    </form>
+                                                </div>
+                                            </div>
                                         </td>
                                     </tr>
                                 @endforeach
@@ -77,29 +77,27 @@
 @endsection
 
 @push('page_scripts')
-    <script type="text/javascript" src="https://cdn.datatables.net/v/bs4/jszip-2.5.0/dt-1.10.24/b-1.7.0/b-html5-1.7.0/b-print-1.7.0/datatables.min.js"></script>
-    <script type="text/javascript" src="https://cdn.datatables.net/select/1.3.3/js/dataTables.select.min.js"></script>
     <script>
-        var table = $('#data-table').DataTable({
-            dom: "<'row'<'col-md-3'l><'col-md-5 mb-2'B><'col-md-4 justify-content-end'f>>tr<'row'<'col-md-5'i><'col-md-7 mt-2'p>>",
-            "buttons": [
-                {extend: 'excel',text: '<i class="bi bi-file-earmark-excel-fill"></i> Excel'},
-                {extend: 'csv',text: '<i class="bi bi-file-earmark-excel-fill"></i> CSV'},
-                {extend: 'print',
-                    text: '<i class="bi bi-printer-fill"></i> Print',
-                    title: "Units",
-                    exportOptions: {
-                        columns: [ 0, 1, 2, 3, 4 ]
-                    },
-                    customize: function (win) {
-                        $(win.document.body).find('h1').css('font-size', '15pt');
-                        $(win.document.body).find('h1').css('text-align', 'center');
-                        $(win.document.body).find('h1').css('margin-bottom', '20px');
-                        $(win.document.body).css('margin', '35px 25px');
-                    }
+        $(function () {
+            $('#data-table').DataTable({
+                language: {
+                    url: '/js/datatables-vi.json'
                 },
-            ],
-            ordering: false,
+                dom: "<'row align-items-center mb-2'<'col-sm-12 col-md-3 mb-2 mb-md-0'l><'col-sm-12 col-md-5 mb-2 mb-md-0'B><'col-sm-12 col-md-4'f>><'nd-table-scroll'tr><'row align-items-center mt-2'<'col-sm-12 col-md-5 mb-2 mb-md-0'i><'col-sm-12 col-md-7'p>>",
+                buttons: [
+                    { extend: 'excel', text: '<i class="bi bi-file-earmark-excel-fill"></i> Xuất Excel' },
+                    { extend: 'csv', text: '<i class="bi bi-file-earmark-spreadsheet"></i> Xuất CSV' },
+                    {
+                        extend: 'print',
+                        text: '<i class="bi bi-printer-fill"></i> In',
+                        title: 'Danh sách đơn vị tính',
+                        exportOptions: {
+                            columns: [0, 1, 2, 3, 4]
+                        }
+                    }
+                ],
+                ordering: false
+            });
         });
     </script>
 @endpush

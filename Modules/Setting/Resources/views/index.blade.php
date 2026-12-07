@@ -166,7 +166,7 @@
                                     <div class="form-group">
                                         <label for="vietqr_template">Mẫu khung QR</label>
                                         <select name="vietqr_template" id="vietqr_template" class="form-control">
-                                            @foreach(['compact2' => 'Compact 2 (Mặc định)', 'compact' => 'Compact', 'qr_only' => 'Chỉ mã QR', 'print' => 'Bản in đầy đủ'] as $tplKey => $tplLabel)
+                                            @foreach(['compact2' => 'Khung gọn 2 (Mặc định)', 'compact' => 'Khung gọn 1', 'qr_only' => 'Chỉ mã QR', 'print' => 'Bản in đầy đủ'] as $tplKey => $tplLabel)
                                                 <option value="{{ $tplKey }}" {{ ($settings->vietqr_template ?: 'compact2') === $tplKey ? 'selected' : '' }}>
                                                     {{ $tplLabel }}
                                                 </option>
@@ -334,24 +334,42 @@
             </div>
 
             <div class="col-lg-12">
-                <div class="card">
-                    <div class="card-header bg-warning text-dark">
-                        <h5 class="mb-0">Ánh xạ phương thức thanh toán vào Sổ quỹ</h5>
-                    </div>
-                    <div class="card-body">
-                        <form action="{{ route('settings.cashbook.update') }}" method="POST">
-                            @csrf
-                            @method('patch')
-                            <p class="text-muted mb-3">
-                                Chọn quỹ/tài khoản nhận tiền hoặc chi tiền tương ứng khi phát sinh giao dịch bán hàng, nhập hàng, hoàn trả hoặc thu/trả nợ. Nếu để trống, hệ thống tự động chọn quỹ mặc định cùng loại.
-                            </p>
-                            <div class="form-row">
-                                @foreach([
-                                    'cash_account_cash_id' => ['Tiền mặt (Cash)', '-- Mặc định: Quỹ tiền mặt --'],
-                                    'cash_account_bank_transfer_id' => ['Chuyển khoản (Bank Transfer)', '-- Mặc định: Tài khoản ngân hàng --'],
-                                    'cash_account_card_id' => ['Quẹt thẻ (Card)', '-- Mặc định: Tài khoản ngân hàng --'],
-                                    'cash_account_ewallet_id' => ['Ví điện tử (E-Wallet)', '-- Mặc định: Ví điện tử --'],
-                                ] as $fieldName => [$fieldLabel, $placeholder])
+                <div class="nd-advanced-card" data-testid="settings-advanced-group">
+                    <button
+                        class="nd-advanced-toggle"
+                        type="button"
+                        data-toggle="collapse"
+                        data-target="#settings-advanced-collapse"
+                        aria-expanded="false"
+                        aria-controls="settings-advanced-collapse"
+                    >
+                        <span>
+                            <i class="bi bi-sliders text-primary mr-2"></i>
+                            Nâng cao (Ánh xạ Sổ quỹ, Công nợ, Tích điểm, Thuế, HĐĐT &amp; Cấu hình SMTP)
+                        </span>
+                        <i class="bi bi-chevron-down nd-advanced-toggle__chevron"></i>
+                    </button>
+                    <div id="settings-advanced-collapse" class="collapse">
+                        <div class="row pt-3 px-2">
+                            <div class="col-lg-12">
+                                <div class="card">
+                                    <div class="card-header bg-warning text-dark">
+                                        <h5 class="mb-0">Ánh xạ phương thức thanh toán vào Sổ quỹ</h5>
+                                    </div>
+                                    <div class="card-body">
+                                        <form action="{{ route('settings.cashbook.update') }}" method="POST">
+                                            @csrf
+                                            @method('patch')
+                                            <p class="text-muted mb-3">
+                                                Chọn quỹ/tài khoản nhận tiền hoặc chi tiền tương ứng khi phát sinh giao dịch bán hàng, nhập hàng, hoàn trả hoặc thu/trả nợ. Nếu để trống, hệ thống tự động chọn quỹ mặc định cùng loại.
+                                            </p>
+                                            <div class="form-row">
+                                                @foreach([
+                                                    'cash_account_cash_id' => ['Tiền mặt', '-- Mặc định: Quỹ tiền mặt --'],
+                                                    'cash_account_bank_transfer_id' => ['Chuyển khoản ngân hàng', '-- Mặc định: Tài khoản ngân hàng --'],
+                                                    'cash_account_card_id' => ['Quẹt thẻ', '-- Mặc định: Tài khoản ngân hàng --'],
+                                                    'cash_account_ewallet_id' => ['Ví điện tử', '-- Mặc định: Ví điện tử --'],
+                                                ] as $fieldName => [$fieldLabel, $placeholder])
                                     <div class="col-lg-3 col-md-6">
                                         <div class="form-group">
                                             <label for="{{ $fieldName }}" class="font-weight-bold">{{ $fieldLabel }}</label>
@@ -395,13 +413,12 @@
                                     <div class="form-group">
                                         <label for="default_credit_limit_amount" class="font-weight-bold">Hạn mức nợ tối đa theo số tiền (₫)</label>
                                         <input
-                                            type="number"
-                                            min="0"
-                                            step="1"
+                                            type="text"
+                                            data-money-input
                                             class="form-control"
                                             id="default_credit_limit_amount"
                                             name="default_credit_limit_amount"
-                                            placeholder="VD: 5000000 (Để trống = không giới hạn)"
+                                            placeholder="VD: 5.000.000 (Để trống = không giới hạn)"
                                             value="{{ $settings->default_credit_limit_amount !== null ? (int) round($settings->default_credit_limit_amount) : '' }}"
                                         >
                                     </div>
@@ -426,8 +443,8 @@
                                         <label for="default_credit_limit_mode" class="font-weight-bold">Chế độ xử lý khi vượt hạn mức</label>
                                         @php($defaultCreditMode = $settings->default_credit_limit_mode ?: 'block')
                                         <select name="default_credit_limit_mode" id="default_credit_limit_mode" class="form-control">
-                                            <option value="block" {{ $defaultCreditMode === 'block' ? 'selected' : '' }}>Chặn bán ghi nợ (Block)</option>
-                                            <option value="warn" {{ $defaultCreditMode === 'warn' ? 'selected' : '' }}>Cảnh báo thu ngân trên POS (Warn)</option>
+                                            <option value="block" {{ $defaultCreditMode === 'block' ? 'selected' : '' }}>Chặn bán ghi nợ khi vượt hạn mức</option>
+                                            <option value="warn" {{ $defaultCreditMode === 'warn' ? 'selected' : '' }}>Chỉ cảnh báo thu ngân trên POS</option>
                                         </select>
                                     </div>
                                 </div>
@@ -446,7 +463,7 @@
             <div class="col-lg-12">
                 <div class="card">
                     <div class="card-header bg-primary text-white">
-                        <h5 class="mb-0">Tích điểm &amp; Đổi điểm khách hàng thân thiết (Loyalty)</h5>
+                        <h5 class="mb-0">Tích điểm &amp; Đổi điểm khách hàng thân thiết</h5>
                     </div>
                     <div class="card-body">
                         <form action="{{ route('settings.loyalty.update') }}" method="POST">
@@ -496,9 +513,8 @@
                                             Mức chi tiêu để tích 1 điểm (₫) <span class="text-danger">*</span>
                                         </label>
                                         <input
-                                            type="number"
-                                            min="1"
-                                            step="1"
+                                            type="text"
+                                            data-money-input
                                             class="form-control"
                                             id="loyalty_earn_amount"
                                             name="loyalty_earn_amount"
@@ -516,9 +532,8 @@
                                             Giá trị quy đổi 1 điểm khi thanh toán (₫) <span class="text-danger">*</span>
                                         </label>
                                         <input
-                                            type="number"
-                                            min="1"
-                                            step="1"
+                                            type="text"
+                                            data-money-input
                                             class="form-control"
                                             id="loyalty_point_value"
                                             name="loyalty_point_value"
@@ -623,9 +638,8 @@
                                     <div class="form-group">
                                         <label for="tax_revenue_threshold" class="font-weight-bold">Ngưỡng cảnh báo doanh thu năm (₫)</label>
                                         <input
-                                            type="number"
-                                            min="0"
-                                            step="1"
+                                            type="text"
+                                            data-money-input
                                             class="form-control"
                                             id="tax_revenue_threshold"
                                             name="tax_revenue_threshold"
@@ -848,7 +862,7 @@
                     <div class="alert alert-warning alert-dismissible fade show" role="alert">
                         <div class="alert-body">
                             <span>{{ session('settings_smtp_message') }}</span>
-                            <button type="button" class="close" data-dismiss="alert" aria-label="Close">
+                            <button type="button" class="close" data-dismiss="alert" aria-label="Đóng">
                                 <span aria-hidden="true">×</span>
                             </button>
                         </div>
@@ -865,20 +879,20 @@
                             <div class="form-row">
                                 <div class="col-lg-4">
                                     <div class="form-group">
-                                        <label for="mail_mailer">MAIL_MAILER <span class="text-danger">*</span></label>
-                                        <input type="text" class="form-control" name="mail_mailer" value="{{ env('MAIL_MAILER') }}" required>
+                                        <label for="mail_mailer">Trình gửi thư (SMTP) <span class="text-danger">*</span></label>
+                                        <input id="mail_mailer" type="text" class="form-control" name="mail_mailer" value="{{ env('MAIL_MAILER') }}" required>
                                     </div>
                                 </div>
                                 <div class="col-lg-4">
                                     <div class="form-group">
-                                        <label for="mail_host">MAIL_HOST <span class="text-danger">*</span></label>
-                                        <input type="text" class="form-control" name="mail_host" value="{{ env('MAIL_HOST') }}" required>
+                                        <label for="mail_host">Máy chủ SMTP (HOST) <span class="text-danger">*</span></label>
+                                        <input id="mail_host" type="text" class="form-control" name="mail_host" value="{{ env('MAIL_HOST') }}" required>
                                     </div>
                                 </div>
                                 <div class="col-lg-4">
                                     <div class="form-group">
-                                        <label for="mail_port">MAIL_PORT <span class="text-danger">*</span></label>
-                                        <input type="number" class="form-control" name="mail_port" value="{{ env('MAIL_PORT') }}" required>
+                                        <label for="mail_port">Cổng kết nối (PORT) <span class="text-danger">*</span></label>
+                                        <input id="mail_port" type="number" class="form-control" name="mail_port" value="{{ env('MAIL_PORT') }}" required>
                                     </div>
                                 </div>
                             </div>
@@ -886,20 +900,20 @@
                             <div class="form-row">
                                 <div class="col-lg-4">
                                     <div class="form-group">
-                                        <label for="mail_username">MAIL_USERNAME</label>
-                                        <input type="text" class="form-control" name="mail_username" value="{{ env('MAIL_USERNAME') }}">
+                                        <label for="mail_username">Tài khoản đăng nhập SMTP</label>
+                                        <input id="mail_username" type="text" class="form-control" name="mail_username" value="{{ env('MAIL_USERNAME') }}">
                                     </div>
                                 </div>
                                 <div class="col-lg-4">
                                     <div class="form-group">
-                                        <label for="mail_password">MAIL_PASSWORD</label>
-                                        <input type="password" class="form-control" name="mail_password" value="{{ env('MAIL_PASSWORD') }}">
+                                        <label for="mail_password">Mật khẩu ứng dụng SMTP</label>
+                                        <input id="mail_password" type="password" class="form-control" name="mail_password" value="{{ env('MAIL_PASSWORD') }}">
                                     </div>
                                 </div>
                                 <div class="col-lg-4">
                                     <div class="form-group">
-                                        <label for="mail_encryption">MAIL_ENCRYPTION</label>
-                                        <input type="text" class="form-control" name="mail_encryption" value="{{ env('MAIL_ENCRYPTION') }}">
+                                        <label for="mail_encryption">Chuẩn mã hóa (TLS / SSL)</label>
+                                        <input id="mail_encryption" type="text" class="form-control" name="mail_encryption" value="{{ env('MAIL_ENCRYPTION') }}">
                                     </div>
                                 </div>
                             </div>
@@ -907,14 +921,14 @@
                             <div class="form-row">
                                 <div class="col-lg-6">
                                     <div class="form-group">
-                                        <label for="mail_from_address">MAIL_FROM_ADDRESS</label>
-                                        <input type="email" class="form-control" name="mail_from_address" value="{{ env('MAIL_FROM_ADDRESS') }}">
+                                        <label for="mail_from_address">Địa chỉ Email người gửi</label>
+                                        <input id="mail_from_address" type="email" class="form-control" name="mail_from_address" value="{{ env('MAIL_FROM_ADDRESS') }}">
                                     </div>
                                 </div>
                                 <div class="col-lg-6">
                                     <div class="form-group">
-                                        <label for="mail_from_name">MAIL_FROM_NAME <span class="text-danger">*</span></label>
-                                        <input type="text" class="form-control" name="mail_from_name" value="{{ env('MAIL_FROM_NAME') }}" required>
+                                        <label for="mail_from_name">Tên hiển thị người gửi <span class="text-danger">*</span></label>
+                                        <input id="mail_from_name" type="text" class="form-control" name="mail_from_name" value="{{ env('MAIL_FROM_NAME') }}" required>
                                     </div>
                                 </div>
                             </div>
@@ -923,6 +937,10 @@
                                 <button type="submit" class="btn btn-secondary"><i class="bi bi-check"></i> Lưu cấu hình Email</button>
                             </div>
                         </form>
+                    </div>
+                </div>
+            </div>
+                        </div>
                     </div>
                 </div>
             </div>

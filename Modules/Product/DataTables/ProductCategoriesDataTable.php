@@ -29,6 +29,8 @@ class ProductCategoriesDataTable extends DataTable
             ->setTableId('product_categories-table')
             ->columns($this->getColumns())
             ->minifiedAjax()
+            ->dom("<'row align-items-center mb-2'<'col-sm-12 col-md-6'B><'col-sm-12 col-md-6'f>><'nd-table-scroll'tr>")
+            ->parameters(['language' => ['url' => '/js/datatables-vi.json']])
             ->orderBy(4)->paging(false);
     }
 
@@ -47,7 +49,7 @@ class ProductCategoriesDataTable extends DataTable
                 ->addClass('text-center'),
 
             Column::computed('action')
-                ->title('')
+                ->title('Thao tác')
                 ->exportable(false)
                 ->printable(false)
                 ->addClass('text-center'),

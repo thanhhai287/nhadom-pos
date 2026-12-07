@@ -122,7 +122,7 @@ class PurchasesReturnController extends Controller
             }
         });
 
-        toast('Purchase Return Created!', 'success');
+        toast('Đã tạo phiếu trả hàng nhập!', 'success');
 
         return redirect()->route('purchase-returns.index');
     }
@@ -261,7 +261,7 @@ class PurchasesReturnController extends Controller
             Cart::instance('purchase_return')->destroy();
         });
 
-        toast('Purchase Return Updated!', 'info');
+        toast('Đã cập nhật phiếu trả hàng nhập!', 'info');
 
         return redirect()->route('purchase-returns.index');
     }
@@ -272,7 +272,7 @@ class PurchasesReturnController extends Controller
 
         $purchase_return->delete();
 
-        toast('Purchase Return Deleted!', 'warning');
+        toast('Đã xóa phiếu trả hàng nhập!', 'warning');
 
         return redirect()->route('purchase-returns.index');
     }

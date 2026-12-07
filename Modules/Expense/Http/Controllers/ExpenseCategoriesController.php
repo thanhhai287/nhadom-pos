@@ -31,7 +31,7 @@ class ExpenseCategoriesController extends Controller
             'category_description' => $request->category_description
         ]);
 
-        toast('Expense Category Created!', 'success');
+        toast('Đã tạo danh mục chi phí!', 'success');
 
         return redirect()->route('expense-categories.index');
     }
@@ -57,7 +57,7 @@ class ExpenseCategoriesController extends Controller
             'category_description' => $request->category_description
         ]);
 
-        toast('Expense Category Updated!', 'info');
+        toast('Đã cập nhật danh mục chi phí!', 'info');
 
         return redirect()->route('expense-categories.index');
     }
@@ -72,7 +72,7 @@ class ExpenseCategoriesController extends Controller
 
         $expenseCategory->delete();
 
-        toast('Expense Category Deleted!', 'warning');
+        toast('Đã xóa danh mục chi phí!', 'warning');
 
         return redirect()->route('expense-categories.index');
     }

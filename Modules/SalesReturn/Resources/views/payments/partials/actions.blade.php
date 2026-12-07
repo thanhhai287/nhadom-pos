@@ -1,19 +1,23 @@
-@can('access_sale_return_payments')
-    <a href="{{ route('sale-return-payments.edit', [$data->saleReturn->id, $data->id]) }}" class="btn btn-info btn-sm">
-        <i class="bi bi-pencil"></i>
-    </a>
-@endcan
-@can('access_sale_return_payments')
-    <button id="delete" class="btn btn-danger btn-sm" onclick="
-        event.preventDefault();
-        if (confirm('Are you sure? It will delete the data permanently!')) {
-        document.getElementById('destroy{{ $data->id }}').submit()
-        }
-        ">
-        <i class="bi bi-trash"></i>
-        <form id="destroy{{ $data->id }}" class="d-none" action="{{ route('sale-return-payments.destroy', $data->id) }}" method="POST">
-            @csrf
-            @method('delete')
-        </form>
+<div class="btn-group dropleft nd-actions-dropdown">
+    <button type="button" class="nd-actions-trigger" data-toggle="dropdown" aria-expanded="false" aria-label="Thao tác">
+        <i class="bi bi-three-dots-vertical"></i>
     </button>
-@endcan
+    <div class="dropdown-menu dropdown-menu-right">
+        @can('access_sale_return_payments')
+            <a href="{{ route('sale-return-payments.edit', [$data->saleReturn->id, $data->id]) }}" class="dropdown-item">
+                <i class="bi bi-pencil text-primary"></i> Chỉnh sửa
+            </a>
+            <button type="button" class="dropdown-item text-danger" onclick="
+                event.preventDefault();
+                if (confirm('Bạn có chắc chắn muốn xóa khoản thanh toán này?')) {
+                    document.getElementById('destroy{{ $data->id }}').submit();
+                }">
+                <i class="bi bi-trash text-danger"></i> Xóa thanh toán
+            </button>
+            <form id="destroy{{ $data->id }}" class="d-none" action="{{ route('sale-return-payments.destroy', $data->id) }}" method="POST">
+                @csrf
+                @method('delete')
+            </form>
+        @endcan
+    </div>
+</div>

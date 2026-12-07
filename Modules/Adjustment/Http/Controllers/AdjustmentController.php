@@ -82,7 +82,7 @@ class AdjustmentController extends Controller
             }
         });
 
-        toast('Adjustment Created!', 'success');
+        toast('Đã tạo phiếu điều chỉnh kho!', 'success');
 
         return redirect()->route('adjustments.index');
     }
@@ -170,7 +170,7 @@ class AdjustmentController extends Controller
             }
         });
 
-        toast('Adjustment Updated!', 'info');
+        toast('Đã cập nhật phiếu điều chỉnh kho!', 'info');
 
         return redirect()->route('adjustments.index');
     }
@@ -202,7 +202,7 @@ class AdjustmentController extends Controller
             $adjustment->delete();
         });
 
-        toast('Adjustment Deleted!', 'warning');
+        toast('Đã xóa phiếu điều chỉnh kho!', 'warning');
 
         return redirect()->route('adjustments.index');
     }

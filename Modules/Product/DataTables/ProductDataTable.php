@@ -78,6 +78,8 @@ class ProductDataTable extends DataTable
                     ->setTableId('product-table')
                     ->columns($this->getColumns())
                     ->minifiedAjax($ajaxUrl)
+                    ->dom("<'row align-items-center mb-2'<'col-sm-12 col-md-6'B><'col-sm-12 col-md-6'f>><'nd-table-scroll'tr>")
+                    ->parameters(['language' => ['url' => '/js/datatables-vi.json']])
                     ->orderBy(2)->paging(false);
 
     }
@@ -113,7 +115,7 @@ class ProductDataTable extends DataTable
             ->className('text-center align-middle');
 
         $columns[] = Column::computed('action')
-            ->title('')
+            ->title('Thao tác')
             ->exportable(false)
             ->printable(false)
             ->className('text-center align-middle');

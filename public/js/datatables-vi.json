@@ -1,0 +1,48 @@
+{
+    "emptyTable": "Chưa có dữ liệu trong bảng",
+    "info": "Hiển thị _START_ đến _END_ trong tổng số _TOTAL_ mục",
+    "infoEmpty": "Hiển thị 0 đến 0 trong tổng số 0 mục",
+    "infoFiltered": "(được lọc từ _MAX_ mục)",
+    "infoThousands": ".",
+    "lengthMenu": "Hiển thị _MENU_ mục",
+    "loadingRecords": "Đang tải dữ liệu...",
+    "processing": "Đang xử lý...",
+    "search": "Tìm kiếm:",
+    "searchPlaceholder": "Nhập từ khóa...",
+    "zeroRecords": "Không tìm thấy kết quả phù hợp",
+    "thousands": ".",
+    "decimal": ",",
+    "paginate": {
+        "first": "Đầu",
+        "last": "Cuối",
+        "next": "Sau",
+        "previous": "Trước"
+    },
+    "aria": {
+        "sortAscending": ": kích hoạt để sắp xếp cột tăng dần",
+        "sortDescending": ": kích hoạt để sắp xếp cột giảm dần"
+    },
+    "buttons": {
+        "create": "Thêm mới",
+        "export": "Xuất dữ liệu",
+        "excel": "Xuất Excel",
+        "csv": "Xuất CSV",
+        "pdf": "Xuất PDF",
+        "print": "In",
+        "reset": "Đặt lại",
+        "reload": "Tải lại",
+        "copy": "Sao chép",
+        "colvis": "Ẩn/hiện cột",
+        "pageLength": {
+            "-1": "Hiện tất cả các dòng",
+            "_": "Hiển thị %d dòng"
+        }
+    },
+    "select": {
+        "rows": {
+            "_": "Đã chọn %d dòng",
+            "0": "",
+            "1": "Đã chọn 1 dòng"
+        }
+    }
+}
