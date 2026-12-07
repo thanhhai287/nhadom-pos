@@ -59,5 +59,18 @@ class RouteServiceProvider extends ServiceProvider
         RateLimiter::for('api', function (Request $request) {
             return Limit::perMinute(60)->by(optional($request->user())->id ?: $request->ip());
         });
+
+        RateLimiter::for('shop-orders', function (Request $request) {
+            return Limit::perMinute(10)
+                ->by((string) $request->ip())
+                ->response(function (Request $request, array $headers) {
+                    $message = 'Quý khách gửi yêu cầu đặt hàng quá nhanh. Vui lòng thử lại sau ít phút.';
+                    if ($request->expectsJson()) {
+                        return response()->json(['message' => $message], 429, $headers);
+                    }
+
+                    return response($message, 429, $headers);
+                });
+        });
     }
 }

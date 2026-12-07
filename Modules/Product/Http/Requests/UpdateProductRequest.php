@@ -26,6 +26,7 @@ class UpdateProductRequest extends FormRequest
             'product_note' => ['nullable', 'string', 'max:1000'],
             'category_id' => ['required', 'integer', 'exists:categories,id'],
             'tax_industry_group_id' => ['nullable', 'integer', 'exists:tax_industry_groups,id'],
+            'is_online' => ['nullable', 'boolean'],
             'product_is_discount' => ['nullable', 'integer', 'in:0,1'],
             'product_discount_percentage' => ['nullable', 'integer', 'min:0', 'max:100'],
             'product_discount_amount' => ['nullable', 'numeric', 'min:0'],

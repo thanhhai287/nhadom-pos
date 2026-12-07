@@ -28,6 +28,14 @@ class SaleServiceProvider extends ServiceProvider
         $this->registerConfig();
         $this->registerViews();
         $this->loadMigrationsFrom(module_path($this->moduleName, 'Database/Migrations'));
+
+        \Illuminate\Support\Facades\View::composer(['layouts.header', 'layouts.menu'], static function ($view): void {
+            $count = 0;
+            if (auth()->check() && \Illuminate\Support\Facades\Gate::allows('access_online_orders')) {
+                $count = app(\Modules\Sale\Services\OnlineOrderService::class)->countPendingOrders();
+            }
+            $view->with('pendingOnlineOrdersCount', $count);
+        });
     }
 
     /**

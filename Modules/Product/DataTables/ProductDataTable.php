@@ -42,7 +42,28 @@ class ProductDataTable extends DataTable
 
                 return '<a href="' . $url . '" class="font-weight-bold" title="Xem thẻ kho">' . $stockText . '</a>' . $badge;
             })
-            ->rawColumns(['product_image', 'product_stock']);
+            ->addColumn('online_status', function ($data) {
+                $isOnline = (bool) ($data->is_online ?? false);
+                if (!Gate::allows('edit_products')) {
+                    return $isOnline
+                        ? '<span class="badge badge-success">Đang bán /shop</span>'
+                        : '<span class="badge badge-secondary">Ẩn trên /shop</span>';
+                }
+
+                $url = route('products.toggle-online', $data->id);
+                $csrf = csrf_token();
+                $btnClass = $isOnline ? 'btn-success' : 'btn-outline-secondary';
+                $label = $isOnline ? 'Đang bán /shop' : 'Bật bán /shop';
+                $icon = $isOnline ? 'bi-globe2' : 'bi-eye-slash';
+
+                return '<form action="' . e($url) . '" method="POST" class="d-inline">'
+                    . '<input type="hidden" name="_token" value="' . e($csrf) . '">'
+                    . '<input type="hidden" name="_method" value="PATCH">'
+                    . '<button type="submit" class="btn btn-sm ' . $btnClass . '" title="Bật/tắt bán trên cửa hàng online (/shop)">'
+                    . '<i class="bi ' . $icon . ' mr-1" aria-hidden="true"></i>' . $label
+                    . '</button></form>';
+            })
+            ->rawColumns(['product_image', 'product_stock', 'online_status']);
 
         if (Gate::allows('view_cost_and_profit')) {
             $table->addColumn('product_cost', function ($data) {
@@ -62,6 +83,7 @@ class ProductDataTable extends DataTable
         return \Modules\Product\Exports\ProductsExport::applyFilters($query, [
             'category_id' => request()->query('category_id'),
             'stock_filter' => request()->query('stock_filter'),
+            'online_filter' => request()->query('online_filter'),
             'q' => request()->query('q'),
         ]);
     }
@@ -71,6 +93,7 @@ class ProductDataTable extends DataTable
         $ajaxUrl = route('products.index', array_filter([
             'category_id' => request()->query('category_id'),
             'stock_filter' => request()->query('stock_filter'),
+            'online_filter' => request()->query('online_filter'),
             'q' => request()->query('q'),
         ], static fn ($val) => $val !== null && $val !== ''));
 
@@ -112,6 +135,12 @@ class ProductDataTable extends DataTable
 
         $columns[] = Column::make('category.category_name')
             ->title('Phân loại')
+            ->className('text-center align-middle');
+
+        $columns[] = Column::computed('online_status')
+            ->title('Cửa hàng /shop')
+            ->exportable(false)
+            ->printable(false)
             ->className('text-center align-middle');
 
         $columns[] = Column::computed('action')

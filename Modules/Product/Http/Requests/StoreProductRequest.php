@@ -30,6 +30,7 @@ class StoreProductRequest extends FormRequest
             'product_note' => ['nullable', 'string', 'max:1000'],
             'category_id' => ['required', 'integer', 'exists:categories,id'],
             'tax_industry_group_id' => ['nullable', 'integer', 'exists:tax_industry_groups,id'],
+            'is_online' => ['nullable', 'boolean'],
             'units' => ['nullable', 'array', 'max:30'],
             'units.*.id' => ['nullable', 'integer'],
             'units.*.is_base' => ['nullable', 'boolean'],

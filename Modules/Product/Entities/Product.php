@@ -21,6 +21,10 @@ class Product extends Model implements HasMedia
 
     protected $guarded = [];
 
+    protected $casts = [
+        'is_online' => 'boolean',
+    ];
+
     protected $with = ['media'];
 
     public function category() {

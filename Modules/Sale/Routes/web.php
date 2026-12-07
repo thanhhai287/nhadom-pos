@@ -1,5 +1,13 @@
 <?php
 
+// Public Online Storefront (/shop — T37)
+Route::get('/shop', 'ShopController@index')->name('shop.index');
+Route::get('/shop/locations/wards', 'ShopController@wards')->name('shop.locations.wards');
+Route::post('/shop/orders', 'ShopController@storeOrder')
+    ->middleware('throttle:shop-orders')
+    ->name('shop.orders.store');
+Route::get('/shop/orders/{public_token}', 'ShopController@orderSuccess')->name('shop.orders.show');
+
 // Public signed bank webhook endpoint (exempt from auth and CSRF, rate-limited)
 Route::post('/webhooks/bank/{provider}', 'BankWebhookController@handle')
     ->middleware('throttle:60,1')
@@ -50,6 +58,13 @@ Route::group(['middleware' => 'auth'], function () {
     Route::post('/e-invoices/sales/{sale}/issue', 'EInvoiceController@issue')->name('einvoices.issue');
     Route::post('/e-invoices/batch-issue', 'EInvoiceController@batchIssue')->name('einvoices.batch-issue');
     Route::post('/e-invoices/{einvoice}/cancel', 'EInvoiceController@cancel')->name('einvoices.cancel');
+
+    // Online Orders Management (T37)
+    Route::get('/online-orders', 'OnlineOrderController@index')->name('online-orders.index');
+    Route::get('/online-orders/{sale}', 'OnlineOrderController@show')->name('online-orders.show');
+    Route::post('/online-orders/{sale}/confirm', 'OnlineOrderController@confirm')->name('online-orders.confirm');
+    Route::post('/online-orders/{sale}/cancel', 'OnlineOrderController@cancel')->name('online-orders.cancel');
+    Route::post('/online-orders/{sale}/complete', 'OnlineOrderController@complete')->name('online-orders.complete');
 
     // Cash Shifts Management & Handover Slips
     Route::get('/cash-shifts', 'CashShiftController@index')->name('cash-shifts.index');

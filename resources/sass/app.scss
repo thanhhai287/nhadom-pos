@@ -561,5 +561,6 @@ a:hover {
     }
 }
 
-// 7. Vue 3 POS Styles (consumes --nd-* CSS Custom Properties from _tokens.scss)
+// 7. Vue 3 POS Styles & Public Storefront Styles (consumes --nd-* CSS Custom Properties from _tokens.scss)
 @import '../js/pos/pos.scss';
+@import './storefront';

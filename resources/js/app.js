@@ -10,6 +10,7 @@ import {
     stripVndInputDigits,
     unmaskFormMoneyInputs,
 } from './admin/moneyInput.js';
+import { initShopStorefront } from './shop/storefrontCart.js';
 
 if (typeof window !== 'undefined') {
     window.loadZxingBrowser = () => import('@zxing/browser');
@@ -21,9 +22,13 @@ if (typeof window !== 'undefined') {
 
 if (typeof document !== 'undefined') {
     if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', () => initMoneyInputs(document));
+        document.addEventListener('DOMContentLoaded', () => {
+            initMoneyInputs(document);
+            initShopStorefront(document);
+        });
     } else {
         initMoneyInputs(document);
+        initShopStorefront(document);
     }
 }
 

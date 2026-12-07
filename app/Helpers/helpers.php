@@ -169,6 +169,7 @@ if (!function_exists('format_payment_method_vi')) {
 
         $map = [
             'cash' => 'Tiền mặt',
+            'cod' => 'Thanh toán khi nhận hàng (COD)',
             'bank transfer' => 'Chuyển khoản',
             'bank_transfer' => 'Chuyển khoản',
             'credit card' => 'Thẻ tín dụng',

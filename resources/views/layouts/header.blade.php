@@ -1,4 +1,4 @@
-@canany(['access_user_management', 'access_activity_log', 'access_customers', 'access_suppliers', 'access_products'])
+@canany(['access_user_management', 'access_activity_log', 'access_customers', 'access_suppliers', 'access_products', 'access_online_orders'])
     <button class="c-header-toggler c-class-toggler d-lg-none mfe-auto" type="button" data-target="#sidebar" data-class="c-sidebar-show" aria-label="Mở menu điều hướng">
         <i class="bi bi-list" style="font-size: 1.85rem;"></i>
     </button>
@@ -28,6 +28,24 @@
             </a>
         </li>
     @endif
+
+    @can('access_online_orders')
+        <li class="c-header-nav-item mr-3">
+            <a
+                class="btn btn-sm {{ ($pendingOnlineOrdersCount ?? 0) > 0 ? 'btn-warning font-weight-bold text-dark' : 'btn-outline-secondary' }} d-inline-flex align-items-center"
+                href="{{ route('online-orders.index', ['status' => 'Pending']) }}"
+                title="Đơn đặt hàng trực tuyến chờ xác nhận"
+                data-testid="header-online-orders-badge"
+            >
+                <i class="bi bi-bag-check mr-1" aria-hidden="true"></i>
+                <span class="d-none d-sm-inline mr-1">Đơn trực tuyến</span>
+                <span
+                    class="badge {{ ($pendingOnlineOrdersCount ?? 0) > 0 ? 'badge-danger' : 'badge-secondary' }}"
+                    data-testid="header-online-orders-count"
+                >{{ $pendingOnlineOrdersCount ?? 0 }}</span>
+            </a>
+        </li>
+    @endcan
 
     <li class="c-header-nav-item dropdown">
         <a class="c-header-nav-link" data-toggle="dropdown" href="#" role="button" aria-haspopup="true" aria-expanded="false">

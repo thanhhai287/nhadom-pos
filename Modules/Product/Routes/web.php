@@ -25,7 +25,8 @@ Route::group(['middleware' => 'auth'], function () {
     // Price Lists (Bảng giá / Giá sỉ)
     Route::resource('price-lists', 'PriceListController')->except('show');
 
-    // Product CRUD
+    // Product CRUD & Online Storefront Toggle
+    Route::patch('/products/{product}/toggle-online', 'ProductController@toggleOnline')->name('products.toggle-online');
     Route::resource('products', 'ProductController');
 
     // Product Category

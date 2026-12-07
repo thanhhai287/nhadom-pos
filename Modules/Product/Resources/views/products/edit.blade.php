@@ -86,6 +86,23 @@
                             </div>
                         </div>
                     </div>
+
+                    <div class="mt-3 pt-2 border-top">
+                        <input type="hidden" name="is_online" value="0">
+                        <div class="custom-control custom-switch">
+                            <input
+                                type="checkbox"
+                                class="custom-control-input"
+                                id="is_online"
+                                name="is_online"
+                                value="1"
+                                {{ old('is_online', $product->is_online ? 1 : 0) ? 'checked' : '' }}
+                            >
+                            <label class="custom-control-label font-weight-bold" for="is_online">
+                                Bán trên cửa hàng online (/shop)
+                            </label>
+                        </div>
+                    </div>
                 </div>
             </div>
 

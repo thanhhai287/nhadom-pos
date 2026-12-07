@@ -4,16 +4,29 @@
     </a>
 </li>
 
-@canany(['create_pos_sales', 'access_sales', 'access_sale_returns', 'create_sale_returns', 'manage_cash_shifts', 'view_all_cash_shifts', 'access_promotions', 'access_vouchers', 'access_einvoices'])
-    <li class="c-sidebar-nav-item c-sidebar-nav-dropdown {{ request()->routeIs('app.pos.*') || request()->routeIs('sales.*') || request()->routeIs('sale-payments*') || request()->routeIs('sale-returns.*') || request()->routeIs('sale-return-payments.*') || request()->routeIs('cash-shifts.*') || request()->routeIs('promotions.*') || request()->routeIs('vouchers.*') || request()->routeIs('einvoices.*') ? 'c-show' : '' }}">
+@canany(['create_pos_sales', 'access_sales', 'access_online_orders', 'access_sale_returns', 'create_sale_returns', 'manage_cash_shifts', 'view_all_cash_shifts', 'access_promotions', 'access_vouchers', 'access_einvoices'])
+    <li class="c-sidebar-nav-item c-sidebar-nav-dropdown {{ request()->routeIs('app.pos.*') || request()->routeIs('sales.*') || request()->routeIs('online-orders.*') || request()->routeIs('sale-payments*') || request()->routeIs('sale-returns.*') || request()->routeIs('sale-return-payments.*') || request()->routeIs('cash-shifts.*') || request()->routeIs('promotions.*') || request()->routeIs('vouchers.*') || request()->routeIs('einvoices.*') ? 'c-show' : '' }}">
         <a class="c-sidebar-nav-link c-sidebar-nav-dropdown-toggle" href="#">
             <i class="c-sidebar-nav-icon bi bi-cart-check" style="line-height: 1;"></i> Bán hàng
+            @if(($pendingOnlineOrdersCount ?? 0) > 0)
+                <span class="badge badge-danger ml-auto" data-testid="sidebar-sales-online-count">{{ $pendingOnlineOrdersCount }}</span>
+            @endif
         </a>
         <ul class="c-sidebar-nav-dropdown-items">
             @can('create_pos_sales')
                 <li class="c-sidebar-nav-item">
                     <a class="c-sidebar-nav-link {{ request()->routeIs('app.pos.index') ? 'c-active' : '' }}" href="{{ route('app.pos.index') }}">
                         <i class="c-sidebar-nav-icon bi bi-shop" style="line-height: 1;"></i> Bán hàng tại quầy (POS)
+                    </a>
+                </li>
+            @endcan
+            @can('access_online_orders')
+                <li class="c-sidebar-nav-item">
+                    <a class="c-sidebar-nav-link {{ request()->routeIs('online-orders.*') ? 'c-active' : '' }}" href="{{ route('online-orders.index') }}">
+                        <i class="c-sidebar-nav-icon bi bi-globe2" style="line-height: 1;"></i> Đơn đặt hàng Online
+                        @if(($pendingOnlineOrdersCount ?? 0) > 0)
+                            <span class="badge badge-danger ml-auto" data-testid="menu-online-orders-badge">{{ $pendingOnlineOrdersCount }}</span>
+                        @endif
                     </a>
                 </li>
             @endcan

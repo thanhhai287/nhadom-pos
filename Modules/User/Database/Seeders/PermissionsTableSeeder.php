@@ -112,6 +112,9 @@ class PermissionsTableSeeder extends Seeder
             //E-Invoices (T32)
             'access_einvoices',
             'manage_einvoices',
+            //Online Orders (T37)
+            'access_online_orders',
+            'manage_online_orders',
             //Cash Shifts
             'manage_cash_shifts',
             'view_all_cash_shifts',

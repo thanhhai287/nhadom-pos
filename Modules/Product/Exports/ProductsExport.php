@@ -52,6 +52,13 @@ class ProductsExport implements FromQuery, WithHeadings, WithMapping, ShouldAuto
             $query->where('product_quantity', '<=', 0);
         }
 
+        $onlineFilter = isset($filters['online_filter']) ? trim((string) $filters['online_filter']) : '';
+        if ($onlineFilter === 'online') {
+            $query->where('is_online', true);
+        } elseif ($onlineFilter === 'offline') {
+            $query->where('is_online', false);
+        }
+
         $keyword = isset($filters['q']) ? trim((string) $filters['q']) : '';
         if ($keyword !== '') {
             $escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $keyword);

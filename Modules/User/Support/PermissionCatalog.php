@@ -51,6 +51,8 @@ class PermissionCatalog
                     'manage_vouchers' => 'Tạo / phát hành mã giảm giá (Voucher)',
                     'access_einvoices' => 'Xem danh sách & tra cứu hóa đơn điện tử',
                     'manage_einvoices' => 'Phát hành & hủy hóa đơn điện tử',
+                    'access_online_orders' => 'Xem danh sách đơn đặt hàng trực tuyến',
+                    'manage_online_orders' => 'Xác nhận, hoàn thành & hủy đơn đặt hàng trực tuyến',
                     'access_quotations' => 'Xem danh sách báo giá',
                     'create_quotations' => 'Tạo báo giá',
                     'show_quotations' => 'Xem chi tiết báo giá',

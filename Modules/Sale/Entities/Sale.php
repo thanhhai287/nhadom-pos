@@ -11,6 +11,15 @@ class Sale extends Model
 {
     use HasFactory, LogsActivity;
 
+    public const CHANNEL_POS = 'pos';
+    public const CHANNEL_ADMIN = 'admin';
+    public const CHANNEL_ONLINE = 'online';
+
+    public const STATUS_PENDING = 'Pending';
+    public const STATUS_CONFIRMED = 'Confirmed';
+    public const STATUS_COMPLETED = 'Completed';
+    public const STATUS_CANCELLED = 'Cancelled';
+
     protected $guarded = [];
 
     /**
@@ -22,9 +31,60 @@ class Sale extends Model
 
     protected $casts = [
         'bank_confirmed_at' => 'datetime',
+        'stock_deducted_at' => 'datetime',
         'points_earned' => 'integer',
         'points_redeemed' => 'integer',
     ];
+
+    public function shippingProvince()
+    {
+        return $this->belongsTo(\Modules\People\Entities\Province::class, 'shipping_province_code', 'code');
+    }
+
+    public function shippingWard()
+    {
+        return $this->belongsTo(\Modules\People\Entities\Ward::class, 'shipping_ward_code', 'code');
+    }
+
+    public function getStatusLabelViAttribute(): string
+    {
+        return match ((string) $this->status) {
+            self::STATUS_PENDING => 'Chờ xác nhận',
+            self::STATUS_CONFIRMED => 'Đã xác nhận',
+            'Shipped' => 'Đang giao hàng',
+            self::STATUS_COMPLETED => 'Hoàn thành',
+            self::STATUS_CANCELLED => 'Đã hủy',
+            default => (string) $this->status,
+        };
+    }
+
+    public function getStatusBadgeClassAttribute(): string
+    {
+        return match ((string) $this->status) {
+            self::STATUS_PENDING => 'warning',
+            self::STATUS_CONFIRMED => 'info',
+            'Shipped' => 'primary',
+            self::STATUS_COMPLETED => 'success',
+            self::STATUS_CANCELLED => 'secondary',
+            default => 'light',
+        };
+    }
+
+    public function getFormattedShippingAddressAttribute(): string
+    {
+        $parts = [];
+        if (!empty($this->shipping_address_detail)) {
+            $parts[] = trim((string) $this->shipping_address_detail);
+        }
+        if ($this->relationLoaded('shippingWard') && $this->shippingWard !== null) {
+            $parts[] = $this->shippingWard->name;
+        }
+        if ($this->relationLoaded('shippingProvince') && $this->shippingProvince !== null) {
+            $parts[] = $this->shippingProvince->name;
+        }
+
+        return implode(', ', array_filter($parts));
+    }
 
     public function saleDetails() {
         return $this->hasMany(SaleDetails::class, 'sale_id', 'id');

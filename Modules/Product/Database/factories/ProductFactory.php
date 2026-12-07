@@ -34,6 +34,7 @@ class ProductFactory extends Factory
             'product_cost' => $cost,
             'product_price' => $price,
             'product_is_discount' => 0,
+            'is_online' => false,
             'product_discount_percentage' => 0,
             'product_discount_amount' => 0,
             'product_unit' => 'Ly',
@@ -42,5 +43,12 @@ class ProductFactory extends Factory
             'product_tax_type' => 1,
             'product_note' => null,
         ];
+    }
+
+    public function online(bool $isOnline = true): static
+    {
+        return $this->state(fn () => [
+            'is_online' => $isOnline,
+        ]);
     }
 }

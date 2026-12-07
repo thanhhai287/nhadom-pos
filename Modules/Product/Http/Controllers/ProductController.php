@@ -2,6 +2,7 @@
 
 namespace Modules\Product\Http\Controllers;
 
+use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -96,6 +97,7 @@ class ProductController extends Controller
         if (!isset($payload['product_unit']) || trim((string) $payload['product_unit']) === '') {
             $payload['product_unit'] = 'Cái';
         }
+        $payload['is_online'] = $request->boolean('is_online');
         if (Gate::denies('view_cost_and_profit')) {
             $payload['product_cost'] = 0;
         }
@@ -225,6 +227,9 @@ class ProductController extends Controller
         if ($productUpdate['product_discount_percentage'] > 0 && $productUpdate['product_discount_amount'] > 0) {
             $productUpdate['product_discount_amount'] = 0;
         }
+        if ($request->has('is_online')) {
+            $productUpdate['is_online'] = $request->boolean('is_online');
+        }
         if (Gate::denies('view_cost_and_profit')) {
             unset($productUpdate['product_cost']);
         }
@@ -305,5 +310,31 @@ class ProductController extends Controller
         toast('Đã xóa sản phẩm!', 'warning');
 
         return redirect()->route('products.index');
+    }
+
+    public function toggleOnline(Request $request, Product $product)
+    {
+        abort_if(Gate::denies('edit_products'), 403);
+
+        $product->is_online = !(bool) ($product->is_online ?? false);
+        $product->save();
+
+        \Modules\Sale\Services\PosCatalogService::clearProductsCache();
+
+        $message = $product->is_online
+            ? sprintf('Đã bật bán "%s" trên cửa hàng online (/shop)!', $product->product_name)
+            : sprintf('Đã tắt hiển thị "%s" trên cửa hàng online (/shop).', $product->product_name);
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'message' => $message,
+                'product_id' => (int) $product->id,
+                'is_online' => (bool) $product->is_online,
+            ]);
+        }
+
+        toast($message, 'success');
+
+        return redirect()->back();
     }
 }

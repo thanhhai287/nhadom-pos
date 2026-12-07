@@ -67,6 +67,9 @@ export default defineConfig({
                     {
                         urlPattern: ({ url }) =>
                             url.pathname.startsWith('/app/') ||
+                            url.pathname.startsWith('/shop') ||
+                            url.pathname.startsWith('/online-orders') ||
+                            url.pathname.startsWith('/shipments') ||
                             url.pathname.startsWith('/api/') ||
                             url.pathname.startsWith('/webhooks/') ||
                             url.pathname === '/login' ||

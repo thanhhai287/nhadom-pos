@@ -66,7 +66,7 @@
                             @if(request()->filled('stock_filter'))
                                 <input type="hidden" name="stock_filter" value="{{ request('stock_filter') }}">
                             @endif
-                            <div class="col-md-4 mb-2 mb-md-0">
+                            <div class="col-md-3 mb-2 mb-md-0">
                                 <label for="prod-filter-cat" class="small font-weight-bold">Danh mục</label>
                                 <select name="category_id" id="prod-filter-cat" class="form-control">
                                     <option value="">-- Tất cả danh mục --</option>
@@ -77,11 +77,19 @@
                                     @endforeach
                                 </select>
                             </div>
-                            <div class="col-md-4 mb-2 mb-md-0">
+                            <div class="col-md-3 mb-2 mb-md-0">
+                                <label for="prod-filter-online" class="small font-weight-bold">Kênh bán online (/shop)</label>
+                                <select name="online_filter" id="prod-filter-online" class="form-control">
+                                    <option value="">-- Tất cả sản phẩm --</option>
+                                    <option value="online" {{ request('online_filter') === 'online' ? 'selected' : '' }}>Đang bán trên /shop</option>
+                                    <option value="offline" {{ request('online_filter') === 'offline' ? 'selected' : '' }}>Chưa bán trên /shop</option>
+                                </select>
+                            </div>
+                            <div class="col-md-3 mb-2 mb-md-0">
                                 <label for="prod-filter-q" class="small font-weight-bold">Từ khóa (Tên / Mã SP / Mã vạch)</label>
                                 <input type="text" name="q" id="prod-filter-q" value="{{ request('q') }}" class="form-control" placeholder="Nhập tên hoặc mã sản phẩm...">
                             </div>
-                            <div class="col-md-4">
+                            <div class="col-md-3">
                                 <button type="submit" class="btn btn-outline-primary mr-1">
                                     <i class="bi bi-funnel"></i> Lọc
                                 </button>
