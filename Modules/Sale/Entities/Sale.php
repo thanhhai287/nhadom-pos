@@ -50,6 +50,10 @@ class Sale extends Model
         return $this->hasMany(\Modules\SalesReturn\Entities\SaleReturn::class, 'sale_id', 'id');
     }
 
+    public function salePromotions() {
+        return $this->hasMany(SalePromotion::class, 'sale_id', 'id');
+    }
+
     public static function boot() {
         parent::boot();
 

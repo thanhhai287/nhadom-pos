@@ -8,12 +8,14 @@ use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Gate;
 use Modules\Product\Services\PricingService;
 use Modules\Sale\Services\PosCatalogService;
+use Modules\Sale\Services\PromotionService;
 
 class PosCatalogController extends Controller
 {
     public function __construct(
         private readonly PosCatalogService $catalogService,
-        private readonly PricingService $pricingService
+        private readonly PricingService $pricingService,
+        private readonly PromotionService $promotionService
     ) {
     }
 
@@ -41,6 +43,15 @@ class PosCatalogController extends Controller
 
         return response()->json([
             'data' => $this->pricingService->getPosPriceListsPayload(),
+        ]);
+    }
+
+    public function promotions(): JsonResponse
+    {
+        abort_if(Gate::denies('create_pos_sales'), 403);
+
+        return response()->json([
+            'data' => $this->promotionService->getPosPromotionsPayload(),
         ]);
     }
 

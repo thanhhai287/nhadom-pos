@@ -128,6 +128,11 @@ export async function fetchPosPriceLists(url = '/app/pos/price-lists') {
     return unwrapListPayload(response.data);
 }
 
+export async function fetchPosPromotions(url = '/app/pos/promotions') {
+    const response = await posHttp.get(url);
+    return unwrapListPayload(response.data);
+}
+
 export async function submitPosCheckout(payload, url = '/app/pos/checkout') {
     const response = await posHttp.post(url, payload);
     return response.data;

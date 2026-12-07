@@ -51,13 +51,21 @@
                         <span>Tổng số lượng</span>
                         <span>{{ totalQuantity }} sản phẩm</span>
                     </div>
-                    <div v-if="orderDiscountAmount > 0" class="pos-checkout-summary__row">
+                    <div v-if="orderDiscountAmount > 0 || promotionDiscountAmount > 0" class="pos-checkout-summary__row">
                         <span>Tạm tính</span>
-                        <span>{{ formatPrice(itemsSubtotal || totalPrice + orderDiscountAmount) }}</span>
+                        <span>{{ formatPrice(itemsSubtotal || totalPrice + orderDiscountAmount + promotionDiscountAmount) }}</span>
                     </div>
                     <div v-if="orderDiscountAmount > 0" class="pos-checkout-summary__row is-discount">
                         <span>Chiết khấu đơn</span>
                         <span>-{{ formatPrice(orderDiscountAmount) }}</span>
+                    </div>
+                    <div v-if="promotionDiscountAmount > 0" class="pos-checkout-summary__row is-discount">
+                        <span>🎁 Khuyến mãi</span>
+                        <span>-{{ formatPrice(promotionDiscountAmount) }}</span>
+                    </div>
+                    <div v-if="giftItems.length > 0" class="pos-checkout-summary__row">
+                        <span>🎁 Quà tặng kèm</span>
+                        <strong>{{ giftItems.reduce((s, g) => s + (Number(g.quantity) || 0), 0) }} SP (0 ₫)</strong>
                     </div>
                     <div class="pos-checkout-summary__row is-total">
                         <span>Tổng phải trả</span>
@@ -354,6 +362,18 @@ const props = defineProps({
         type: Number,
         default: 0,
     },
+    promotionDiscountAmount: {
+        type: Number,
+        default: 0,
+    },
+    appliedPromotions: {
+        type: Array,
+        default: () => [],
+    },
+    giftItems: {
+        type: Array,
+        default: () => [],
+    },
     totalPrice: {
         type: Number,
         default: 0,
@@ -533,7 +553,12 @@ const pointsValidationMessage = computed(() => {
 const hasPointsInvalid = computed(() => pointsValidationMessage.value !== '');
 
 const hasOrderAnyDiscount = computed(() => {
-    if (props.orderDiscountAmount > 0) {
+    if (
+        props.orderDiscountAmount > 0 ||
+        props.promotionDiscountAmount > 0 ||
+        (Array.isArray(props.appliedPromotions) && props.appliedPromotions.length > 0) ||
+        (Array.isArray(props.giftItems) && props.giftItems.length > 0)
+    ) {
         return true;
     }
     return (

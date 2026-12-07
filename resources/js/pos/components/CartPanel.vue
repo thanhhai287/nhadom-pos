@@ -42,10 +42,66 @@
                     @toggle-discount="emit('toggle-discount', $event)"
                     @update-discount="emit('update-discount', $event)"
                 />
+
+                <div
+                    v-for="(gift, gIdx) in giftItems"
+                    :key="`gift-${gift.promotion_id}-${gift.product_id}-${gIdx}`"
+                    class="pos-cart-gift-line"
+                >
+                    <div class="pos-cart-gift-line__info">
+                        <span class="pos-cart-gift-line__badge">🎁 Quà tặng</span>
+                        <span class="pos-cart-gift-line__name">{{ gift.product_name }}</span>
+                        <span class="pos-cart-gift-line__promo">({{ gift.promotion_name }})</span>
+                    </div>
+                    <div class="pos-cart-gift-line__meta">
+                        <span class="pos-cart-gift-line__qty">
+                            SL: <strong>{{ gift.quantity }}</strong>{{ gift.unit_name ? ' ' + gift.unit_name : '' }}
+                        </span>
+                        <span v-if="Number(gift.market_unit_price) > 0" class="pos-cart-gift-line__old-price">
+                            {{ formatPrice(gift.market_unit_price * gift.quantity) }}
+                        </span>
+                        <strong class="pos-cart-gift-line__free">0 ₫</strong>
+                    </div>
+                </div>
             </div>
         </div>
 
         <div v-if="items.length > 0" class="pos-cart-panel__footer">
+            <div v-if="eligiblePromotions.length > 0" class="pos-cart-promotions" aria-label="Khuyến mãi khả dụng">
+                <div class="pos-cart-promotions__header">
+                    <span class="pos-cart-promotions__title">
+                        🎁 Khuyến mãi ({{ appliedPromotions.length }}/{{ eligiblePromotions.length }})
+                    </span>
+                </div>
+                <div class="pos-cart-promotions__list">
+                    <button
+                        v-for="promo in eligiblePromotions"
+                        :key="promo.id"
+                        type="button"
+                        class="pos-btn pos-cart-promotions__item"
+                        :class="{ 'is-applied': isPromoApplied(promo.id) }"
+                        @click="emit('toggle-promotion', promo.id)"
+                    >
+                        <span class="pos-cart-promotions__item-name">
+                            <i
+                                class="bi"
+                                :class="isPromoApplied(promo.id) ? 'bi-check-circle-fill' : 'bi-circle'"
+                                aria-hidden="true"
+                            ></i>
+                            <span>🎁 {{ promo.name }}</span>
+                        </span>
+                        <strong class="pos-cart-promotions__item-benefit">
+                            <template v-if="promo.type === 'buy_x_get_y'">
+                                Tặng quà 0 ₫
+                            </template>
+                            <template v-else>
+                                -{{ formatPrice(appliedDiscountOf(promo)) }}
+                            </template>
+                        </strong>
+                    </button>
+                </div>
+            </div>
+
             <div v-if="canDiscount" class="pos-cart-panel__order-discount">
                 <div class="pos-cart-panel__order-discount-row">
                     <label for="pos-order-discount-input" class="pos-cart-panel__order-discount-label">
@@ -96,12 +152,12 @@
                 >
             </div>
 
-            <div v-if="orderDiscountAmount > 0" class="pos-cart-panel__sub-summary">
+            <div v-if="orderDiscountAmount > 0 || promotionDiscountAmount > 0" class="pos-cart-panel__sub-summary">
                 <div class="pos-cart-panel__sub-row">
                     <span>Tạm tính</span>
                     <span>{{ formatPrice(resolvedItemsSubtotal) }}</span>
                 </div>
-                <div class="pos-cart-panel__sub-row is-discount">
+                <div v-if="orderDiscountAmount > 0" class="pos-cart-panel__sub-row is-discount">
                     <span>
                         <template v-if="isGroupDiscountApplied">
                             CK nhóm khách ({{ groupDiscountPercent }}%)
@@ -109,6 +165,10 @@
                         <template v-else>Chiết khấu đơn</template>
                     </span>
                     <span>-{{ formatPrice(orderDiscountAmount) }}</span>
+                </div>
+                <div v-if="promotionDiscountAmount > 0" class="pos-cart-panel__sub-row is-discount pos-cart-panel__promo-row">
+                    <span>🎁 Khuyến mãi</span>
+                    <span>-{{ formatPrice(promotionDiscountAmount) }}</span>
                 </div>
             </div>
 
@@ -183,6 +243,22 @@ const props = defineProps({
         type: Boolean,
         default: false,
     },
+    eligiblePromotions: {
+        type: Array,
+        default: () => [],
+    },
+    appliedPromotions: {
+        type: Array,
+        default: () => [],
+    },
+    promotionDiscountAmount: {
+        type: Number,
+        default: 0,
+    },
+    giftItems: {
+        type: Array,
+        default: () => [],
+    },
     totalQuantity: {
         type: Number,
         default: 0,
@@ -214,6 +290,7 @@ const emit = defineEmits([
     'update-discount',
     'update:orderNote',
     'update:orderDiscount',
+    'toggle-promotion',
     'open-checkout',
     'copy-receipt',
     'close-mobile',
@@ -232,8 +309,27 @@ function isLineSelected(item) {
 const resolvedItemsSubtotal = computed(() =>
     props.itemsSubtotal !== null && props.itemsSubtotal !== undefined
         ? props.itemsSubtotal
-        : props.totalPrice + props.orderDiscountAmount
+        : props.totalPrice + props.orderDiscountAmount + props.promotionDiscountAmount
 );
+
+const appliedPromoMap = computed(() => {
+    const map = new Map();
+    for (const p of props.appliedPromotions || []) {
+        if (p && p.id) {
+            map.set(Number(p.id), p);
+        }
+    }
+    return map;
+});
+
+function isPromoApplied(promoId) {
+    return appliedPromoMap.value.has(Number(promoId));
+}
+
+function appliedDiscountOf(promo) {
+    const applied = appliedPromoMap.value.get(Number(promo.id));
+    return applied ? applied.discount_amount : promo.discount_amount;
+}
 
 const orderDiscountType = computed(() =>
     props.orderDiscount?.type === 'percent' ? 'percent' : 'amount'

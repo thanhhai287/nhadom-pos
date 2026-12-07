@@ -436,6 +436,9 @@
                             <td class="text-center">{{ $idx + 1 }}</td>
                             <td>
                                 <strong>{{ $detail->product_name }}</strong>
+                                @if(!empty($detail->is_gift))
+                                    <span>(🎁 Quà tặng KM)</span>
+                                @endif
                                 @if(!empty($detail->variant_label))
                                     <div class="receipt-item-sub">Phân loại: {{ $detail->variant_label }}</div>
                                 @endif
@@ -470,6 +473,9 @@
                             <td>
                                 <div>
                                     <strong>{{ $detail->product_name }}</strong>
+                                    @if(!empty($detail->is_gift))
+                                        <span>(🎁 Quà tặng)</span>
+                                    @endif
                                     @if(!empty($detail->variant_label))
                                         <span>({{ $detail->variant_label }})</span>
                                     @endif
@@ -494,17 +500,27 @@
         @endif
 
         <section class="receipt-totals">
-            @if($discountVnd > 0)
+            @if($discountVnd > 0 || ($sale->relationLoaded('salePromotions') && $sale->salePromotions->isNotEmpty()))
                 <div class="receipt-totals__row">
                     <span>Tổng tiền hàng:</span>
                     <span>{{ format_currency($itemsSubtotalVnd) }}</span>
                 </div>
-                <div class="receipt-totals__row">
-                    <span>
-                        Chiết khấu đơn{{ $sale->discount_percentage > 0 ? ' (' . $sale->discount_percentage . '%)' : '' }}:
-                    </span>
-                    <span>-{{ format_currency($discountVnd) }}</span>
-                </div>
+                @if($sale->relationLoaded('salePromotions') && $sale->salePromotions->isNotEmpty())
+                    @foreach($sale->salePromotions as $sp)
+                        <div class="receipt-totals__row">
+                            <span>🎁 {{ $sp->name }}:</span>
+                            <span>{{ $sp->discount_amount > 0 ? '-' . format_currency($sp->discount_amount) : 'Quà tặng 0 ₫' }}</span>
+                        </div>
+                    @endforeach
+                @endif
+                @if($discountVnd > 0)
+                    <div class="receipt-totals__row">
+                        <span>
+                            Tổng giảm giá{{ $sale->discount_percentage > 0 ? ' (' . $sale->discount_percentage . '%)' : '' }}:
+                        </span>
+                        <span>-{{ format_currency($discountVnd) }}</span>
+                    </div>
+                @endif
             @endif
 
             <div class="receipt-totals__row receipt-totals__row--grand">

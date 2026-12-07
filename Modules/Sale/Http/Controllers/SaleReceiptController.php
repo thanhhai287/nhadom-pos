@@ -32,7 +32,7 @@ class SaleReceiptController extends Controller
         $size = in_array($requestedSize, self::ALLOWED_SIZES, true) ? $requestedSize : 'k80';
         $autoPrint = $request->boolean('autoprint');
 
-        $sale->load(['saleDetails', 'salePayments', 'user']);
+        $sale->load(['saleDetails', 'salePayments', 'salePromotions', 'user']);
         $customer = $sale->customer_id ? Customer::find($sale->customer_id) : null;
 
         $itemsSubtotalVnd = (int) round(

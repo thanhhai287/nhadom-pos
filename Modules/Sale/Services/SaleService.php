@@ -3,10 +3,12 @@
 namespace Modules\Sale\Services;
 
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 use Modules\People\Entities\Customer;
 use Modules\People\Services\LoyaltyService;
@@ -17,9 +19,11 @@ use Modules\Product\Entities\StockMovement;
 use Modules\Product\Services\CostingService;
 use Modules\Product\Services\PricingService;
 use Modules\Product\Services\StockService;
+use Modules\Sale\Entities\Promotion;
 use Modules\Sale\Entities\Sale;
 use Modules\Sale\Entities\SaleDetails;
 use Modules\Sale\Entities\SalePayment;
+use Modules\Sale\Entities\SalePromotion;
 use Modules\Setting\Entities\Setting;
 
 class SaleService
@@ -172,63 +176,6 @@ class SaleService
                     ]);
                 }
 
-                $insufficientProducts = [];
-                foreach ($requestedQtyByProduct as $pid => $requestedQty) {
-                    /** @var Product $product */
-                    $product = $products->get($pid);
-                    if ((int) $product->product_quantity < $requestedQty) {
-                        if (!$allowNegativeStock) {
-                            $insufficientProducts[] = sprintf(
-                                '%s (tồn %d, cần %d)',
-                                $product->product_name,
-                                (int) $product->product_quantity,
-                                $requestedQty
-                            );
-                        } else {
-                            Log::warning('POS checkout with negative stock allowed', [
-                                'product_id' => $product->id,
-                                'product_name' => $product->product_name,
-                                'stock_before' => (int) $product->product_quantity,
-                                'requested_quantity' => $requestedQty,
-                                'user_id' => $user->id,
-                            ]);
-                        }
-                    }
-                }
-
-                foreach ($requestedQtyByVariant as $vid => $requestedVarQty) {
-                    /** @var ProductVariant $variant */
-                    $variant = $variantsMap->get($vid);
-                    /** @var Product $product */
-                    $product = $products->get((int) $variant->product_id);
-                    if ((int) $variant->quantity < $requestedVarQty) {
-                        if (!$allowNegativeStock) {
-                            $insufficientProducts[] = sprintf(
-                                '%s - %s (tồn %d, cần %d)',
-                                $product->product_name,
-                                $variant->variant_label,
-                                (int) $variant->quantity,
-                                $requestedVarQty
-                            );
-                        } else {
-                            Log::warning('POS checkout with negative variant stock allowed', [
-                                'product_id' => $product->id,
-                                'variant_id' => $variant->id,
-                                'variant_label' => $variant->variant_label,
-                                'stock_before' => (int) $variant->quantity,
-                                'requested_quantity' => $requestedVarQty,
-                                'user_id' => $user->id,
-                            ]);
-                        }
-                    }
-                }
-
-                if (!empty($insufficientProducts)) {
-                    throw ValidationException::withMessages([
-                        'items' => ['Sản phẩm không đủ tồn kho: ' . implode(', ', $insufficientProducts) . '.'],
-                    ]);
-                }
-
                 $customerId = !empty($data['customer_id']) ? (int) $data['customer_id'] : 1;
                 $customer = (int) $customerId === 1
                     ? Customer::with('group')->findOrFail($customerId)
@@ -240,6 +187,7 @@ class SaleService
 
                 $canDiscount = Gate::forUser($user)->allows('pos_discount');
                 $preparedLines = [];
+                $engineCartLines = [];
                 $itemsSubtotalVnd = 0;
                 $manualLineDiscountTotalVnd = 0;
 
@@ -361,7 +309,20 @@ class SaleService
                         'line_discount_percentage' => $lineDiscountPercentage,
                         'line_discount_amount' => $lineDiscountVnd * 100,
                         'product_tax_amount' => 0,
+                        'is_gift' => false,
+                        'promotion_id' => null,
                         'note' => $note,
+                    ];
+
+                    $engineCartLines[] = [
+                        'product_id' => (int) $product->id,
+                        'category_id' => (int) ($product->category_id ?? 0),
+                        'variant_id' => $resolvedVariant?->id,
+                        'product_unit_id' => $unitMeta['product_unit_id'],
+                        'unit_ratio' => (int) $unitMeta['unit_ratio'],
+                        'quantity' => $quantity,
+                        'unit_price' => $unitPriceVnd,
+                        'line_subtotal' => $subTotalVnd,
                     ];
 
                     $itemsSubtotalVnd += $subTotalVnd;
@@ -422,15 +383,261 @@ class SaleService
                     : 0;
 
                 if ($manualOrderDiscountVnd > 0 && $manualOrderDiscountVnd >= $groupDiscountVnd) {
-                    $orderDiscountPercentage = $manualOrderDiscountPercentage;
-                    $orderDiscountVnd = $manualOrderDiscountVnd;
+                    $baseOrderDiscountPercentage = $manualOrderDiscountPercentage;
+                    $baseOrderDiscountVnd = $manualOrderDiscountVnd;
                 } elseif ($groupDiscountVnd > 0) {
-                    $orderDiscountPercentage = $groupDiscountPercent;
-                    $orderDiscountVnd = $groupDiscountVnd;
+                    $baseOrderDiscountPercentage = $groupDiscountPercent;
+                    $baseOrderDiscountVnd = $groupDiscountVnd;
                 } else {
-                    $orderDiscountPercentage = 0;
-                    $orderDiscountVnd = 0;
+                    $baseOrderDiscountPercentage = 0;
+                    $baseOrderDiscountVnd = 0;
                 }
+
+                $remainingBeforePromosVnd = max(0, $itemsSubtotalVnd - $baseOrderDiscountVnd);
+
+                // T25: Lock candidate promotions and evaluate through pure PHP PromotionEngine
+                $hasExplicitPromotionIds = array_key_exists('promotion_ids', $data) && is_array($data['promotion_ids']);
+                $requestedPromotionIds = $hasExplicitPromotionIds
+                    ? array_values(array_unique(array_map('intval', $data['promotion_ids'])))
+                    : null;
+
+                $lockedPromotions = collect();
+                if (Schema::hasTable('promotions')) {
+                    if ($requestedPromotionIds !== null) {
+                        if (!empty($requestedPromotionIds)) {
+                            $sortedPromoIds = $requestedPromotionIds;
+                            sort($sortedPromoIds);
+                            $lockedPromotions = Promotion::query()
+                                ->whereIn('id', $sortedPromoIds)
+                                ->orderBy('id')
+                                ->lockForUpdate()
+                                ->get();
+
+                            $foundPromoIds = $lockedPromotions->pluck('id')->map(static fn ($id) => (int) $id)->all();
+                            $missingPromoIds = array_diff($sortedPromoIds, $foundPromoIds);
+                            if (!empty($missingPromoIds)) {
+                                throw ValidationException::withMessages([
+                                    'promotions' => ['Một hoặc nhiều chương trình khuyến mãi đã chọn không tồn tại.'],
+                                ]);
+                            }
+                        }
+                    } else {
+                        $lockedPromotions = Promotion::query()
+                            ->where('is_active', true)
+                            ->where('auto_apply', true)
+                            ->orderBy('id')
+                            ->lockForUpdate()
+                            ->get();
+                    }
+                }
+
+                $promotionService = app(PromotionService::class);
+                $promotionEngine = app(PromotionEngine::class);
+                $builtPromos = $promotionService->buildDefinitionsFromModels($lockedPromotions);
+
+                $promoEval = $promotionEngine->evaluate(
+                    cartLines: $engineCartLines,
+                    customerContext: [
+                        'customer_id' => (int) $customer->id,
+                        'customer_group_id' => $customer->customer_group_id ? (int) $customer->customer_group_id : null,
+                        'is_walk_in' => (int) $customer->id === 1,
+                    ],
+                    evaluatedAt: CarbonImmutable::now(),
+                    promotionDefinitions: $builtPromos['definitions'],
+                    selectedPromotionIds: $requestedPromotionIds,
+                    giftMarketPrices: $builtPromos['gift_prices'],
+                    maxDiscountCapVnd: $remainingBeforePromosVnd
+                );
+
+                if ($requestedPromotionIds !== null && !empty($requestedPromotionIds)) {
+                    $promoErrors = [];
+                    foreach ($requestedPromotionIds as $reqPromoId) {
+                        if (isset($promoEval['ineligible_reasons'][$reqPromoId])) {
+                            $promoErrors[] = $promoEval['ineligible_reasons'][$reqPromoId];
+                        }
+                    }
+                    if (!empty($promoErrors)) {
+                        throw ValidationException::withMessages([
+                            'promotions' => $promoErrors,
+                        ]);
+                    }
+                }
+
+                // Append buy_x_get_y free gift lines (unit_price = 0, sub_total = 0, still deducts stock!)
+                if (!empty($promoEval['gift_items'])) {
+                    $extraGiftPids = collect($promoEval['gift_items'])
+                        ->pluck('product_id')
+                        ->map(static fn ($id) => (int) $id)
+                        ->filter(static fn (int $id) => $id > 0 && !$products->has($id))
+                        ->unique()
+                        ->sort()
+                        ->values()
+                        ->all();
+
+                    if (!empty($extraGiftPids)) {
+                        $extraLockedProducts = Product::without(['media'])
+                            ->whereIn('id', $extraGiftPids)
+                            ->lockForUpdate()
+                            ->get();
+                        foreach ($extraLockedProducts as $extraProd) {
+                            $products->put((int) $extraProd->id, $extraProd);
+                        }
+
+                        $extraUnits = ProductUnit::query()
+                            ->whereIn('product_id', $extraGiftPids)
+                            ->orderBy('ratio')
+                            ->orderBy('id')
+                            ->get()
+                            ->groupBy('product_id');
+                        foreach ($extraUnits as $epid => $eUnits) {
+                            $unitsByProduct->put((int) $epid, $eUnits);
+                        }
+
+                        $extraVariants = ProductVariant::query()
+                            ->whereIn('product_id', $extraGiftPids)
+                            ->orderBy('id')
+                            ->lockForUpdate()
+                            ->get()
+                            ->groupBy('product_id');
+                        foreach ($extraVariants as $epid => $eVars) {
+                            $variantsByProduct->put((int) $epid, $eVars);
+                            foreach ($eVars as $ev) {
+                                $variantsMap->put((int) $ev->id, $ev);
+                            }
+                        }
+                    }
+
+                    foreach ($promoEval['gift_items'] as $giftItem) {
+                        $giftPid = (int) ($giftItem['product_id'] ?? 0);
+                        $giftQty = max(1, (int) ($giftItem['quantity'] ?? 1));
+                        /** @var Product|null $giftProduct */
+                        $giftProduct = $products->get($giftPid);
+                        if ($giftProduct === null) {
+                            throw ValidationException::withMessages([
+                                'promotions' => ['Sản phẩm quà tặng trong chương trình khuyến mãi không tồn tại.'],
+                            ]);
+                        }
+
+                        $giftProductUnits = $unitsByProduct->get($giftPid, collect());
+                        /** @var ProductUnit|null $giftBaseUnit */
+                        $giftBaseUnit = $giftProductUnits->firstWhere('ratio', 1);
+                        $giftUnitName = $giftBaseUnit
+                            ? (string) $giftBaseUnit->unit_name
+                            : (trim((string) ($giftProduct->product_unit ?: 'Cái')) ?: 'Cái');
+
+                        $giftActiveVariants = $variantsByProduct->get($giftPid, collect())->where('is_active', true);
+                        /** @var ProductVariant|null $giftVariant */
+                        $giftVariant = null;
+                        if (!empty($giftItem['variant_id'])) {
+                            $giftVariant = $giftActiveVariants->firstWhere('id', (int) $giftItem['variant_id']);
+                            if ($giftVariant === null) {
+                                throw ValidationException::withMessages([
+                                    'promotions' => ['Biến thể sản phẩm quà tặng không hợp lệ hoặc đã ngừng kinh doanh.'],
+                                ]);
+                            }
+                        } elseif ($giftActiveVariants->isNotEmpty()) {
+                            $giftVariant = $giftActiveVariants->first();
+                        }
+
+                        if ($giftVariant !== null) {
+                            $requestedQtyByVariant[$giftVariant->id] = ($requestedQtyByVariant[$giftVariant->id] ?? 0) + $giftQty;
+                        } else {
+                            $requestedQtyByProduct[$giftPid] = ($requestedQtyByProduct[$giftPid] ?? 0) + $giftQty;
+                        }
+
+                        $giftCostVnd = $costingService->resolveLineCostAtSaleTime($giftProduct, $giftVariant, 1);
+                        $giftMarketPriceVnd = max(0, (int) ($giftItem['market_unit_price'] ?? round($giftProduct->product_price)));
+
+                        $preparedLines[] = [
+                            'product_id' => $giftProduct->id,
+                            'product_name' => $giftProduct->product_name,
+                            'product_code' => $giftVariant !== null
+                                ? (string) $giftVariant->sku
+                                : (string) ($giftProduct->product_code ?? ''),
+                            'product_unit_id' => $giftBaseUnit?->id,
+                            'unit_name' => $giftUnitName,
+                            'unit_ratio' => 1,
+                            'variant_id' => $giftVariant?->id,
+                            'variant_label' => $giftVariant?->variant_label,
+                            'quantity' => $giftQty,
+                            'price' => $giftMarketPriceVnd * 100,
+                            'unit_price' => 0,
+                            'cost_price' => $giftCostVnd * 100,
+                            'sub_total' => 0,
+                            'product_discount_amount' => $giftMarketPriceVnd * 100,
+                            'product_discount_type' => 'fixed',
+                            'line_discount_type' => null,
+                            'line_discount_percentage' => 0,
+                            'line_discount_amount' => 0,
+                            'product_tax_amount' => 0,
+                            'is_gift' => true,
+                            'promotion_id' => (int) $giftItem['promotion_id'],
+                            'note' => 'Quà tặng KM: ' . $giftItem['promotion_name'],
+                        ];
+                    }
+                }
+
+                // Check stock sufficiency across ALL lines (purchased items + promotional gift items)
+                $insufficientProducts = [];
+                foreach ($requestedQtyByProduct as $pid => $requestedQty) {
+                    /** @var Product $product */
+                    $product = $products->get($pid);
+                    if ((int) $product->product_quantity < $requestedQty) {
+                        if (!$allowNegativeStock) {
+                            $insufficientProducts[] = sprintf(
+                                '%s (tồn %d, cần %d)',
+                                $product->product_name,
+                                (int) $product->product_quantity,
+                                $requestedQty
+                            );
+                        } else {
+                            Log::warning('POS checkout with negative stock allowed', [
+                                'product_id' => $product->id,
+                                'product_name' => $product->product_name,
+                                'stock_before' => (int) $product->product_quantity,
+                                'requested_quantity' => $requestedQty,
+                                'user_id' => $user->id,
+                            ]);
+                        }
+                    }
+                }
+
+                foreach ($requestedQtyByVariant as $vid => $requestedVarQty) {
+                    /** @var ProductVariant $variant */
+                    $variant = $variantsMap->get($vid);
+                    /** @var Product $product */
+                    $product = $products->get((int) $variant->product_id);
+                    if ((int) $variant->quantity < $requestedVarQty) {
+                        if (!$allowNegativeStock) {
+                            $insufficientProducts[] = sprintf(
+                                '%s - %s (tồn %d, cần %d)',
+                                $product->product_name,
+                                $variant->variant_label,
+                                (int) $variant->quantity,
+                                $requestedVarQty
+                            );
+                        } else {
+                            Log::warning('POS checkout with negative variant stock allowed', [
+                                'product_id' => $product->id,
+                                'variant_id' => $variant->id,
+                                'variant_label' => $variant->variant_label,
+                                'stock_before' => (int) $variant->quantity,
+                                'requested_quantity' => $requestedVarQty,
+                                'user_id' => $user->id,
+                            ]);
+                        }
+                    }
+                }
+
+                if (!empty($insufficientProducts)) {
+                    throw ValidationException::withMessages([
+                        'items' => ['Sản phẩm không đủ tồn kho: ' . implode(', ', $insufficientProducts) . '.'],
+                    ]);
+                }
+
+                $promoDiscountVnd = (int) ($promoEval['total_discount_amount'] ?? 0);
+                $orderDiscountVnd = min($itemsSubtotalVnd, $baseOrderDiscountVnd + $promoDiscountVnd);
+                $orderDiscountPercentage = $promoDiscountVnd > 0 ? 0 : $baseOrderDiscountPercentage;
 
                 $totalVnd = max(0, $itemsSubtotalVnd - $orderDiscountVnd);
 
@@ -580,7 +787,9 @@ class SaleService
                     $orderNote = null;
                 }
 
-                $hasAnyOrderOrLineDiscount = ($orderDiscountVnd > 0) || ($manualLineDiscountTotalVnd > 0);
+                $hasAnyOrderOrLineDiscount = ($orderDiscountVnd > 0)
+                    || ($manualLineDiscountTotalVnd > 0)
+                    || !empty($promoEval['applied_promotions']);
                 $pointsEarned = $loyaltyService->calculateEarnedPoints(
                     totalVnd: $totalVnd,
                     pointsRedeemedAmountVnd: $pointsPaymentVnd,
@@ -623,6 +832,37 @@ class SaleService
                     $loyaltyService->earnForSale($customer, $sale, $pointsEarned, $user);
                 }
 
+                if (!empty($promoEval['applied_promotions'])) {
+                    foreach ($promoEval['applied_promotions'] as $appliedPromo) {
+                        $appliedPromoId = (int) $appliedPromo['id'];
+                        /** @var Promotion|null $lockedPromoModel */
+                        $lockedPromoModel = $lockedPromotions->firstWhere('id', $appliedPromoId);
+                        if ($lockedPromoModel !== null) {
+                            if (
+                                $lockedPromoModel->usage_limit !== null &&
+                                (int) $lockedPromoModel->used_count >= (int) $lockedPromoModel->usage_limit
+                            ) {
+                                throw ValidationException::withMessages([
+                                    'promotions' => [
+                                        sprintf('Chương trình khuyến mãi "%s" vừa hết lượt áp dụng.', $lockedPromoModel->name),
+                                    ],
+                                ]);
+                            }
+                            $lockedPromoModel->increment('used_count');
+                        }
+
+                        SalePromotion::create([
+                            'sale_id' => $sale->id,
+                            'promotion_id' => $appliedPromoId,
+                            'voucher_id' => null,
+                            'name' => (string) $appliedPromo['name'],
+                            'type' => (string) $appliedPromo['type'],
+                            'discount_amount' => ((int) $appliedPromo['discount_amount']) * 100,
+                            'meta' => $appliedPromo['meta'] ?? null,
+                        ]);
+                    }
+                }
+
                 foreach ($preparedLines as $line) {
                     $line['sale_id'] = $sale->id;
                     SaleDetails::create($line);
@@ -645,12 +885,16 @@ class SaleService
                         ? (int) round($lineVariant->cost)
                         : (int) round($product->product_cost);
 
+                    $stockNotePrefix = !empty($line['is_gift'])
+                        ? 'Xuất hàng tặng KM đơn '
+                        : 'Xuất bán POS đơn ';
+
                     $stockService->move(
                         product: $product,
                         quantityDelta: -$baseDeduction,
                         type: StockMovement::TYPE_SALE,
                         reference: $sale,
-                        note: 'Xuất bán POS đơn ' . $sale->reference . $variantSuffix . $unitNoteSuffix,
+                        note: $stockNotePrefix . $sale->reference . $variantSuffix . $unitNoteSuffix,
                         unitCostVnd: $resolvedCostVnd,
                         userId: $user->id,
                         enforceStockCheck: true,

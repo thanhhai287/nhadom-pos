@@ -79,6 +79,9 @@ class PosCheckoutController extends Controller
         if (isset($legacy['payments']) && is_array($legacy['payments'])) {
             $mapped['payments'] = $legacy['payments'];
         }
+        if (isset($legacy['promotion_ids']) && is_array($legacy['promotion_ids'])) {
+            $mapped['promotion_ids'] = $legacy['promotion_ids'];
+        }
 
         $formRequest = new PosCheckoutRequest();
         $validator = Validator::make(
@@ -106,6 +109,15 @@ class PosCheckoutController extends Controller
             ? \Modules\People\Entities\Customer::find($sale->customer_id)
             : null;
 
+        $sale->loadMissing('salePromotions');
+        $appliedPromos = $sale->salePromotions->map(static fn ($sp): array => [
+            'id' => $sp->promotion_id,
+            'voucher_id' => $sp->voucher_id,
+            'name' => $sp->name,
+            'type' => $sp->type,
+            'discount_amount' => (int) round($sp->discount_amount),
+        ])->values()->all();
+
         return response()->json([
             'sale_id' => $sale->id,
             'reference' => $sale->reference,
@@ -115,6 +127,7 @@ class PosCheckoutController extends Controller
             'change' => $change,
             'due' => $due,
             'discount_amount' => (int) round($sale->discount_amount),
+            'promotions' => $appliedPromos,
             'points_earned' => (int) ($sale->points_earned ?? 0),
             'points_redeemed' => (int) ($sale->points_redeemed ?? 0),
             'points_redeemed_amount' => (int) round($sale->points_redeemed_amount ?? 0),

@@ -12,6 +12,11 @@ class SaleDetails extends Model
 
     protected $guarded = [];
 
+    protected $casts = [
+        'is_gift' => 'boolean',
+        'promotion_id' => 'integer',
+    ];
+
     protected $with = ['product'];
 
     public function product() {

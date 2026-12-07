@@ -13,6 +13,7 @@ import {
     sanitizeCartItem,
     sanitizeDiscount,
 } from './useCart';
+import { evaluateCartPromotions } from './usePromotions';
 
 export const TABS_STORAGE_KEY = 'nhadom.pos.tabs.v1';
 export const MAX_POS_TABS = 10;
@@ -96,6 +97,9 @@ function createBlankTab(number = 1, overrides = {}) {
         customer: sanitizeTabCustomer(overrides.customer),
         note: typeof overrides.note === 'string' ? overrides.note : '',
         orderDiscount: sanitizeDiscount(overrides.orderDiscount),
+        customPromotionIds: Array.isArray(overrides.customPromotionIds)
+            ? overrides.customPromotionIds.map((id) => Number(id)).filter((id) => id > 0)
+            : null,
         client_uuid: overrides.client_uuid || generateClientUuid(),
         selectedItemId:
             overrides.selectedItemId ??
@@ -119,6 +123,24 @@ export function useOrderTabs(options = {}) {
     const activeTabId = ref(tabs.value[0].id);
     const pendingCloseTabId = ref(null);
     const priceLists = ref(Array.isArray(options.priceLists) ? options.priceLists : []);
+    const promotions = ref(Array.isArray(options.promotions) ? options.promotions : []);
+    const catalogProductLookup = ref(options.productLookup && typeof options.productLookup === 'object' ? options.productLookup : {});
+
+    function setPromotions(nextPromos) {
+        promotions.value = Array.isArray(nextPromos) ? nextPromos : [];
+    }
+
+    function setCatalogProductsForPromotions(productsArray) {
+        const map = {};
+        if (Array.isArray(productsArray)) {
+            for (const p of productsArray) {
+                if (p && p.id) {
+                    map[Number(p.id)] = p;
+                }
+            }
+        }
+        catalogProductLookup.value = map;
+    }
 
     function recalculateTabPricing(tab) {
         if (!tab || !Array.isArray(tab.items)) {
@@ -208,6 +230,22 @@ export function useOrderTabs(options = {}) {
         Math.max(manualOrderDiscountAmount.value, groupDiscountAmount.value)
     );
 
+    const promotionEvaluation = computed(() =>
+        evaluateCartPromotions({
+            items: items.value,
+            customer: customer.value,
+            promotions: promotions.value,
+            selectedPromotionIds: activeTab.value?.customPromotionIds ?? null,
+            maxDiscountCap: Math.max(0, itemsSubtotal.value - orderDiscountAmount.value),
+            productLookup: catalogProductLookup.value,
+        })
+    );
+
+    const eligiblePromotions = computed(() => promotionEvaluation.value.eligiblePromotions);
+    const appliedPromotions = computed(() => promotionEvaluation.value.appliedPromotions);
+    const promotionDiscountAmount = computed(() => promotionEvaluation.value.totalDiscountAmount);
+    const promotionGiftItems = computed(() => promotionEvaluation.value.giftItems);
+
     const hasInvalidDiscount = computed(() => {
         for (const item of items.value) {
             const lineGross = Math.round(Number(item.product_price) || 0) * Math.max(1, Number(item.quantity) || 1);
@@ -219,7 +257,7 @@ export function useOrderTabs(options = {}) {
     });
 
     const totalPrice = computed(() =>
-        Math.max(0, itemsSubtotal.value - orderDiscountAmount.value)
+        Math.max(0, itemsSubtotal.value - orderDiscountAmount.value - promotionDiscountAmount.value)
     );
 
     const totalQuantity = computed(() =>
@@ -415,6 +453,7 @@ export function useOrderTabs(options = {}) {
         target.customer = cloneWalkInCustomer();
         target.note = '';
         target.orderDiscount = { type: 'amount', value: 0 };
+        target.customPromotionIds = null;
         target.selectedItemId = null;
         target.client_uuid = generateClientUuid();
     }
@@ -456,6 +495,7 @@ export function useOrderTabs(options = {}) {
         if (existingIndex === -1) {
             const created = sanitizeCartItem({
                 id: productId,
+                category_id: product.category_id || 0,
                 quantity: increment,
                 product_price: resolvedPrice,
                 retail_price: resolvedPrice,
@@ -712,6 +752,45 @@ export function useOrderTabs(options = {}) {
         });
     }
 
+    function togglePromotionSelection(promoId) {
+        if (!activeTab.value) {
+            return;
+        }
+        const targetId = Number(promoId);
+        if (!targetId) {
+            return;
+        }
+
+        const currentIds = Array.isArray(activeTab.value.customPromotionIds)
+            ? [...activeTab.value.customPromotionIds]
+            : appliedPromotions.value.map((p) => Number(p.id));
+
+        const idx = currentIds.indexOf(targetId);
+        if (idx !== -1) {
+            currentIds.splice(idx, 1);
+        } else {
+            currentIds.push(targetId);
+        }
+
+        activeTab.value.customPromotionIds = currentIds;
+        refreshActiveTabClientUuid();
+    }
+
+    function resetPromotionSelectionToAuto() {
+        if (!activeTab.value) {
+            return;
+        }
+        activeTab.value.customPromotionIds = null;
+        refreshActiveTabClientUuid();
+    }
+
+    function buildPromotionIdsPayload() {
+        if (!activeTab.value || !Array.isArray(activeTab.value.customPromotionIds)) {
+            return null;
+        }
+        return [...activeTab.value.customPromotionIds];
+    }
+
     function buildOrderDiscountPayload(includeDiscounts = true) {
         if (!includeDiscounts || !orderDiscount.value || Number(orderDiscount.value.value) <= 0) {
             return null;
@@ -745,6 +824,10 @@ export function useOrderTabs(options = {}) {
         groupDiscountAmount,
         isGroupDiscountApplied,
         orderDiscountAmount,
+        eligiblePromotions,
+        appliedPromotions,
+        promotionDiscountAmount,
+        promotionGiftItems,
         hasInvalidDiscount,
         totalPrice,
         totalQuantity,
@@ -771,6 +854,12 @@ export function useOrderTabs(options = {}) {
         updateItemDiscount,
         priceLists,
         setPriceLists,
+        promotions,
+        setPromotions,
+        setCatalogProductsForPromotions,
+        togglePromotionSelection,
+        resetPromotionSelectionToAuto,
+        buildPromotionIdsPayload,
         recalculateTabPricing,
         setOrderDiscount,
         setCustomer,

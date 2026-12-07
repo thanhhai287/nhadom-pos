@@ -13,12 +13,22 @@ Route::group(['middleware' => 'auth'], function () {
     Route::get('/app/pos/products', 'PosCatalogController@products')->name('app.pos.products');
     Route::get('/app/pos/categories', 'PosCatalogController@categories')->name('app.pos.categories');
     Route::get('/app/pos/price-lists', 'PosCatalogController@priceLists')->name('app.pos.price-lists');
+    Route::get('/app/pos/promotions', 'PosCatalogController@promotions')->name('app.pos.promotions');
     Route::post('/app/pos/pricing/quote', 'PosCatalogController@quotePricing')->name('app.pos.pricing.quote');
     Route::post('/app/pos/checkout', 'PosCheckoutController@store')->name('app.pos.checkout');
     Route::get('/app/pos/payment-status/{paymentRef}', 'BankWebhookController@paymentStatus')->name('app.pos.payment-status');
     Route::get('/app/pos/shift/current', 'CashShiftController@currentJson')->name('app.pos.shift.current');
     Route::post('/app/pos/shift/open', 'CashShiftController@openJson')->name('app.pos.shift.open');
     Route::post('/app/pos/shift/{shift}/close', 'CashShiftController@closeJson')->name('app.pos.shift.close');
+
+    // Promotions Management (T25)
+    Route::get('/promotions', 'PromotionController@index')->name('promotions.index');
+    Route::get('/promotions/create', 'PromotionController@create')->name('promotions.create');
+    Route::post('/promotions', 'PromotionController@store')->name('promotions.store');
+    Route::get('/promotions/{promotion}/edit', 'PromotionController@edit')->name('promotions.edit');
+    Route::match(['put', 'patch'], '/promotions/{promotion}', 'PromotionController@update')->name('promotions.update');
+    Route::patch('/promotions/{promotion}/toggle', 'PromotionController@toggle')->name('promotions.toggle');
+    Route::delete('/promotions/{promotion}', 'PromotionController@destroy')->name('promotions.destroy');
 
     // Cash Shifts Management & Handover Slips
     Route::get('/cash-shifts', 'CashShiftController@index')->name('cash-shifts.index');

@@ -261,6 +261,7 @@ export function sanitizeCartItem(raw) {
 
     return {
         id: productId,
+        category_id: Number(raw.category_id) || 0,
         line_key: buildCartLineKey(productId, productUnitId, variantId),
         quantity: Math.max(1, Number.parseInt(raw.quantity, 10) || 1),
         product_price: activePrice,
@@ -447,6 +448,7 @@ export function useCart(options = {}) {
         if (existingIndex === -1) {
             const created = sanitizeCartItem({
                 id: productId,
+                category_id: product.category_id || 0,
                 quantity: increment,
                 product_price: resolvedPrice,
                 product_name: product.product_name,

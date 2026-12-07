@@ -102,6 +102,9 @@ class PermissionsTableSeeder extends Seeder
             'create_pos_sales',
             'pos_discount',
             'pos_sell_on_credit',
+            //Promotions (T25)
+            'access_promotions',
+            'manage_promotions',
             //Cash Shifts
             'manage_cash_shifts',
             'view_all_cash_shifts',

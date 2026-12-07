@@ -233,6 +233,14 @@
     </li>
 @endcanany
 
+@can('access_promotions')
+    <li class="c-sidebar-nav-item">
+        <a class="c-sidebar-nav-link {{ request()->routeIs('promotions.*') ? 'c-active' : '' }}" href="{{ route('promotions.index') }}">
+            <i class="c-sidebar-nav-icon bi bi-gift" style="line-height: 1;"></i> Khuyến mãi
+        </a>
+    </li>
+@endcan
+
 @can('access_debts')
     <li class="c-sidebar-nav-item">
         <a class="c-sidebar-nav-link {{ request()->routeIs('debts.*') ? 'c-active' : '' }}" href="{{ route('debts.index') }}">

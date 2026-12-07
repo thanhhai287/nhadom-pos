@@ -2448,3 +2448,124 @@
     color: #854d0e;
 }
 
+/* T25: Promotions & Free Gift Lines on POS */
+.pos-cart-gift-line {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.5rem 0.65rem;
+    border-radius: var(--pos-radius-sm);
+    background: #f0fdf4;
+    border: 1px dashed #16a34a;
+    font-size: 0.84rem;
+}
+
+.pos-cart-gift-line__info {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem;
+    min-width: 0;
+}
+
+.pos-cart-gift-line__badge {
+    display: inline-block;
+    padding: 0.1rem 0.45rem;
+    border-radius: 999px;
+    background: #16a34a;
+    color: #ffffff;
+    font-size: 0.72rem;
+    font-weight: 700;
+}
+
+.pos-cart-gift-line__name {
+    font-weight: 600;
+    color: #14532d;
+}
+
+.pos-cart-gift-line__promo {
+    font-size: 0.76rem;
+    color: #15803d;
+}
+
+.pos-cart-gift-line__meta {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    white-space: nowrap;
+}
+
+.pos-cart-gift-line__old-price {
+    text-decoration: line-through;
+    color: var(--pos-text-muted);
+    font-size: 0.78rem;
+}
+
+.pos-cart-gift-line__free {
+    color: #15803d;
+    font-size: 0.92rem;
+}
+
+.pos-cart-promotions {
+    margin-bottom: 0.5rem;
+    padding: 0.45rem 0.55rem;
+    border-radius: var(--pos-radius-sm);
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+}
+
+.pos-cart-promotions__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 0.35rem;
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: #0f172a;
+}
+
+.pos-cart-promotions__list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.28rem;
+    max-height: 112px;
+    overflow-y: auto;
+}
+
+.pos-app .pos-cart-promotions__item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    width: 100%;
+    min-height: 30px;
+    padding: 0.25rem 0.5rem;
+    border-radius: var(--pos-radius-sm);
+    border: 1px solid #e2e8f0;
+    background: #ffffff;
+    font-size: 0.8rem;
+    text-align: left;
+}
+
+.pos-app .pos-cart-promotions__item.is-applied {
+    background: #ecfdf5;
+    border-color: #10b981;
+    color: #065f46;
+}
+
+.pos-cart-promotions__item-name {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.pos-cart-promotions__item-benefit {
+    white-space: nowrap;
+    color: #059669;
+}
+
+

@@ -109,6 +109,10 @@
                 :order-discount-amount="orderDiscountAmount"
                 :group-discount-percent="groupDiscountPercent"
                 :is-group-discount-applied="isGroupDiscountApplied"
+                :eligible-promotions="eligiblePromotions"
+                :applied-promotions="appliedPromotions"
+                :promotion-discount-amount="promotionDiscountAmount"
+                :gift-items="promotionGiftItems"
                 :total-quantity="totalQuantity"
                 :total-price="totalPrice"
                 :can-discount="canDiscount"
@@ -125,6 +129,7 @@
                 @update-discount="handleUpdateItemDiscount"
                 @update:order-note="orderNote = $event"
                 @update:order-discount="setOrderDiscount"
+                @toggle-promotion="togglePromotionSelection"
                 @open-checkout="openCheckout"
                 @copy-receipt="captureAndSave"
                 @close-mobile="isMobileCartOpen = false"
@@ -169,6 +174,9 @@
             :total-quantity="totalQuantity"
             :items-subtotal="itemsSubtotal"
             :order-discount-amount="orderDiscountAmount"
+            :promotion-discount-amount="promotionDiscountAmount"
+            :applied-promotions="appliedPromotions"
+            :gift-items="promotionGiftItems"
             :total-price="totalPrice"
             :payments="paymentRows"
             :quick-cash-suggestions="quickCashSuggestions"
@@ -314,6 +322,7 @@ import {
     fetchPosPaymentStatus,
     fetchPosPriceLists,
     fetchPosProducts,
+    fetchPosPromotions,
     openPosCashShift,
     submitPosCheckout,
 } from './api';
@@ -355,6 +364,10 @@ const props = defineProps({
         type: String,
         default: '',
     },
+    promotions_url: {
+        type: String,
+        default: '',
+    },
     customers_url: {
         type: String,
         default: '',
@@ -376,6 +389,10 @@ const props = defineProps({
         default: '',
     },
     priceListsUrl: {
+        type: String,
+        default: '',
+    },
+    promotionsUrl: {
         type: String,
         default: '',
     },
@@ -440,6 +457,7 @@ const props = defineProps({
 const resolvedProductsUrl = computed(() => props.productsUrl || props.products_url || '/app/pos/products');
 const resolvedCategoriesUrl = computed(() => props.categoriesUrl || props.categories_url || '/app/pos/categories');
 const resolvedPriceListsUrl = computed(() => props.priceListsUrl || props.price_lists_url || '/app/pos/price-lists');
+const resolvedPromotionsUrl = computed(() => props.promotionsUrl || props.promotions_url || '/app/pos/promotions');
 const resolvedCustomersUrl = computed(() => props.customersUrl || props.customers_url || '/app/pos/customers');
 const resolvedProvincesUrl = computed(
     () => props.provincesUrl || props.provinces_url || '/app/pos/locations/provinces'
@@ -490,6 +508,10 @@ const {
     groupDiscountPercent,
     isGroupDiscountApplied,
     orderDiscountAmount,
+    eligiblePromotions,
+    appliedPromotions,
+    promotionDiscountAmount,
+    promotionGiftItems,
     hasInvalidDiscount,
     totalPrice,
     totalQuantity,
@@ -513,6 +535,10 @@ const {
     updateItemDiscount,
     setOrderDiscount,
     setPriceLists,
+    setPromotions,
+    setCatalogProductsForPromotions,
+    togglePromotionSelection,
+    buildPromotionIdsPayload,
     setCustomer,
     resetCustomerToWalkIn,
     ensureClientUuid,
@@ -675,14 +701,17 @@ async function loadCatalog() {
     catalogError.value = '';
 
     try {
-        const [products, categories, activePriceLists] = await Promise.all([
+        const [products, categories, activePriceLists, activePromotions] = await Promise.all([
             fetchPosProducts(resolvedProductsUrl.value),
             fetchPosCategories(resolvedCategoriesUrl.value),
             fetchPosPriceLists(resolvedPriceListsUrl.value).catch(() => []),
+            fetchPosPromotions(resolvedPromotionsUrl.value).catch(() => []),
         ]);
         allProducts.value = products;
         categoriesList.value = categories;
+        setCatalogProductsForPromotions(products);
         setPriceLists(activePriceLists);
+        setPromotions(activePromotions);
     } catch (error) {
         catalogError.value = 'Không thể tải danh sách sản phẩm. Vui lòng kiểm tra kết nối mạng và thử lại.';
     } finally {
@@ -1134,10 +1163,12 @@ async function submitSale() {
     const checkoutTabId = activeTabId.value;
     const clientUuid = ensureClientUuid();
     const itemsSnapshot = items.value.map((entry) => ({ ...entry }));
+    const giftItemsSnapshot = promotionGiftItems.value.map((entry) => ({ ...entry }));
     const quantitySnapshot = totalQuantity.value;
     const customerNameSnapshot = customer.value?.customer_name || 'Khách lẻ';
     const notePayload = orderNote.value && orderNote.value.trim() !== '' ? orderNote.value.trim() : null;
     const orderDiscountPayload = buildOrderDiscountPayload(canDiscount.value);
+    const promotionIdsPayload = buildPromotionIdsPayload();
 
     const payload = {
         items: buildCheckoutItemsPayload(canDiscount.value),
@@ -1152,6 +1183,9 @@ async function submitSale() {
 
     if (orderDiscountPayload) {
         payload.order_discount = orderDiscountPayload;
+    }
+    if (promotionIdsPayload !== null) {
+        payload.promotion_ids = promotionIdsPayload;
     }
 
     try {
@@ -1199,6 +1233,24 @@ async function submitSale() {
                 }
             }
         }
+
+        for (const gift of giftItemsSnapshot) {
+            const foundGift = allProducts.value.find((product) => product.id === Number(gift.product_id));
+            if (foundGift && typeof foundGift.quantity === 'number') {
+                const giftQty = Math.max(1, Number.parseInt(gift.quantity, 10) || 1);
+                foundGift.quantity -= giftQty;
+                if (gift.variant_id && Array.isArray(foundGift.variants)) {
+                    const foundGiftVariant = foundGift.variants.find((v) => Number(v.id) === Number(gift.variant_id));
+                    if (foundGiftVariant && typeof foundGiftVariant.quantity === 'number') {
+                        foundGiftVariant.quantity -= giftQty;
+                    }
+                }
+            }
+        }
+
+        fetchPosPromotions(resolvedPromotionsUrl.value)
+            .then((latestPromos) => setPromotions(latestPromos))
+            .catch(() => {});
 
         clearTabAfterCheckout(checkoutTabId);
 
