@@ -1,0 +1,295 @@
+// ============================================================================
+// Nha Dom POS — Design Tokens (T33)
+// Brand defaults confirmed: Primary #0e873f | Font: Be Vietnam Pro
+// All foreground/background pairs verified against WCAG 2.1 AA (>= 4.5:1 text, >= 3.0:1 UI)
+// ============================================================================
+
+// 1. Typography
+$nd-font-sans: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+$nd-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
+
+$nd-font-size-14: 14px;
+$nd-font-size-16: 16px;
+$nd-font-size-18: 18px;
+$nd-font-size-22: 22px;
+$nd-font-size-28: 28px;
+
+// 2. Brand & Semantic Colors (WCAG 2.1 AA compliant)
+$nd-white: #ffffff;
+
+// Primary (#0e873f on #ffffff = 4.61:1)
+$nd-primary: #0e873f;
+$nd-primary-hover: #0b6e33;   // vs #ffffff = 6.38:1
+$nd-primary-active: #085527;  // vs #ffffff = 8.98:1
+$nd-primary-surface: #e7f6ec;
+$nd-primary-border: #86d3a5;
+$nd-primary-text: #085527;    // vs #e7f6ec = 8.03:1
+$nd-on-primary: #ffffff;      // vs #0e873f = 4.61:1
+
+// Success (#15803d on #ffffff = 5.02:1)
+$nd-success: #15803d;
+$nd-success-hover: #116932;   // vs #ffffff = 6.76:1
+$nd-success-surface: #ecfdf3;
+$nd-success-border: #86efac;
+$nd-success-text: #14532d;    // vs #ecfdf3 = 8.64:1
+$nd-on-success: #ffffff;      // vs #15803d = 5.02:1
+
+// Warning (#111827 on #f59e0b = 8.26:1; #92400e on #fff8e6 = 6.69:1)
+$nd-warning: #f59e0b;
+$nd-warning-hover: #d97706;
+$nd-warning-surface: #fff8e6;
+$nd-warning-border: #f5c26b;
+$nd-warning-text: #92400e;    // vs #fff8e6 = 6.69:1, vs #ffffff = 7.09:1
+$nd-on-warning: #111827;      // vs #f59e0b = 8.26:1
+
+// Danger (#c92a2a on #ffffff = 5.46:1)
+$nd-danger: #c92a2a;
+$nd-danger-hover: #a61e1e;    // vs #ffffff = 7.50:1
+$nd-danger-surface: #fef2f2;
+$nd-danger-border: #fca5a5;
+$nd-danger-text: #991b1b;     // vs #fef2f2 = 7.60:1
+$nd-on-danger: #ffffff;       // vs #c92a2a = 5.46:1
+
+// Info (#0369a1 on #ffffff = 5.93:1)
+$nd-info: #0369a1;
+$nd-info-hover: #075985;      // vs #ffffff = 7.56:1
+$nd-info-surface: #eff8ff;
+$nd-info-border: #93c5fd;
+$nd-info-text: #0c4a6e;       // vs #eff8ff = 8.80:1
+$nd-on-info: #ffffff;         // vs #0369a1 = 5.93:1
+
+// Accent (secondary interactive blue for POS / highlights: #1d4ed8 vs #ffffff = 6.70:1)
+$nd-accent: #1d4ed8;
+$nd-accent-hover: #1e40af;
+$nd-accent-surface: #eef3ff;
+$nd-accent-text: #1e3a8a;     // vs #eef3ff = 8.88:1
+
+// Neutral Scale 50 -> 900
+$nd-neutral-50: #f8fafc;
+$nd-neutral-100: #f1f5f9;
+$nd-neutral-200: #e2e8f0;
+$nd-neutral-300: #cbd5e1;
+$nd-neutral-400: #8592a3;     // vs #ffffff = 3.16:1 (non-text UI border AA >= 3.0:1)
+$nd-neutral-500: #5b6779;     // vs #ffffff = 5.74:1, vs #f1f5f9 = 5.23:1
+$nd-neutral-600: #475569;     // vs #ffffff = 7.58:1, vs #f1f5f9 = 6.92:1
+$nd-neutral-700: #334155;     // vs #ffffff = 10.36:1, vs #f1f5f9 = 9.45:1
+$nd-neutral-800: #1e293b;     // vs #ffffff = 14.63:1, vs #f8fafc = 13.98:1
+$nd-neutral-900: #0f172a;     // vs #ffffff = 17.85:1, vs #e2e8f0 = 14.48:1
+
+// 3. Radii & Shadows
+$nd-radius-sm: 6px;
+$nd-radius-md: 10px;
+$nd-radius-lg: 14px;
+$nd-radius-pill: 999px;
+
+$nd-shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.04);
+$nd-shadow-md: 0 6px 18px rgba(15, 23, 42, 0.12), 0 2px 6px rgba(15, 23, 42, 0.06);
+$nd-shadow-lg: 0 16px 36px rgba(15, 23, 42, 0.16), 0 4px 12px rgba(15, 23, 42, 0.08);
+
+// 4. Spacing Scale (4, 8, 12, 16, 24, 32)
+$nd-space-4: 4px;
+$nd-space-8: 8px;
+$nd-space-12: 12px;
+$nd-space-16: 16px;
+$nd-space-24: 24px;
+$nd-space-32: 32px;
+
+// 5. Touch & Form Control Minimum Height
+$nd-control-height: 44px;
+
+// ============================================================================
+// CoreUI 3 / Bootstrap 4 Variable Overrides (must be loaded before CoreUI)
+// ============================================================================
+$white: $nd-white;
+$gray-100: $nd-neutral-100;
+$gray-200: $nd-neutral-200;
+$gray-300: $nd-neutral-300;
+$gray-400: $nd-neutral-400;
+$gray-500: $nd-neutral-500;
+$gray-600: $nd-neutral-600;
+$gray-700: $nd-neutral-700;
+$gray-800: $nd-neutral-800;
+$gray-900: $nd-neutral-900;
+
+$primary-base: $nd-primary;
+$primary-dark: $nd-primary-hover;
+$primary: $nd-primary;
+$primary-50: #66c28c;
+$primary-25: $nd-primary-surface;
+
+$secondary-base: $nd-neutral-700;
+$secondary-dark: $nd-neutral-800;
+$secondary: $nd-neutral-600;
+$secondary-50: $nd-neutral-400;
+$secondary-25: $nd-neutral-200;
+
+$success-dark: $nd-success-hover;
+$success: $nd-success;
+$success-50: $nd-success-border;
+$success-25: $nd-success-surface;
+
+$warning-dark: $nd-warning-hover;
+$warning: $nd-warning;
+$warning-50: $nd-warning-border;
+$warning-25: $nd-warning-surface;
+
+$danger-dark: $nd-danger-hover;
+$danger: $nd-danger;
+$danger-50: $nd-danger-border;
+$danger-25: $nd-danger-surface;
+
+$info-dark: $nd-info-hover;
+$info: $nd-info;
+$info-50: $nd-info-border;
+$info-25: $nd-info-surface;
+
+$light: $nd-neutral-100;
+$dark: $nd-neutral-800;
+
+$yiq-contrasted-threshold: 155;
+$yiq-text-dark: $nd-neutral-900;
+$yiq-text-light: $nd-white;
+
+$body-bg: $nd-neutral-100;
+$body-color: $nd-neutral-900;
+$text-muted: $nd-neutral-500;
+
+$font-family-sans-serif: $nd-font-sans;
+$font-family-monospace: $nd-font-mono;
+$font-family-base: $nd-font-sans;
+$font-size-base: 0.9375rem; // 15px comfortable Vietnamese reading density
+$font-size-sm: 0.875rem;    // 14px
+$font-size-lg: 1.125rem;    // 18px
+$headings-font-weight: 600;
+
+$border-radius: $nd-radius-sm;
+$border-radius-lg: $nd-radius-md;
+$border-radius-sm: 4px;
+
+$box-shadow-sm: $nd-shadow-sm;
+$box-shadow: $nd-shadow-md;
+$box-shadow-lg: $nd-shadow-lg;
+
+$input-border-color: $nd-neutral-300;
+$input-color: $nd-neutral-900;
+$input-placeholder-color: $nd-neutral-500;
+$input-focus-border-color: $nd-primary;
+$input-btn-focus-color: rgba($nd-primary, 0.2);
+
+$card-border-radius: $nd-radius-md;
+$card-border-color: $nd-neutral-200;
+
+// ============================================================================
+// CSS Custom Properties (:root) — shared across Admin Blade & Vue 3 POS
+// ============================================================================
+:root {
+    // Font families
+    --nd-font-sans: #{$nd-font-sans};
+    --nd-font-mono: #{$nd-font-mono};
+
+    // Font size scale (14, 16, 18, 22, 28)
+    --nd-font-size-14: #{$nd-font-size-14};
+    --nd-font-size-16: #{$nd-font-size-16};
+    --nd-font-size-18: #{$nd-font-size-18};
+    --nd-font-size-22: #{$nd-font-size-22};
+    --nd-font-size-28: #{$nd-font-size-28};
+    --nd-font-size-sm: #{$nd-font-size-14};
+    --nd-font-size-base: #{$nd-font-size-16};
+    --nd-font-size-md: #{$nd-font-size-18};
+    --nd-font-size-lg: #{$nd-font-size-22};
+    --nd-font-size-xl: #{$nd-font-size-28};
+
+    // Brand primary
+    --nd-primary: #{$nd-primary};
+    --nd-primary-hover: #{$nd-primary-hover};
+    --nd-primary-active: #{$nd-primary-active};
+    --nd-primary-surface: #{$nd-primary-surface};
+    --nd-primary-border: #{$nd-primary-border};
+    --nd-primary-text: #{$nd-primary-text};
+    --nd-on-primary: #{$nd-on-primary};
+
+    // Semantic status colors
+    --nd-success: #{$nd-success};
+    --nd-success-hover: #{$nd-success-hover};
+    --nd-success-surface: #{$nd-success-surface};
+    --nd-success-border: #{$nd-success-border};
+    --nd-success-text: #{$nd-success-text};
+    --nd-on-success: #{$nd-on-success};
+
+    --nd-warning: #{$nd-warning};
+    --nd-warning-hover: #{$nd-warning-hover};
+    --nd-warning-surface: #{$nd-warning-surface};
+    --nd-warning-border: #{$nd-warning-border};
+    --nd-warning-text: #{$nd-warning-text};
+    --nd-on-warning: #{$nd-on-warning};
+
+    --nd-danger: #{$nd-danger};
+    --nd-danger-hover: #{$nd-danger-hover};
+    --nd-danger-surface: #{$nd-danger-surface};
+    --nd-danger-border: #{$nd-danger-border};
+    --nd-danger-text: #{$nd-danger-text};
+    --nd-on-danger: #{$nd-on-danger};
+
+    --nd-info: #{$nd-info};
+    --nd-info-hover: #{$nd-info-hover};
+    --nd-info-surface: #{$nd-info-surface};
+    --nd-info-border: #{$nd-info-border};
+    --nd-info-text: #{$nd-info-text};
+    --nd-on-info: #{$nd-on-info};
+
+    --nd-accent: #{$nd-accent};
+    --nd-accent-hover: #{$nd-accent-hover};
+    --nd-accent-surface: #{$nd-accent-surface};
+    --nd-accent-text: #{$nd-accent-text};
+
+    // Neutral 50 -> 900
+    --nd-white: #{$nd-white};
+    --nd-neutral-50: #{$nd-neutral-50};
+    --nd-neutral-100: #{$nd-neutral-100};
+    --nd-neutral-200: #{$nd-neutral-200};
+    --nd-neutral-300: #{$nd-neutral-300};
+    --nd-neutral-400: #{$nd-neutral-400};
+    --nd-neutral-500: #{$nd-neutral-500};
+    --nd-neutral-600: #{$nd-neutral-600};
+    --nd-neutral-700: #{$nd-neutral-700};
+    --nd-neutral-800: #{$nd-neutral-800};
+    --nd-neutral-900: #{$nd-neutral-900};
+
+    // Semantic surface & text aliases
+    --nd-bg-body: var(--nd-neutral-100);
+    --nd-surface: var(--nd-white);
+    --nd-surface-subtle: var(--nd-neutral-50);
+    --nd-border-color: var(--nd-neutral-200);
+    --nd-border-strong: var(--nd-neutral-300);
+    --nd-text-primary: var(--nd-neutral-900);
+    --nd-text-secondary: var(--nd-neutral-700);
+    --nd-text-muted: var(--nd-neutral-500);
+
+    // Radii
+    --nd-radius-sm: #{$nd-radius-sm};
+    --nd-radius-md: #{$nd-radius-md};
+    --nd-radius-lg: #{$nd-radius-lg};
+    --nd-radius-pill: #{$nd-radius-pill};
+
+    // Shadows
+    --nd-shadow-sm: #{$nd-shadow-sm};
+    --nd-shadow-md: #{$nd-shadow-md};
+    --nd-shadow-lg: #{$nd-shadow-lg};
+
+    // Spacing scale (4, 8, 12, 16, 24, 32)
+    --nd-space-4: #{$nd-space-4};
+    --nd-space-8: #{$nd-space-8};
+    --nd-space-12: #{$nd-space-12};
+    --nd-space-16: #{$nd-space-16};
+    --nd-space-24: #{$nd-space-24};
+    --nd-space-32: #{$nd-space-32};
+    --nd-space-xs: #{$nd-space-4};
+    --nd-space-sm: #{$nd-space-8};
+    --nd-space-md: #{$nd-space-12};
+    --nd-space-lg: #{$nd-space-16};
+    --nd-space-xl: #{$nd-space-24};
+    --nd-space-2xl: #{$nd-space-32};
+
+    // Minimum interactive touch control height
+    --nd-control-height: #{$nd-control-height};
+}

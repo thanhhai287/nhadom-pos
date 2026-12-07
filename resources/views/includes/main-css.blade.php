@@ -1,6 +1,6 @@
-<!-- Dropezone CSS -->
+<!-- Dropzone CSS -->
 <link rel="stylesheet" href="{{ asset('css/dropzone.css') }}">
-<!-- CoreUI CSS -->
+<!-- CoreUI & Brand Tokens CSS (Be Vietnam Pro self-hosted via Vite) -->
 @vite(['resources/sass/app.scss', 'resources/js/app.js'])
 <link href="https://cdn.datatables.net/v/bs4/jszip-3.10.1/dt-1.13.5/b-2.4.1/b-html5-2.4.1/b-print-2.4.1/sl-1.7.0/datatables.min.css" rel="stylesheet">
 <!-- Bootstrap Icons -->
@@ -14,49 +14,32 @@
 
 <style>
     div.dataTables_wrapper div.dataTables_length select {
-        width: 65px;
+        width: 72px;
+        min-height: 36px;
         display: inline-block;
     }
-    .select2-container--default .select2-selection--single {
-        background-color: #fff;
-        border: 1px solid #D8DBE0;
-        border-radius: 4px;
-    }
+    .select2-container--default .select2-selection--single,
     .select2-container--default .select2-selection--multiple {
-        background-color: #fff;
-        border: 1px solid #D8DBE0;
-        border-radius: 4px;
+        background-color: var(--nd-surface, #ffffff);
+        border: 1px solid var(--nd-border-strong, #cbd5e1);
+        border-radius: var(--nd-radius-sm, 6px);
     }
+    .select2-container .select2-selection--single,
     .select2-container .select2-selection--multiple {
-        height: 35px;
-    }
-    .select2-container .select2-selection--single {
-        height: 35px;
+        min-height: var(--nd-control-height, 44px);
     }
     .select2-container--default .select2-selection--single .select2-selection__rendered {
-        line-height: 33px;
+        line-height: 42px;
+        color: var(--nd-text-primary, #0f172a);
     }
-    .select2-container--default .select2-selection--single .select2-selection__arrow b {
-        margin-top: 2px;
+    .select2-container--default .select2-selection--single .select2-selection__arrow {
+        height: 42px;
     }
-    /* For WebKit-based browsers (Chrome, Safari) */
-    /* Hide the scrollbar */
-    ::-webkit-scrollbar {
-        display: none;
+    .c-sidebar-nav::-webkit-scrollbar {
+        width: 4px;
     }
-
-    /* For Firefox and other browsers */
-    /* Hide the scrollbar */
-    .element {
-        scrollbar-width: none;
-        -ms-overflow-style: none; /* Hide scrollbar for IE and Edge */
-    }
-
-    /* Optional: If you want to still allow scrolling but hide the scrollbar */
-    .element {
-        overflow: auto;
-        -ms-overflow-style: none; /* Hide scrollbar for IE and Edge */
-        scrollbar-width: none; /* Hide scrollbar for Firefox and other browsers */
-        /* Add necessary styles for scrolling (e.g., max-height, max-width) */
+    .c-sidebar-nav::-webkit-scrollbar-thumb {
+        background: rgba(255, 255, 255, 0.2);
+        border-radius: 999px;
     }
 </style>

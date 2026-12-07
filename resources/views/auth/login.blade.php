@@ -9,13 +9,9 @@
 
     <!-- Favicon -->
     <link rel="icon" href="{{ asset('images/favicon.png') }}">
-    <!-- CoreUI CSS -->
-    <!-- Styles -->
-    <link rel="stylesheet" href="{{ asset('css/app.css') }}">
+    <!-- CoreUI & Brand Tokens (Vite) -->
+    @vite(['resources/sass/app.scss', 'resources/js/app.js'])
     @livewireStyles
-
-    <!-- Scripts -->
-    <script src="{{ asset('js/app.js') }}"></script>
     <!-- Bootstrap Icons -->
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.5.0/font/bootstrap-icons.css">
 </head>

@@ -7,7 +7,7 @@
     margin: 0;
     padding: 0;
     overflow: hidden;
-    background: #f4f6f9;
+    background: var(--nd-bg-body, #f1f5f9);
 }
 
 @media (min-width: 992px) {
@@ -27,30 +27,34 @@
 }
 
 .pos-app {
-    --pos-primary: #0e873f;
-    --pos-primary-hover: #0b6e33;
-    --pos-primary-soft: #e7f6ec;
-    --pos-accent: #2f5cdb;
-    --pos-accent-soft: #eef3ff;
-    --pos-danger: #d93025;
-    --pos-danger-soft: #fdecea;
-    --pos-info-bg: #e8f4fd;
-    --pos-info-text: #0c5460;
-    --pos-surface: #ffffff;
-    --pos-bg: #f4f6f9;
-    --pos-border: #dce1e7;
-    --pos-text: #1f2937;
-    --pos-text-muted: #6b7280;
-    --pos-radius-sm: 6px;
-    --pos-radius-md: 10px;
-    --pos-radius-lg: 14px;
-    --pos-shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.08);
-    --pos-shadow-md: 0 8px 24px rgba(15, 23, 42, 0.14);
-    --pos-touch-min: 44px;
+    --pos-primary: var(--nd-primary, #0e873f);
+    --pos-primary-hover: var(--nd-primary-hover, #0b6e33);
+    --pos-primary-soft: var(--nd-primary-surface, #e7f6ec);
+    --pos-accent: var(--nd-accent, #1d4ed8);
+    --pos-accent-soft: var(--nd-accent-surface, #eef3ff);
+    --pos-danger: var(--nd-danger, #c92a2a);
+    --pos-danger-soft: var(--nd-danger-surface, #fef2f2);
+    --pos-warning-bg: var(--nd-warning-surface, #fff8e6);
+    --pos-warning-text: var(--nd-warning-text, #92400e);
+    --pos-warning-border: var(--nd-warning-border, #f5c26b);
+    --pos-info-bg: var(--nd-info-surface, #eff8ff);
+    --pos-info-text: var(--nd-info-text, #0c4a6e);
+    --pos-surface: var(--nd-surface, #ffffff);
+    --pos-bg: var(--nd-bg-body, #f1f5f9);
+    --pos-border: var(--nd-border-color, #e2e8f0);
+    --pos-text: var(--nd-text-primary, #0f172a);
+    --pos-text-muted: var(--nd-text-muted, #5b6779);
+    --pos-radius-sm: var(--nd-radius-sm, 6px);
+    --pos-radius-md: var(--nd-radius-md, 10px);
+    --pos-radius-lg: var(--nd-radius-lg, 14px);
+    --pos-shadow-sm: var(--nd-shadow-sm, 0 1px 3px rgba(15, 23, 42, 0.08));
+    --pos-shadow-md: var(--nd-shadow-md, 0 6px 18px rgba(15, 23, 42, 0.12));
+    --pos-touch-min: var(--nd-control-height, 44px);
 
     position: relative;
     width: 100%;
     height: 100%;
+    font-family: var(--nd-font-sans);
     background: var(--pos-bg);
     color: var(--pos-text);
     display: flex;
@@ -172,9 +176,9 @@
 }
 
 .pos-alert--warning {
-    background: #fff8e6;
-    color: #8a5300;
-    border: 1px solid #f5c26b;
+    background: var(--pos-warning-bg);
+    color: var(--pos-warning-text);
+    border: 1px solid var(--pos-warning-border);
 }
 
 .pos-credit-limit-alert {
@@ -204,9 +208,9 @@
 }
 
 .pos-customer-picker__debt.is-warning {
-    background: #fff8e6;
-    border-color: #f5c26b;
-    color: #8a5300;
+    background: var(--pos-warning-bg);
+    border-color: var(--pos-warning-border);
+    color: var(--pos-warning-text);
 }
 
 .pos-customer-picker__debt.is-danger {
@@ -2262,16 +2266,16 @@
 }
 
 .pos-app .pos-shift-pill--closed {
-    background: #fff8e6;
-    border-color: #f5c26b;
-    color: #9a5b00;
+    background: var(--pos-warning-bg);
+    border-color: var(--pos-warning-border);
+    color: var(--pos-warning-text);
 }
 
 .pos-shift-required-banner {
     flex: 0 0 auto;
-    background: #fff4e5;
-    border-bottom: 1px solid #f5c26b;
-    color: #7c4700;
+    background: var(--pos-warning-bg);
+    border-bottom: 1px solid var(--pos-warning-border);
+    color: var(--pos-warning-text);
     padding: 0.45rem 0.9rem;
     display: flex;
     align-items: center;

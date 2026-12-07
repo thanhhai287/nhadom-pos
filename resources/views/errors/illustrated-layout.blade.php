@@ -6,9 +6,8 @@
 
         <title>@yield('title')</title>
 
-        <!-- Fonts -->
-        <link rel="preconnect" href="https://fonts.gstatic.com">
-        <link href="https://fonts.googleapis.com/css2?family=Nunito&display=swap" rel="stylesheet">
+        <!-- Self-hosted Be Vietnam Pro via Vite (no Google Fonts CDN) -->
+        @vite(['resources/sass/app.scss'])
 
         <!-- Styles -->
         <style>
@@ -294,7 +293,7 @@
             }
 
             .font-sans {
-                font-family: Nunito, sans-serif;
+                font-family: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
             }
 
             .font-light {
@@ -464,7 +463,7 @@
                         @yield('code', __('Oh no'))
                     </div>
 
-                    <div class="w-16 h-1 bg-purple-light my-3 md:my-6"></div>
+                    <div class="w-16 h-1 my-3 md:my-6" style="background-color: #0e873f;"></div>
 
                     <p class="text-grey-darker text-2xl md:text-3xl font-light mb-8 leading-normal">
                         @yield('message')

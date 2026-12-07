@@ -1,77 +1,401 @@
-// CoreUI
+// 1. Self-hosted Be Vietnam Pro font (weights 400, 500, 600, 700 — bundled by Vite, zero CDN)
+@import '@fontsource/be-vietnam-pro/400.css';
+@import '@fontsource/be-vietnam-pro/400-italic.css';
+@import '@fontsource/be-vietnam-pro/500.css';
+@import '@fontsource/be-vietnam-pro/600.css';
+@import '@fontsource/be-vietnam-pro/700.css';
+
+// 2. Nha Dom POS Design Tokens & CoreUI/Bootstrap Variable Overrides
+@import './tokens';
+
+// 3. CoreUI 3 & Bootstrap 4
 @import '@coreui/coreui/scss/coreui';
-@import "bootstrap";
-//Extra Overrides
-//.c-sidebar {
-//    background: #0f766e;
-//    color: #fff;
-//}
-//
-.c-sidebar .c-sidebar-nav-link.c-active, .c-sidebar .c-active.c-sidebar-nav-dropdown-toggle {
-    color: #fff;
-    background: $primary;
-}
-//
-//
-//.c-sidebar .c-sidebar-nav-link:hover {
-//    color: #fff;
-//    background: #0d9488;
-//}
+@import 'bootstrap';
 
-.btn:not([class*=ghost]):not([class*=link]):not([class*=outline]):not([class*=transparent]) {
-    border: 0;
-    box-shadow: 0 1px 1px 0 rgb(60 75 100 / 14%), 0 2px 1px -1px rgb(60 75 100 / 12%), 0 1px 3px 0 rgb(60 75 100 / 20%);
+// 4. Unified Global Base & Shell Styling
+html,
+body {
+    font-family: var(--nd-font-sans);
+    color: var(--nd-text-primary);
+    background-color: var(--nd-bg-body);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow-x: hidden;
 }
 
-.dropzone {
-    border: 2px dashed #3B82F6;
-    border-radius: 5px;
-    background: #DBEAFE;
+a {
+    color: var(--nd-primary-hover);
 }
-.dz-preview {
-    background: #EFF6FF !important;
-    border-radius: 20px;
+
+a:hover {
+    color: var(--nd-primary-active);
 }
-.dz-remove {
-    color: #333;
+
+.text-primary {
+    color: var(--nd-primary) !important;
 }
-.dropzone i.bi.bi-cloud-arrow-up {
-    font-size: 5rem;
-    color: #60A5FA;
+
+.text-success {
+    color: var(--nd-success) !important;
 }
-.dropzone .dz-message {
-    color: rgba(0,0,0,.54);
+
+// High-contrast warning text on light backgrounds (WCAG AA 7.09:1 on white)
+.text-warning {
+    color: var(--nd-warning-text) !important;
+}
+
+.text-danger {
+    color: var(--nd-danger) !important;
+}
+
+.text-info {
+    color: var(--nd-info) !important;
+}
+
+.text-muted {
+    color: var(--nd-text-muted) !important;
+}
+
+// Sidebar active & hover states aligned with brand primary #0e873f
+.c-sidebar .c-sidebar-nav-link.c-active,
+.c-sidebar .c-active.c-sidebar-nav-dropdown-toggle {
+    color: var(--nd-on-primary);
+    background: var(--nd-primary);
+    font-weight: 600;
+}
+
+.c-sidebar .c-sidebar-nav-link:hover,
+.c-sidebar .c-sidebar-nav-dropdown-toggle:hover {
+    background: rgba(14, 135, 63, 0.85);
+    color: var(--nd-on-primary);
+}
+
+// Cards & Containers
+.card {
+    border-radius: var(--nd-radius-md);
+    border: 1px solid var(--nd-border-color);
+    box-shadow: var(--nd-shadow-sm);
+    background-color: var(--nd-surface);
+}
+
+.card-header {
+    background-color: var(--nd-surface);
+    border-bottom: 1px solid var(--nd-border-color);
+    border-top-left-radius: var(--nd-radius-md);
+    border-top-right-radius: var(--nd-radius-md);
+    font-weight: 600;
+}
+
+// Primary touch-friendly buttons & form controls (>= 44px)
+.btn {
+    font-family: var(--nd-font-sans);
     font-weight: 500;
-    font-size: initial;
+    border-radius: var(--nd-radius-sm);
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
 }
+
+.btn:not(.btn-sm):not(.btn-xs):not(.btn-link):not(.c-header-toggler):not(.dt-button) {
+    min-height: var(--nd-control-height);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    padding: 0.5rem 1rem;
+}
+
+.btn-primary {
+    background-color: var(--nd-primary);
+    border-color: var(--nd-primary);
+    color: var(--nd-on-primary);
+}
+
+.btn-primary:hover,
+.btn-primary:focus {
+    background-color: var(--nd-primary-hover);
+    border-color: var(--nd-primary-hover);
+    color: var(--nd-on-primary);
+}
+
+.btn-primary:not(:disabled):not(.disabled):active {
+    background-color: var(--nd-primary-active);
+    border-color: var(--nd-primary-active);
+    color: var(--nd-on-primary);
+}
+
+.btn-outline-primary {
+    color: var(--nd-primary);
+    border-color: var(--nd-primary);
+}
+
+.btn-outline-primary:hover,
+.btn-outline-primary:focus,
+.btn-outline-primary.active {
+    background-color: var(--nd-primary);
+    border-color: var(--nd-primary);
+    color: var(--nd-on-primary);
+}
+
+.form-control,
+.custom-select {
+    font-family: var(--nd-font-sans);
+    border: 1px solid var(--nd-border-strong);
+    border-radius: var(--nd-radius-sm);
+    color: var(--nd-text-primary);
+    background-color: var(--nd-surface);
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.form-control:not(.form-control-sm):not(textarea),
+.custom-select:not(.custom-select-sm) {
+    min-height: var(--nd-control-height);
+    height: auto;
+    padding: 0.5rem 0.75rem;
+}
+
+.form-control:focus,
+.custom-select:focus {
+    border-color: var(--nd-primary);
+    box-shadow: 0 0 0 3px rgba(14, 135, 63, 0.18);
+    outline: none;
+}
+
+.input-group-text {
+    border-color: var(--nd-border-strong);
+    border-radius: var(--nd-radius-sm);
+    background-color: var(--nd-neutral-50);
+    color: var(--nd-text-secondary);
+}
+
+// Tables & Responsive Horizontal Scroll (360px mobile safe)
+.table {
+    width: 100%;
+    color: var(--nd-text-primary);
+}
+
+.table thead th {
+    background-color: var(--nd-neutral-50);
+    color: var(--nd-text-secondary);
+    border-bottom: 1px solid var(--nd-border-color);
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.table td {
+    vertical-align: middle;
+}
+
+.table-responsive,
+.nd-table-scroll {
+    display: block;
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+}
+
+.dataTables_wrapper {
+    width: 100%;
+}
+
+.dataTables_wrapper .table {
+    width: 100% !important;
+}
+
+// Dropzone aligned with brand tokens
+.dropzone {
+    border: 2px dashed var(--nd-primary-border);
+    border-radius: var(--nd-radius-md);
+    background: var(--nd-primary-surface);
+}
+
+.dz-preview {
+    background: var(--nd-surface) !important;
+    border-radius: var(--nd-radius-md);
+}
+
+.dz-remove {
+    color: var(--nd-danger);
+}
+
+.dropzone i.bi.bi-cloud-arrow-up {
+    font-size: 4rem;
+    color: var(--nd-primary);
+}
+
+.dropzone .dz-message {
+    color: var(--nd-text-secondary);
+    font-weight: 500;
+    font-size: var(--nd-font-size-base);
+}
+
 .dropzone .dz-preview .dz-image img {
     display: block;
     width: 100%;
 }
 
-table {
-    width: 990px !important;
+// ============================================================================
+// 5. Shared Blade Components (T33)
+//    <x-page-header>, <x-money>, <x-status-badge>, <x-empty-state>
+// ============================================================================
+
+// <x-page-header>
+.nd-page-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--nd-space-12);
+    margin-bottom: var(--nd-space-16);
 }
 
-/* Large devices (desktops, 992px and up) */
-@media (min-width: 992px) {
-    table {
-        width: 100% !important;
-    }
+.nd-page-header__heading {
+    min-width: 0;
+    flex: 1 1 220px;
 }
 
-input {
-    outline: 0;
-    border-width: 0 0 1px!important;
-    border-color: #d8dbe0;
-    border-radius: 0!important;;
-}
-input:focus {
-    box-shadow: none!important;
-    transition: none!important;
-    border-width: 0 0 1px!important;
-    border-color: #727272!important;
-    outline: 1px dotted #000
+.nd-page-header__title {
+    margin: 0;
+    font-size: var(--nd-font-size-22);
+    font-weight: 700;
+    line-height: 1.3;
+    color: var(--nd-text-primary);
+    display: flex;
+    align-items: center;
+    gap: var(--nd-space-8);
 }
 
-@import "../js/pos/pos.scss";
+.nd-page-header__icon {
+    color: var(--nd-primary);
+}
+
+.nd-page-header__subtitle {
+    margin: var(--nd-space-4) 0 0;
+    font-size: var(--nd-font-size-14);
+    color: var(--nd-text-muted);
+}
+
+.nd-page-header__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--nd-space-8);
+}
+
+// <x-money>
+.nd-money {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.nd-money--positive {
+    color: var(--nd-success);
+    font-weight: 600;
+}
+
+.nd-money--negative {
+    color: var(--nd-danger);
+    font-weight: 600;
+}
+
+.nd-money--zero {
+    color: var(--nd-text-muted);
+}
+
+// <x-status-badge>
+.nd-status-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--nd-space-4);
+    padding: 0.28rem 0.65rem;
+    border-radius: var(--nd-radius-pill);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    line-height: 1.25;
+    border: 1px solid transparent;
+    white-space: nowrap;
+}
+
+.nd-status-badge--primary {
+    background-color: var(--nd-primary-surface);
+    color: var(--nd-primary-text);
+    border-color: var(--nd-primary-border);
+}
+
+.nd-status-badge--success {
+    background-color: var(--nd-success-surface);
+    color: var(--nd-success-text);
+    border-color: var(--nd-success-border);
+}
+
+.nd-status-badge--warning {
+    background-color: var(--nd-warning-surface);
+    color: var(--nd-warning-text);
+    border-color: var(--nd-warning-border);
+}
+
+.nd-status-badge--danger {
+    background-color: var(--nd-danger-surface);
+    color: var(--nd-danger-text);
+    border-color: var(--nd-danger-border);
+}
+
+.nd-status-badge--info {
+    background-color: var(--nd-info-surface);
+    color: var(--nd-info-text);
+    border-color: var(--nd-info-border);
+}
+
+.nd-status-badge--secondary {
+    background-color: var(--nd-neutral-100);
+    color: var(--nd-neutral-700);
+    border-color: var(--nd-neutral-300);
+}
+
+// <x-empty-state>
+.nd-empty-state {
+    padding: var(--nd-space-32) var(--nd-space-16);
+    text-align: center;
+    background-color: var(--nd-surface);
+    border-radius: var(--nd-radius-md);
+}
+
+.nd-empty-state__icon-wrap {
+    width: 64px;
+    height: 64px;
+    border-radius: var(--nd-radius-pill);
+    background-color: var(--nd-primary-surface);
+    color: var(--nd-primary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: var(--nd-space-12);
+}
+
+.nd-empty-state__icon {
+    font-size: 1.75rem;
+    line-height: 1;
+}
+
+.nd-empty-state__title {
+    margin: 0 0 var(--nd-space-8);
+    font-size: var(--nd-font-size-18);
+    font-weight: 700;
+    color: var(--nd-text-primary);
+}
+
+.nd-empty-state__description {
+    margin: 0 auto var(--nd-space-16);
+    max-width: 460px;
+    font-size: var(--nd-font-size-14);
+    color: var(--nd-text-muted);
+    line-height: 1.5;
+}
+
+.nd-empty-state__actions {
+    display: inline-flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--nd-space-8);
+}
+
+// 6. Vue 3 POS Styles (consumes --nd-* CSS Custom Properties from _tokens.scss)
+@import '../js/pos/pos.scss';
