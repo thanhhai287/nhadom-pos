@@ -29,6 +29,15 @@
             @close-tab="handleRequestCloseTab"
         >
             <template #actions>
+                <a
+                    v-if="canCreateSaleReturns"
+                    href="/sale-returns/create"
+                    class="pos-btn pos-btn--outline-accent pos-shift-pill"
+                    title="Trả hàng theo hóa đơn gốc"
+                >
+                    <i class="bi bi-arrow-return-left" aria-hidden="true"></i>
+                    <span>Trả hàng</span>
+                </a>
                 <button
                     type="button"
                     class="pos-btn pos-shift-pill"
@@ -423,6 +432,9 @@ const canDiscount = computed(
 );
 const canSellOnCredit = computed(
     () => Array.isArray(props.permissions) && props.permissions.includes('pos_sell_on_credit')
+);
+const canCreateSaleReturns = computed(
+    () => Array.isArray(props.permissions) && props.permissions.includes('create_sale_returns')
 );
 
 const {

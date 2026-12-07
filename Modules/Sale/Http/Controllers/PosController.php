@@ -26,6 +26,7 @@ class PosController extends Controller
             Gate::allows('create_pos_sales') ? 'create_pos_sales' : null,
             Gate::allows('pos_discount') ? 'pos_discount' : null,
             Gate::allows('pos_sell_on_credit') ? 'pos_sell_on_credit' : null,
+            Gate::allows('create_sale_returns') ? 'create_sale_returns' : null,
         ]));
 
         $s = settings();

@@ -20,6 +20,11 @@
                             Mã đơn: <strong>{{ $sale->reference }}</strong>
                         </div>
                         <div class="d-flex align-items-center">
+                            @can('create_sale_returns')
+                                <a class="btn btn-sm btn-warning mr-2" href="{{ route('sale-returns.create', ['sale_id' => $sale->id]) }}">
+                                    <i class="bi bi-arrow-return-left"></i> Trả hàng
+                                </a>
+                            @endcan
                             <a class="btn btn-sm btn-success mr-2" target="_blank" rel="noopener" href="{{ route('sales.receipt', ['sale' => $sale->id, 'autoprint' => 1]) }}">
                                 <i class="bi bi-printer"></i> In hóa đơn
                             </a>

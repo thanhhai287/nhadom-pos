@@ -2,39 +2,118 @@
 
 namespace Modules\SalesReturn\Http\Controllers;
 
-use Modules\SalesReturn\DataTables\SaleReturnsDataTable;
 use Gloudemans\Shoppingcart\Facades\Cart;
+use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Modules\People\Entities\Customer;
 use Modules\Product\Entities\Product;
+use Modules\Sale\Entities\Sale;
+use Modules\SalesReturn\DataTables\SaleReturnsDataTable;
 use Modules\SalesReturn\Entities\SaleReturn;
 use Modules\SalesReturn\Entities\SaleReturnDetail;
 use Modules\SalesReturn\Entities\SaleReturnPayment;
+use Modules\SalesReturn\Http\Requests\StoreInvoiceSaleReturnRequest;
 use Modules\SalesReturn\Http\Requests\StoreSaleReturnRequest;
 use Modules\SalesReturn\Http\Requests\UpdateSaleReturnRequest;
+use Modules\SalesReturn\Services\SaleReturnService;
 
 class SalesReturnController extends Controller
 {
+    public function __construct(
+        private readonly SaleReturnService $saleReturnService
+    ) {
+    }
 
-    public function index(SaleReturnsDataTable $dataTable) {
+    public function index(SaleReturnsDataTable $dataTable)
+    {
         abort_if(Gate::denies('access_sale_returns'), 403);
 
         return $dataTable->render('salesreturn::index');
     }
 
-
-    public function create() {
+    public function create(Request $request)
+    {
         abort_if(Gate::denies('create_sale_returns'), 403);
 
-        Cart::instance('sale_return')->destroy();
+        $selectedSale = null;
+        $returnableLines = [];
+        $searchError = null;
+        $searchReference = trim((string) $request->query('reference', ''));
 
-        return view('salesreturn::create');
+        if ($request->filled('sale_id')) {
+            $selectedSale = Sale::with(['saleDetails', 'user'])->find((int) $request->query('sale_id'));
+            if (!$selectedSale) {
+                $searchError = 'Không tìm thấy hóa đơn gốc theo mã đã chọn.';
+            }
+        } elseif ($searchReference !== '') {
+            $selectedSale = Sale::with(['saleDetails', 'user'])
+                ->where('reference', $searchReference)
+                ->first();
+
+            if (!$selectedSale) {
+                $searchError = sprintf('Không tìm thấy hóa đơn bán hàng có mã "%s".', $searchReference);
+            }
+        }
+
+        if ($selectedSale) {
+            $searchReference = $selectedSale->reference;
+            $returnableLines = array_values($this->saleReturnService->buildReturnableLines($selectedSale));
+        }
+
+        $recentSales = Sale::query()
+            ->where('status', 'Completed')
+            ->latest('id')
+            ->limit(15)
+            ->get(['id', 'reference', 'date', 'customer_name', 'total_amount']);
+
+        return view('salesreturn::create', compact(
+            'selectedSale',
+            'returnableLines',
+            'searchReference',
+            'searchError',
+            'recentSales'
+        ));
     }
 
+    public function storeFromSale(StoreInvoiceSaleReturnRequest $request)
+    {
+        abort_if(Gate::denies('create_sale_returns'), 403);
 
-    public function store(StoreSaleReturnRequest $request) {
+        $validated = $request->validated();
+        $sale = Sale::findOrFail((int) $validated['sale_id']);
+
+        $saleReturn = $this->saleReturnService->createFromSale($sale, $validated, $request->user());
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'sale_return_id' => $saleReturn->id,
+                'reference' => $saleReturn->reference,
+                'sale_id' => $saleReturn->sale_id,
+                'total_refund' => (int) round($saleReturn->total_amount),
+                'refund_method' => $saleReturn->refund_method,
+                'cash_shift_id' => $saleReturn->cash_shift_id,
+            ], 201);
+        }
+
+        toast('Đã lập phiếu trả hàng thành công!', 'success');
+
+        if (Gate::allows('show_sale_returns')) {
+            return redirect()->route('sale-returns.show', $saleReturn->id);
+        }
+
+        if (Gate::allows('access_sale_returns')) {
+            return redirect()->route('sale-returns.index');
+        }
+
+        return redirect()->route('sale-returns.create', ['sale_id' => $sale->id]);
+    }
+
+    public function store(StoreSaleReturnRequest $request)
+    {
+        abort_if(Gate::denies('create_sale_returns'), 403);
+
         DB::transaction(function () use ($request) {
             $due_amount = $request->total_amount - $request->paid_amount;
 
@@ -49,6 +128,7 @@ class SalesReturnController extends Controller
             $sale_return = SaleReturn::create([
                 'date' => $request->date,
                 'customer_id' => $request->customer_id,
+                'user_id' => auth()->id(),
                 'customer_name' => Customer::findOrFail($request->customer_id)->customer_name,
                 'tax_percentage' => $request->tax_percentage,
                 'discount_percentage' => $request->discount_percentage,
@@ -59,6 +139,7 @@ class SalesReturnController extends Controller
                 'status' => $request->status,
                 'payment_status' => $payment_status,
                 'payment_method' => $request->payment_method,
+                'refund_method' => $request->payment_method,
                 'note' => $request->note,
                 'tax_amount' => Cart::instance('sale_return')->tax() * 100,
                 'discount_amount' => Cart::instance('sale_return')->discount() * 100,
@@ -80,7 +161,7 @@ class SalesReturnController extends Controller
                 ]);
 
                 if ($request->status == 'Completed') {
-                    $product = Product::findOrFail($cart_item->id);
+                    $product = Product::without(['media'])->whereKey($cart_item->id)->lockForUpdate()->firstOrFail();
                     $product->update([
                         'product_quantity' => $product->product_quantity + $cart_item->qty
                     ]);
@@ -100,22 +181,23 @@ class SalesReturnController extends Controller
             }
         });
 
-        toast('Sale Return Created!', 'success');
+        toast('Đã tạo phiếu trả hàng!', 'success');
 
         return redirect()->route('sale-returns.index');
     }
 
-
-    public function show(SaleReturn $sale_return) {
+    public function show(SaleReturn $sale_return)
+    {
         abort_if(Gate::denies('show_sale_returns'), 403);
 
-        $customer = Customer::findOrFail($sale_return->customer_id);
+        $sale_return->load(['saleReturnDetails', 'saleReturnPayments', 'sale', 'user']);
+        $customer = $sale_return->customer_id ? Customer::find($sale_return->customer_id) : null;
 
         return view('salesreturn::show', compact('sale_return', 'customer'));
     }
 
-
-    public function edit(SaleReturn $sale_return) {
+    public function edit(SaleReturn $sale_return)
+    {
         abort_if(Gate::denies('edit_sale_returns'), 403);
 
         $sale_return_details = $sale_return->saleReturnDetails;
@@ -146,8 +228,10 @@ class SalesReturnController extends Controller
         return view('salesreturn::edit', compact('sale_return'));
     }
 
+    public function update(UpdateSaleReturnRequest $request, SaleReturn $sale_return)
+    {
+        abort_if(Gate::denies('edit_sale_returns'), 403);
 
-    public function update(UpdateSaleReturnRequest $request, SaleReturn $sale_return) {
         DB::transaction(function () use ($request, $sale_return) {
             $due_amount = $request->total_amount - $request->paid_amount;
 
@@ -214,18 +298,18 @@ class SalesReturnController extends Controller
             Cart::instance('sale_return')->destroy();
         });
 
-        toast('Sale Return Updated!', 'info');
+        toast('Đã cập nhật phiếu trả hàng!', 'info');
 
         return redirect()->route('sale-returns.index');
     }
 
-
-    public function destroy(SaleReturn $sale_return) {
+    public function destroy(SaleReturn $sale_return)
+    {
         abort_if(Gate::denies('delete_sale_returns'), 403);
 
         $sale_return->delete();
 
-        toast('Sale Return Deleted!', 'warning');
+        toast('Đã xóa phiếu trả hàng!', 'warning');
 
         return redirect()->route('sale-returns.index');
     }

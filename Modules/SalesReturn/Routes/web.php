@@ -25,6 +25,9 @@ Route::group(['middleware' => 'auth'], function () {
         return $pdf->stream('sale-return-'. $saleReturn->reference .'.pdf');
     })->name('sale-returns.pdf');
 
+    // Invoice-linked Sales Return
+    Route::post('/sale-returns/from-sale', 'SalesReturnController@storeFromSale')->name('sale-returns.store-from-sale');
+
     //Sale Returns
     Route::resource('sale-returns', 'SalesReturnController');
 

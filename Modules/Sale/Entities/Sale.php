@@ -37,6 +37,10 @@ class Sale extends Model
         return $this->belongsTo(CashShift::class, 'cash_shift_id', 'id');
     }
 
+    public function saleReturns() {
+        return $this->hasMany(\Modules\SalesReturn\Entities\SaleReturn::class, 'sale_id', 'id');
+    }
+
     public static function boot() {
         parent::boot();
 

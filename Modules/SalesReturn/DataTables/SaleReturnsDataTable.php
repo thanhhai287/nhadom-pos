@@ -15,6 +15,9 @@ class SaleReturnsDataTable extends DataTable
     public function dataTable($query) {
         return datatables()
             ->eloquent($query)
+            ->addColumn('sale_reference', function ($data) {
+                return $data->sale ? $data->sale->reference : '—';
+            })
             ->addColumn('total_amount', function ($data) {
                 return format_currency($data->total_amount);
             })
@@ -36,7 +39,7 @@ class SaleReturnsDataTable extends DataTable
     }
 
     public function query(SaleReturn $model) {
-        return $model->newQuery();
+        return $model->newQuery()->with('sale');
     }
 
     public function html() {
@@ -47,7 +50,7 @@ class SaleReturnsDataTable extends DataTable
             ->dom("<'row'<'col-md-3'l><'col-md-5 mb-2'B><'col-md-4'f>> .
                                 'tr' .
                                 <'row'<'col-md-5'i><'col-md-7 mt-2'p>>")
-            ->orderBy(8)
+            ->orderBy(9)
             ->buttons(
                 Button::make('excel')
                     ->text('<i class="bi bi-file-earmark-excel-fill"></i> Excel'),
@@ -63,28 +66,39 @@ class SaleReturnsDataTable extends DataTable
     protected function getColumns() {
         return [
             Column::make('reference')
+                ->title('Mã phiếu trả')
+                ->className('text-center align-middle'),
+
+            Column::computed('sale_reference')
+                ->title('Hóa đơn gốc')
                 ->className('text-center align-middle'),
 
             Column::make('customer_name')
-                ->title('Customer')
+                ->title('Khách hàng')
                 ->className('text-center align-middle'),
 
             Column::computed('status')
+                ->title('Trạng thái')
                 ->className('text-center align-middle'),
 
             Column::computed('total_amount')
+                ->title('Tiền hoàn')
                 ->className('text-center align-middle'),
 
             Column::computed('paid_amount')
+                ->title('Đã hoàn')
                 ->className('text-center align-middle'),
 
             Column::computed('due_amount')
+                ->title('Còn lại')
                 ->className('text-center align-middle'),
 
             Column::computed('payment_status')
+                ->title('TT Thanh toán')
                 ->className('text-center align-middle'),
 
             Column::computed('action')
+                ->title('Thao tác')
                 ->exportable(false)
                 ->printable(false)
                 ->className('text-center align-middle'),
