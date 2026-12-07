@@ -259,6 +259,13 @@
                     </a>
                 </li>
             @endcan
+            @if(auth()->user()->can('access_reports') && auth()->user()->can('view_cost_and_profit'))
+                <li class="c-sidebar-nav-item">
+                    <a class="c-sidebar-nav-link {{ request()->routeIs('reports.hkd-ledger*') ? 'c-active' : '' }}" href="{{ route('reports.hkd-ledger') }}">
+                        <i class="c-sidebar-nav-icon bi bi-journal-bookmark-fill" style="line-height: 1;"></i> Sổ sách hộ kinh doanh
+                    </a>
+                </li>
+            @endif
         </ul>
     </li>
 @endif

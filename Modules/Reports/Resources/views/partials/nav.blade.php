@@ -30,4 +30,11 @@
             <i class="bi bi-bar-chart-steps mr-1"></i> Doanh thu nhóm ngành thuế
         </a>
     @endcan
+
+    @if(auth()->user()->can('access_reports') && auth()->user()->can('view_cost_and_profit'))
+        <a href="{{ route('reports.hkd-ledger') }}"
+           class="btn btn-sm mr-2 mb-2 {{ request()->routeIs('reports.hkd-ledger*') ? 'btn-primary' : 'btn-outline-primary' }}">
+            <i class="bi bi-journal-bookmark-fill mr-1"></i> Sổ sách hộ kinh doanh
+        </a>
+    @endif
 </div>

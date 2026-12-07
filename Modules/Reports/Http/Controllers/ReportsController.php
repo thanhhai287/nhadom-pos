@@ -3,6 +3,7 @@
 namespace Modules\Reports\Http\Controllers;
 
 use App\Models\User;
+use Barryvdh\Snappy\Facades\SnappyPdf;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Gate;
@@ -10,10 +11,13 @@ use Illuminate\Support\Facades\Schema;
 use Maatwebsite\Excel\Facades\Excel;
 use Modules\Product\Entities\Category;
 use Modules\Reports\Exports\EndOfDayReportExport;
+use Modules\Reports\Exports\HkdLedgerExport;
 use Modules\Reports\Exports\InventoryMovementReportExport;
 use Modules\Reports\Exports\ProfitLossReportExport;
 use Modules\Reports\Exports\SalesReportExport;
+use Modules\Reports\Exports\TaxDeclarationSummaryExport;
 use Modules\Reports\Exports\TaxRevenueReportExport;
+use Modules\Reports\Services\HkdLedgerService;
 use Modules\Reports\Services\ReportService;
 use Modules\Reports\Services\TaxRevenueReportService;
 use Modules\Sale\Entities\CashShift;
@@ -22,7 +26,8 @@ class ReportsController extends Controller
 {
     public function __construct(
         private readonly ReportService $reportService,
-        private readonly TaxRevenueReportService $taxRevenueReportService
+        private readonly TaxRevenueReportService $taxRevenueReportService,
+        private readonly HkdLedgerService $hkdLedgerService
     ) {
     }
 
@@ -221,6 +226,133 @@ class ReportsController extends Controller
         $filename = sprintf('bao-cao-doanh-thu-nhom-nganh-thue_%d_%s.xlsx', $f['year'], $periodSuffix);
 
         return Excel::download(new TaxRevenueReportExport($report), $filename);
+    }
+
+    public function hkdLedger(Request $request)
+    {
+        abort_if(Gate::denies('access_reports') || Gate::denies('view_cost_and_profit'), 403);
+
+        $payload = $this->hkdLedgerService->buildLedgerPayload($request->only([
+            'template',
+            'start_date',
+            'end_date',
+        ]));
+
+        $declarationSummary = $this->hkdLedgerService->buildTaxDeclarationSummary(
+            $payload['filters']['start'],
+            $payload['filters']['end']
+        );
+
+        return view('reports::hkd-ledger.index', [
+            'ledger' => $payload,
+            'templates' => $this->hkdLedgerService->availableTemplates(),
+            'declarationSummary' => $declarationSummary,
+        ]);
+    }
+
+    public function exportHkdLedger(Request $request)
+    {
+        abort_if(Gate::denies('access_reports') || Gate::denies('view_cost_and_profit'), 403);
+
+        $payload = $this->hkdLedgerService->buildLedgerPayload($request->only([
+            'template',
+            'start_date',
+            'end_date',
+        ]));
+
+        $filename = sprintf(
+            'so-hkd_%s_%s_%s.xlsx',
+            $payload['template_key'],
+            $payload['filters']['start_date'],
+            $payload['filters']['end_date']
+        );
+
+        return Excel::download(
+            new HkdLedgerExport($payload['template'], $payload['rows'], $payload['totals']),
+            $filename
+        );
+    }
+
+    public function printHkdLedger(Request $request)
+    {
+        abort_if(Gate::denies('access_reports') || Gate::denies('view_cost_and_profit'), 403);
+
+        $payload = $this->hkdLedgerService->buildLedgerPayload($request->only([
+            'template',
+            'start_date',
+            'end_date',
+        ]));
+
+        return view('reports::hkd-ledger.print', [
+            'ledger' => $payload,
+            'isPdf' => false,
+            'autoPrint' => $request->boolean('autoprint'),
+        ]);
+    }
+
+    public function pdfHkdLedger(Request $request)
+    {
+        abort_if(Gate::denies('access_reports') || Gate::denies('view_cost_and_profit'), 403);
+
+        $payload = $this->hkdLedgerService->buildLedgerPayload($request->only([
+            'template',
+            'start_date',
+            'end_date',
+        ]));
+
+        $filename = sprintf(
+            'so-hkd_%s_%s_%s.pdf',
+            $payload['template_key'],
+            $payload['filters']['start_date'],
+            $payload['filters']['end_date']
+        );
+
+        $pdf = SnappyPdf::loadView('reports::hkd-ledger.print', [
+            'ledger' => $payload,
+            'isPdf' => true,
+            'autoPrint' => false,
+        ])->setPaper('a4')
+            ->setOrientation('landscape')
+            ->setOption('encoding', 'UTF-8')
+            ->setOption('margin-top', 10)
+            ->setOption('margin-bottom', 10)
+            ->setOption('margin-left', 10)
+            ->setOption('margin-right', 10);
+
+        return $pdf->download($filename);
+    }
+
+    public function exportTaxDeclarationSummary(Request $request)
+    {
+        abort_if(Gate::denies('access_reports') || Gate::denies('view_cost_and_profit'), 403);
+
+        $range = $this->reportService->resolveDateRange(
+            $request->query('start_date') ? (string) $request->query('start_date') : null,
+            $request->query('end_date') ? (string) $request->query('end_date') : null
+        );
+
+        $format = strtolower(trim((string) $request->query('format', 'xlsx')));
+
+        if ($format === 'xml') {
+            return response()->json([
+                'message' => HkdLedgerService::XML_ETAX_UNSUPPORTED_REASON,
+                'xml_etax_supported' => false,
+            ], 422);
+        }
+
+        $summary = $this->hkdLedgerService->buildTaxDeclarationSummary($range['start'], $range['end']);
+
+        if ($format === 'json') {
+            $jsonFilename = sprintf('tong-hop-ke-khai-thue_%s_%s.json', $range['start_date'], $range['end_date']);
+
+            return response()->json($summary, 200, [
+                'Content-Disposition' => 'attachment; filename="' . $jsonFilename . '"',
+            ], JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
+        }
+
+        $xlsxFilename = sprintf('tong-hop-ke-khai-thue_%s_%s.xlsx', $range['start_date'], $range['end_date']);
+
+        return Excel::download(new TaxDeclarationSummaryExport($summary), $xlsxFilename);
     }
 
     public function profitLossReport(Request $request)

@@ -30,6 +30,18 @@ Route::group(['middleware' => 'auth'], function () {
     Route::get('/reports/tax-revenue/export', 'ReportsController@exportTaxRevenue')
         ->name('reports.tax-revenue.export');
 
+    // Household Business Ledger Framework (LedgerTemplate - T31)
+    Route::get('/reports/hkd-ledger', 'ReportsController@hkdLedger')
+        ->name('reports.hkd-ledger');
+    Route::get('/reports/hkd-ledger/export', 'ReportsController@exportHkdLedger')
+        ->name('reports.hkd-ledger.export');
+    Route::get('/reports/hkd-ledger/pdf', 'ReportsController@pdfHkdLedger')
+        ->name('reports.hkd-ledger.pdf');
+    Route::get('/reports/hkd-ledger/print', 'ReportsController@printHkdLedger')
+        ->name('reports.hkd-ledger.print');
+    Route::get('/reports/hkd-ledger/tax-declaration-export', 'ReportsController@exportTaxDeclarationSummary')
+        ->name('reports.hkd-ledger.tax-declaration-export');
+
     // Legacy Report Routes (Gate-checked & redirected / Vietnameseized)
     Route::get('/profit-loss-report', 'ReportsController@profitLossReport')
         ->name('profit-loss-report.index');
