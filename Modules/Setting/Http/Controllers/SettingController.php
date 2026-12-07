@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Log;
 use Modules\Setting\Entities\Setting;
 use Modules\Setting\Http\Requests\StoreSettingsRequest;
 use Modules\Setting\Http\Requests\StoreSmtpSettingsRequest;
+use Modules\Setting\Http\Requests\UpdateReceiptSettingsRequest;
 use Modules\Setting\Http\Requests\UpdateVietQrSettingsRequest;
 use Modules\Setting\Support\VietQrBankCatalog;
 
@@ -74,6 +75,32 @@ class SettingController extends Controller
         cache()->forget('settings');
 
         toast('Đã cập nhật cài đặt tài khoản nhận tiền VietQR!', 'success');
+
+        return redirect()->route('settings.index');
+    }
+
+    public function updateReceipt(UpdateReceiptSettingsRequest $request)
+    {
+        abort_if(Gate::denies('access_settings'), 403);
+
+        $validated = $request->validated();
+        $thankYou = isset($validated['receipt_thank_you_message'])
+            ? trim((string) $validated['receipt_thank_you_message'])
+            : '';
+
+        Setting::firstOrFail()->update([
+            'receipt_paper_size' => strtolower((string) $validated['receipt_paper_size']),
+            'receipt_show_logo' => $request->boolean('receipt_show_logo'),
+            'receipt_show_address' => $request->boolean('receipt_show_address'),
+            'receipt_show_phone' => $request->boolean('receipt_show_phone'),
+            'receipt_show_qr' => $request->boolean('receipt_show_qr'),
+            'receipt_auto_print' => $request->boolean('receipt_auto_print'),
+            'receipt_thank_you_message' => $thankYou !== '' ? $thankYou : null,
+        ]);
+
+        cache()->forget('settings');
+
+        toast('Đã cập nhật cài đặt mẫu in hóa đơn!', 'success');
 
         return redirect()->route('settings.index');
     }

@@ -17,11 +17,16 @@
                 <div class="card">
                     <div class="card-header d-flex flex-wrap align-items-center justify-content-between ">
                         <div>
-                            Reference: <strong>{{ $sale->reference }}</strong>
+                            Mã đơn: <strong>{{ $sale->reference }}</strong>
                         </div>
-                        <a class="d-flex justify-content-end c-sidebar-nav-link {{ request()->routeIs('sales-report.index') ? 'c-active' : '' }}" href="{{ route('sales.index') }}">
-                            <i class="c-sidebar-nav-icon bi bi-box-arrow-right" style="line-height: 1;"></i>Thoát
-                        </a>
+                        <div class="d-flex align-items-center">
+                            <a class="btn btn-sm btn-success mr-2" target="_blank" rel="noopener" href="{{ route('sales.receipt', ['sale' => $sale->id, 'autoprint' => 1]) }}">
+                                <i class="bi bi-printer"></i> In hóa đơn
+                            </a>
+                            <a class="btn btn-sm btn-secondary" href="{{ route('sales.index') }}">
+                                <i class="bi bi-box-arrow-right"></i> Thoát
+                            </a>
+                        </div>
                     </div>
                     <div class="card-body">
                         <div class="table-responsive-sm">

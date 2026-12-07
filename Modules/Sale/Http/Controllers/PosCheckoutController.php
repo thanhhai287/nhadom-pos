@@ -98,6 +98,8 @@ class PosCheckoutController extends Controller
         $change = (int) round($sale->change_amount);
         $due = (int) round($sale->due_amount);
 
+        $defaultSize = strtolower((string) (settings()->receipt_paper_size ?: 'k80'));
+
         return response()->json([
             'sale_id' => $sale->id,
             'reference' => $sale->reference,
@@ -108,7 +110,9 @@ class PosCheckoutController extends Controller
             'due' => $due,
             'discount_amount' => (int) round($sale->discount_amount),
             'payment_status' => $sale->payment_status,
-            'print_url' => route('sales.pos.pdf', $sale->id),
+            'receipt_url' => route('sales.receipt', ['sale' => $sale->id]),
+            'print_url' => route('sales.receipt', ['sale' => $sale->id, 'size' => $defaultSize]),
+            'pdf_url' => route('sales.pos.pdf', $sale->id),
         ], 201);
     }
 }

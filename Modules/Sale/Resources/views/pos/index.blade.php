@@ -21,6 +21,7 @@
                 payment-status-base-url="/app/pos/payment-status"
                 :permissions='@json($posPermissions ?? [])'
                 :vietqr-config='@json($vietqrConfig ?? [])'
+                :receipt-config='@json($receiptConfig ?? [])'
             ></pos-app>
         </div>
     </div>

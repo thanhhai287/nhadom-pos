@@ -42,6 +42,22 @@
                     </div>
                 </div>
 
+                <div class="pos-payment-success__print-sizes" role="group" aria-label="Chọn khổ giấy in hóa đơn">
+                    <span class="pos-payment-success__print-label">Khổ giấy in:</span>
+                    <div class="pos-discount-toggle">
+                        <button
+                            v-for="opt in paperSizes"
+                            :key="opt.value"
+                            type="button"
+                            class="pos-btn pos-discount-toggle__btn"
+                            :class="{ 'is-active': selectedSize === opt.value }"
+                            @click="selectedSize = opt.value"
+                        >
+                            {{ opt.label }}
+                        </button>
+                    </div>
+                </div>
+
                 <div v-if="copyFeedback" class="pos-alert pos-alert--info" role="status">
                     {{ copyFeedback }}
                 </div>
@@ -51,10 +67,10 @@
                 <button
                     type="button"
                     class="pos-btn pos-btn--secondary"
-                    @click="emit('print')"
+                    @click="emit('print', selectedSize)"
                 >
                     <i class="bi bi-printer" aria-hidden="true"></i>
-                    <span>In hóa đơn</span>
+                    <span>In hóa đơn ({{ selectedSize.toUpperCase() }})</span>
                 </button>
                 <button
                     type="button"
@@ -78,12 +94,23 @@
 </template>
 
 <script setup>
+import { ref, watch } from 'vue';
 import { formatPrice } from '../composables/useMoney';
 
-defineProps({
+const paperSizes = [
+    { value: 'k57', label: 'K57' },
+    { value: 'k80', label: 'K80' },
+    { value: 'a4', label: 'A4' },
+];
+
+const props = defineProps({
     sale: {
         type: Object,
         default: null,
+    },
+    defaultPaperSize: {
+        type: String,
+        default: 'k80',
     },
     copyFeedback: {
         type: String,
@@ -92,4 +119,13 @@ defineProps({
 });
 
 const emit = defineEmits(['print', 'copy-receipt', 'new-order']);
+
+const selectedSize = ref(props.defaultPaperSize || 'k80');
+
+watch(
+    () => [props.sale?.sale_id, props.defaultPaperSize],
+    () => {
+        selectedSize.value = props.defaultPaperSize || 'k80';
+    }
+);
 </script>

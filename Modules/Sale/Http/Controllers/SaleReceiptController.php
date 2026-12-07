@@ -1,0 +1,107 @@
+<?php
+
+namespace Modules\Sale\Http\Controllers;
+
+use Illuminate\Http\Request;
+use Illuminate\Routing\Controller;
+use Illuminate\Support\Facades\Gate;
+use Modules\People\Entities\Customer;
+use Modules\Sale\Entities\Sale;
+
+class SaleReceiptController extends Controller
+{
+    private const ALLOWED_SIZES = ['k57', 'k80', 'a4'];
+
+    private const PAYMENT_METHOD_LABELS = [
+        'Cash' => 'Tiền mặt',
+        'Bank Transfer' => 'Chuyển khoản',
+        'Card' => 'Thẻ',
+        'E-Wallet' => 'Ví điện tử',
+        'Multiple' => 'Nhiều phương thức',
+        'Credit' => 'Ghi nợ',
+    ];
+
+    public function show(Request $request, Sale $sale)
+    {
+        abort_if(!Gate::any(['access_sales', 'create_pos_sales']), 403);
+
+        $setting = settings();
+        $defaultSize = strtolower((string) ($setting->receipt_paper_size ?: 'k80'));
+        $requestedSize = strtolower((string) $request->query('size', $defaultSize));
+        $size = in_array($requestedSize, self::ALLOWED_SIZES, true) ? $requestedSize : 'k80';
+        $autoPrint = $request->boolean('autoprint');
+
+        $sale->load(['saleDetails', 'salePayments', 'user']);
+        $customer = $sale->customer_id ? Customer::find($sale->customer_id) : null;
+
+        $itemsSubtotalVnd = (int) round(
+            $sale->saleDetails->sum(fn ($d) => (float) $d->sub_total)
+        );
+        $totalVnd = (int) round($sale->total_amount);
+        $discountVnd = (int) round($sale->discount_amount);
+        $paidVnd = (int) round($sale->paid_amount);
+        $changeVnd = (int) round($sale->change_amount ?? 0);
+        $dueVnd = (int) round($sale->due_amount);
+
+        $amountInWords = so_tien_bang_chu($totalVnd);
+
+        $paymentLines = [];
+        foreach ($sale->salePayments as $payment) {
+            $label = self::PAYMENT_METHOD_LABELS[$payment->payment_method] ?? $payment->payment_method;
+            $paymentLines[] = [
+                'label' => $label,
+                'method' => $payment->payment_method,
+                'amount' => (int) round($payment->amount),
+            ];
+        }
+
+        if (empty($paymentLines) && $paidVnd > 0) {
+            $paymentLines[] = [
+                'label' => self::PAYMENT_METHOD_LABELS[$sale->payment_method] ?? $sale->payment_method,
+                'method' => $sale->payment_method,
+                'amount' => max(0, $paidVnd - $changeVnd),
+            ];
+        }
+
+        $qrImageUrl = null;
+        $qrAmountVnd = 0;
+        $qrAddInfo = (string) ($sale->payment_ref ?: $sale->reference);
+
+        if ((bool) ($setting->receipt_show_qr ?? true) && (bool) ($setting->vietqr_enabled ?? true)) {
+            if ($dueVnd > 0) {
+                $qrAmountVnd = $dueVnd;
+            } else {
+                $bankPaid = collect($paymentLines)
+                    ->where('method', 'Bank Transfer')
+                    ->sum('amount');
+                $qrAmountVnd = $bankPaid > 0 ? (int) $bankPaid : 0;
+            }
+
+            if ($qrAmountVnd > 0) {
+                $qrImageUrl = vietqr_image_url($qrAmountVnd, $qrAddInfo);
+            }
+        }
+
+        $cashierName = $sale->user?->name ?? 'Thu ngân';
+
+        return view('sale::receipt', [
+            'sale' => $sale,
+            'customer' => $customer,
+            'setting' => $setting,
+            'size' => $size,
+            'autoPrint' => $autoPrint,
+            'cashierName' => $cashierName,
+            'itemsSubtotalVnd' => $itemsSubtotalVnd,
+            'totalVnd' => $totalVnd,
+            'discountVnd' => $discountVnd,
+            'paidVnd' => $paidVnd,
+            'changeVnd' => $changeVnd,
+            'dueVnd' => $dueVnd,
+            'amountInWords' => $amountInWords,
+            'paymentLines' => $paymentLines,
+            'qrImageUrl' => $qrImageUrl,
+            'qrAmountVnd' => $qrAmountVnd,
+            'qrAddInfo' => sanitize_vietqr_add_info($qrAddInfo),
+        ]);
+    }
+}

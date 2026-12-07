@@ -156,6 +156,7 @@
 
         <PaymentSuccess
             :sale="completedSale"
+            :default-paper-size="resolvedPaperSize"
             :copy-feedback="copyFeedback"
             @print="printReceipt"
             @copy-receipt="captureAndSave"
@@ -188,6 +189,13 @@
             @confirm="confirmCloseTab()"
             @cancel="cancelCloseTab()"
         />
+
+        <iframe
+            ref="printIframeRef"
+            class="pos-print-iframe"
+            title="Khung in hóa đơn trực tiếp"
+            aria-hidden="true"
+        ></iframe>
 
         <div ref="screenshotWrapperRef" class="pos-receipt-capture" aria-hidden="true">
             <div ref="screenshotElementRef" class="pos-receipt-capture__sheet">
@@ -324,6 +332,14 @@ const props = defineProps({
         type: String,
         default: '',
     },
+    receipt_config: {
+        type: Object,
+        default: null,
+    },
+    receiptConfig: {
+        type: Object,
+        default: null,
+    },
 });
 
 const resolvedProductsUrl = computed(() => props.productsUrl || props.products_url || '/app/pos/products');
@@ -337,6 +353,12 @@ const resolvedPaymentStatusBaseUrl = computed(
     () => props.paymentStatusBaseUrl || props.payment_status_base_url || '/app/pos/payment-status'
 );
 const resolvedVietqrConfig = computed(() => props.vietqrConfig || props.vietqr_config || null);
+const resolvedReceiptConfig = computed(() => props.receiptConfig || props.receipt_config || {});
+const resolvedPaperSize = computed(() => {
+    const raw = String(resolvedReceiptConfig.value?.paper_size || 'k80').toLowerCase();
+    return ['k57', 'k80', 'a4'].includes(raw) ? raw : 'k80';
+});
+const isAutoPrintEnabled = computed(() => Boolean(resolvedReceiptConfig.value?.auto_print));
 
 const canDiscount = computed(
     () => Array.isArray(props.permissions) && props.permissions.includes('pos_discount')
@@ -430,6 +452,7 @@ const searchRef = ref(null);
 const customerInputRef = ref(null);
 const screenshotWrapperRef = ref(null);
 const screenshotElementRef = ref(null);
+const printIframeRef = ref(null);
 
 const nonCashPaymentTotal = computed(() =>
     paymentRows.value
@@ -856,6 +879,7 @@ async function submitSale() {
             change: response.change ?? change,
             due: response.due ?? shortfall,
             payment_status: response.payment_status || 'Paid',
+            receipt_url: response.receipt_url || `/sales/${response.sale_id}/receipt`,
             print_url: response.print_url,
             customer_name: customerNameSnapshot,
             items: itemsSnapshot,
@@ -870,6 +894,10 @@ async function submitSale() {
         }
 
         clearTabAfterCheckout(checkoutTabId);
+
+        if (isAutoPrintEnabled.value) {
+            printReceipt(resolvedPaperSize.value);
+        }
     } catch (error) {
         checkoutError.value = extractApiError(error);
     } finally {
@@ -877,10 +905,40 @@ async function submitSale() {
     }
 }
 
-function printReceipt() {
-    if (completedSale.value && completedSale.value.print_url) {
-        window.open(completedSale.value.print_url, '_blank', 'noopener');
+function buildReceiptPrintUrl(sale, paperSize) {
+    if (!sale) {
+        return '';
     }
+
+    const validSize = ['k57', 'k80', 'a4'].includes(String(paperSize || '').toLowerCase())
+        ? String(paperSize).toLowerCase()
+        : resolvedPaperSize.value;
+
+    const baseUrl = sale.receipt_url || (sale.sale_id ? `/sales/${sale.sale_id}/receipt` : sale.print_url || '');
+    if (!baseUrl) {
+        return '';
+    }
+
+    const separator = baseUrl.includes('?') ? '&' : '?';
+    return `${baseUrl}${separator}size=${encodeURIComponent(validSize)}&autoprint=1&_t=${Date.now()}`;
+}
+
+function printReceipt(paperSize = resolvedPaperSize.value) {
+    if (!completedSale.value) {
+        return;
+    }
+
+    const targetUrl = buildReceiptPrintUrl(completedSale.value, paperSize);
+    if (!targetUrl) {
+        return;
+    }
+
+    if (printIframeRef.value) {
+        printIframeRef.value.src = targetUrl;
+        return;
+    }
+
+    window.open(targetUrl, '_blank', 'noopener');
 }
 
 function startNewOrder() {

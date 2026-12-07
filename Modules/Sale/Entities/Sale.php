@@ -29,6 +29,10 @@ class Sale extends Model
         return $this->hasMany(BankTransaction::class, 'matched_sale_id', 'id');
     }
 
+    public function user() {
+        return $this->belongsTo(\App\Models\User::class, 'user_id', 'id');
+    }
+
     public static function boot() {
         parent::boot();
 

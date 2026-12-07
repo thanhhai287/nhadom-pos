@@ -151,3 +151,10 @@ if (!function_exists('vietqr_image_url')) {
         );
     }
 }
+
+if (!function_exists('so_tien_bang_chu')) {
+    function so_tien_bang_chu(int $vnd): string
+    {
+        return \App\Support\VietnameseMoneyReader::read($vnd);
+    }
+}

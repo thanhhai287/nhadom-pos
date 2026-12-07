@@ -187,6 +187,81 @@
             </div>
 
             <div class="col-lg-12">
+                <div class="card">
+                    <div class="card-header bg-info text-white">
+                        <h5 class="mb-0">Mẫu in hóa đơn bán hàng (K57 / K80 / A4)</h5>
+                    </div>
+                    <div class="card-body">
+                        <form action="{{ route('settings.receipt.update') }}" method="POST">
+                            @csrf
+                            @method('patch')
+
+                            <div class="form-row">
+                                <div class="col-lg-3">
+                                    <div class="form-group">
+                                        <label for="receipt_paper_size">Khổ giấy in mặc định</label>
+                                        <select name="receipt_paper_size" id="receipt_paper_size" class="form-control">
+                                            @foreach(['k80' => 'Khổ nhiệt K80 (80mm — Mặc định)', 'k57' => 'Khổ nhiệt K57 (57mm)', 'a4' => 'Khổ giấy A4'] as $sizeKey => $sizeLabel)
+                                                <option value="{{ $sizeKey }}" {{ ($settings->receipt_paper_size ?: 'k80') === $sizeKey ? 'selected' : '' }}>
+                                                    {{ $sizeLabel }}
+                                                </option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+                                </div>
+
+                                <div class="col-lg-9">
+                                    <div class="form-group">
+                                        <label for="receipt_thank_you_message">Lời cảm ơn cuối hóa đơn</label>
+                                        <input
+                                            type="text"
+                                            class="form-control"
+                                            id="receipt_thank_you_message"
+                                            name="receipt_thank_you_message"
+                                            maxlength="255"
+                                            placeholder="Cảm ơn quý khách và hẹn gặp lại!"
+                                            value="{{ $settings->receipt_thank_you_message ?? 'Cảm ơn quý khách và hẹn gặp lại!' }}"
+                                        >
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="form-row mb-3">
+                                @foreach([
+                                    'receipt_show_logo' => ['Hiện logo cửa hàng', $settings->receipt_show_logo ?? true],
+                                    'receipt_show_address' => ['Hiện địa chỉ cửa hàng', $settings->receipt_show_address ?? true],
+                                    'receipt_show_phone' => ['Hiện số điện thoại', $settings->receipt_show_phone ?? true],
+                                    'receipt_show_qr' => ['Hiện mã VietQR trên hóa đơn', $settings->receipt_show_qr ?? true],
+                                    'receipt_auto_print' => ['Tự động in ngay sau khi thanh toán POS', $settings->receipt_auto_print ?? false],
+                                ] as $flagName => [$flagLabel, $flagChecked])
+                                    <div class="col-lg-4 col-md-6 mb-2">
+                                        <input type="hidden" name="{{ $flagName }}" value="0">
+                                        <div class="custom-control custom-switch">
+                                            <input
+                                                type="checkbox"
+                                                class="custom-control-input"
+                                                id="{{ $flagName }}"
+                                                name="{{ $flagName }}"
+                                                value="1"
+                                                {{ $flagChecked ? 'checked' : '' }}
+                                            >
+                                            <label class="custom-control-label" for="{{ $flagName }}">{{ $flagLabel }}</label>
+                                        </div>
+                                    </div>
+                                @endforeach
+                            </div>
+
+                            <div class="form-group mb-0">
+                                <button type="submit" class="btn btn-info text-white">
+                                    <i class="bi bi-printer"></i> Lưu cài đặt mẫu in
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-12">
                 @if (session()->has('settings_smtp_message'))
                     <div class="alert alert-warning alert-dismissible fade show" role="alert">
                         <div class="alert-body">

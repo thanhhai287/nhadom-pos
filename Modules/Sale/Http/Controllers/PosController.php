@@ -39,7 +39,12 @@ class PosController extends Controller
             'webhook_polling_enabled' => (bool) config('services.bank_webhook.polling_enabled', false),
         ];
 
-        return view('sale::pos.index', compact('posPermissions', 'vietqrConfig'));
+        $receiptConfig = [
+            'paper_size' => strtolower((string) ($s->receipt_paper_size ?: 'k80')),
+            'auto_print' => (bool) ($s->receipt_auto_print ?? false),
+        ];
+
+        return view('sale::pos.index', compact('posPermissions', 'vietqrConfig', 'receiptConfig'));
     }
 
 

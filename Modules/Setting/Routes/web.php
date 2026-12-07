@@ -5,6 +5,8 @@ Route::group(['middleware' => 'auth'], function () {
     Route::patch('/settings/smtp', 'SettingController@updateSmtp')->name('settings.smtp.update');
     // VietQR Bank Settings
     Route::patch('/settings/vietqr', 'SettingController@updateVietQr')->name('settings.vietqr.update');
+    // Receipt Print Settings
+    Route::patch('/settings/receipt', 'SettingController@updateReceipt')->name('settings.receipt.update');
     // General Settings
     Route::get('/settings', 'SettingController@index')->name('settings.index');
     Route::patch('/settings', 'SettingController@update')->name('settings.update');

@@ -51,6 +51,7 @@ class SaleController extends Controller
             $sale = Sale::create([
                 'date' => $request->date,
                 'customer_id' => 1,
+                'user_id' => auth()->id(),
                 'customer_name' => Customer::findOrFail(1)->customer_name,
                 'tax_percentage' => 0,
                 'discount_percentage' => 0,

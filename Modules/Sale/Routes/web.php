@@ -15,7 +15,10 @@ Route::group(['middleware' => 'auth'], function () {
     Route::post('/app/pos/checkout', 'PosCheckoutController@store')->name('app.pos.checkout');
     Route::get('/app/pos/payment-status/{paymentRef}', 'BankWebhookController@paymentStatus')->name('app.pos.payment-status');
 
-    //Generate PDF
+    // Direct browser receipt printing (K57 / K80 / A4)
+    Route::get('/sales/{sale}/receipt', 'SaleReceiptController@show')->name('sales.receipt');
+
+    //Generate PDF (legacy compatibility)
     Route::get('/sales/pdf/{id}', function ($id) {
         $sale = \Modules\Sale\Entities\Sale::findOrFail($id);
         $customer = \Modules\People\Entities\Customer::findOrFail($sale->customer_id);

@@ -334,6 +334,7 @@ class SaleService
                     'client_uuid' => $clientUuid,
                     'payment_ref' => $paymentRef,
                     'customer_id' => $customer->id,
+                    'user_id' => $user->id,
                     'customer_name' => $customer->customer_name,
                     'tax_percentage' => 0,
                     'tax_amount' => 0,

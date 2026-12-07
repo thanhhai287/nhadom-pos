@@ -15,6 +15,11 @@ class Setting extends Model
     protected $casts = [
         'allow_negative_stock' => 'boolean',
         'vietqr_enabled' => 'boolean',
+        'receipt_show_logo' => 'boolean',
+        'receipt_show_address' => 'boolean',
+        'receipt_show_phone' => 'boolean',
+        'receipt_show_qr' => 'boolean',
+        'receipt_auto_print' => 'boolean',
     ];
 
     protected $with = ['currency'];
