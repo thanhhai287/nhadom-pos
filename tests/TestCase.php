@@ -11,7 +11,7 @@ use Modules\People\Database\Seeders\WalkInCustomerSeeder;
 use Modules\Setting\Database\Seeders\SettingDatabaseSeeder;
 use Modules\Setting\Entities\Setting;
 use Modules\User\Database\Seeders\PermissionsTableSeeder;
-use Spatie\Permission\Models\Role;
+use Modules\User\Entities\Role;
 use Spatie\Permission\PermissionRegistrar;
 
 abstract class TestCase extends BaseTestCase

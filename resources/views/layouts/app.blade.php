@@ -14,9 +14,9 @@
 </head>
 
 <body class="c-app">
-    @can('access_user_management')
+    @canany(['access_user_management', 'access_activity_log'])
         @include('layouts.sidebar')
-    @endcan
+    @endcanany
     <div class="c-wrapper">
         <header class="c-header c-header-light c-header-fixed"  style="@if(auth()->user()->name == 'thungan') background-color: #0e873f; @endif">
             @include('layouts.header')

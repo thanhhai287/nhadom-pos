@@ -2,7 +2,7 @@
 
 namespace Modules\User\DataTables;
 
-use Spatie\Permission\Models\Role;
+use Modules\User\Entities\Role;
 use Yajra\DataTables\Html\Button;
 use Yajra\DataTables\Html\Column;
 use Yajra\DataTables\Html\Editor\Editor;

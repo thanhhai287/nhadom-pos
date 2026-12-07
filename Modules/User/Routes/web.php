@@ -19,4 +19,7 @@ Route::group(['middleware' => 'auth'], function () {
     //Roles
     Route::resource('roles', 'RolesController')->except('show');
 
+    //Activity Logs
+    Route::get('/activity-logs', 'ActivityLogController@index')->name('activity-logs.index');
+
 });

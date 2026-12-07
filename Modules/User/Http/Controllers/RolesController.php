@@ -7,7 +7,7 @@ use Illuminate\Contracts\Support\Renderable;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Gate;
-use Spatie\Permission\Models\Role;
+use Modules\User\Entities\Role;
 
 class RolesController extends Controller
 {

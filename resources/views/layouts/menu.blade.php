@@ -304,6 +304,14 @@
     </li>
 @endcan
 
+@can('access_activity_log')
+    <li class="c-sidebar-nav-item">
+        <a class="c-sidebar-nav-link {{ request()->routeIs('activity-logs.*') ? 'c-active' : '' }}" href="{{ route('activity-logs.index') }}">
+            <i class="c-sidebar-nav-icon bi bi-clock-history" style="line-height: 1;"></i> Nhật ký hoạt động
+        </a>
+    </li>
+@endcan
+
 {{--@can('access_currencies|access_settings')--}}
 {{--    <li class="c-sidebar-nav-item c-sidebar-nav-dropdown {{ request()->routeIs('currencies*') || request()->routeIs('units*') ? 'c-show' : '' }}">--}}
 {{--        <a class="c-sidebar-nav-link c-sidebar-nav-dropdown-toggle" href="#">--}}
