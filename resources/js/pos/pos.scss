@@ -127,6 +127,13 @@
     color: var(--pos-danger);
 }
 
+.pos-app .pos-btn--danger {
+    background: var(--pos-danger);
+    border-color: var(--pos-danger);
+    color: #ffffff;
+    font-weight: 600;
+}
+
 /* Inputs — override legacy bare input rules cleanly */
 .pos-app .pos-input,
 .pos-app .pos-search-bar__input,
@@ -183,6 +190,69 @@
     color: #ffffff;
     font-size: 0.8rem;
     font-weight: 700;
+}
+
+/* Multi-order Tabs Bar (T10) */
+.pos-tabs-bar {
+    flex: 0 0 auto;
+    background: var(--pos-surface);
+    border-bottom: 1px solid var(--pos-border);
+    padding: 0.35rem 0.75rem 0;
+}
+
+.pos-tabs-bar__scroll {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    overflow-x: auto;
+    padding-bottom: 0.35rem;
+}
+
+.pos-tabs-bar__tab {
+    display: inline-flex;
+    align-items: center;
+    border: 1px solid var(--pos-border);
+    border-radius: var(--pos-radius-md);
+    background: var(--pos-bg);
+    overflow: hidden;
+    flex: 0 0 auto;
+}
+
+.pos-tabs-bar__tab.is-active {
+    background: var(--pos-primary-soft);
+    border-color: var(--pos-primary);
+}
+
+.pos-tabs-bar__select {
+    background: transparent !important;
+    border: 0 !important;
+    padding: 0.45rem 0.6rem 0.45rem 0.85rem !important;
+    font-weight: 600;
+}
+
+.pos-tabs-bar__tab.is-active .pos-tabs-bar__select {
+    color: var(--pos-primary) !important;
+}
+
+.pos-tabs-bar__close {
+    background: transparent !important;
+    border: 0 !important;
+    min-width: var(--pos-touch-min);
+    color: var(--pos-text-muted) !important;
+}
+
+.pos-tabs-bar__close:hover {
+    color: var(--pos-danger) !important;
+}
+
+.pos-tabs-bar__add {
+    border-color: var(--pos-primary) !important;
+    color: var(--pos-primary) !important;
+    flex: 0 0 auto;
+}
+
+.pos-tabs-bar__add:hover:not(:disabled) {
+    background: var(--pos-primary-soft) !important;
 }
 
 /* Main workspace grid (Desktop / Tablet / Mobile with single DOM) */
@@ -705,6 +775,11 @@
     gap: 0.65rem;
 }
 
+.pos-cart-panel__order-note-input {
+    width: 100%;
+    font-size: 0.88rem;
+}
+
 .pos-cart-panel__summary {
     display: flex;
     align-items: center;
@@ -785,6 +860,15 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
+}
+
+.pos-dialog__header--danger {
+    background: var(--pos-danger);
+}
+
+.pos-confirm-modal__text {
+    margin: 0;
+    line-height: 1.5;
 }
 
 .pos-dialog__title {

@@ -20,6 +20,15 @@
             </div>
         </div>
 
+        <OrderTabsBar
+            :tabs="tabs"
+            :active-tab-id="activeTabId"
+            :can-add-tab="canAddTab"
+            @switch-tab="handleSwitchTab"
+            @add-tab="handleAddTab"
+            @close-tab="handleRequestCloseTab"
+        />
+
         <div class="pos-workspace">
             <CategoryBar
                 :categories="categoriesList"
@@ -59,8 +68,10 @@
             ></div>
 
             <CartPanel
+                :tab-label="activeTab ? activeTab.label : 'Giỏ hàng'"
                 :items="items"
                 :selected-item-id="selectedItemId"
+                :order-note="orderNote"
                 :total-quantity="totalQuantity"
                 :total-price="totalPrice"
                 :mobile-open="isMobileCartOpen"
@@ -70,6 +81,7 @@
                 @remove-item="removeItem"
                 @toggle-note="toggleNote"
                 @update-note="handleUpdateNote"
+                @update:order-note="orderNote = $event"
                 @open-checkout="openCheckout"
                 @copy-receipt="captureAndSave"
                 @close-mobile="isMobileCartOpen = false"
@@ -84,7 +96,7 @@
             >
                 <i class="bi bi-bag" aria-hidden="true"></i>
                 <span class="pos-badge">{{ totalQuantity }}</span>
-                <span>Giỏ hàng</span>
+                <span>{{ activeTab ? activeTab.label : 'Giỏ hàng' }}</span>
             </button>
             <button
                 type="button"
@@ -132,6 +144,12 @@
         <ShortcutHelpModal
             :open="isShowShortcutHelp"
             @close="isShowShortcutHelp = false"
+        />
+
+        <ConfirmCloseTabModal
+            :tab="pendingCloseTab"
+            @confirm="confirmCloseTab()"
+            @cancel="cancelCloseTab()"
         />
 
         <div ref="screenshotWrapperRef" class="pos-receipt-capture" aria-hidden="true">
@@ -184,14 +202,16 @@ import CameraScannerModal from './components/CameraScannerModal.vue';
 import CartPanel from './components/CartPanel.vue';
 import CategoryBar from './components/CategoryBar.vue';
 import CheckoutModal from './components/CheckoutModal.vue';
+import ConfirmCloseTabModal from './components/ConfirmCloseTabModal.vue';
+import OrderTabsBar from './components/OrderTabsBar.vue';
 import PaymentSuccess from './components/PaymentSuccess.vue';
 import ProductGrid from './components/ProductGrid.vue';
 import ProductSearch from './components/ProductSearch.vue';
 import ShortcutHelpModal from './components/ShortcutHelpModal.vue';
 import { useUsbScanner } from './composables/useBarcodeScanner';
-import { useCart } from './composables/useCart';
 import { useMedia } from './composables/useMedia';
 import { formatPrice, useMoney } from './composables/useMoney';
+import { MAX_POS_TABS, useOrderTabs } from './composables/useOrderTabs';
 import { findProductByExactCode, matchesProductQuery } from './composables/useProductSearch';
 import { playBeep, vibrateSuccess } from './composables/useSound';
 
@@ -227,11 +247,25 @@ const resolvedCategoriesUrl = computed(() => props.categoriesUrl || props.catego
 const resolvedCheckoutUrl = computed(() => props.saleStore || props.sale_store || '/app/pos/checkout');
 
 const {
+    tabs,
+    activeTabId,
+    activeTab,
+    pendingCloseTab,
+    canAddTab,
     items,
     selectedItemId,
+    customer,
+    orderNote,
     totalPrice,
     totalQuantity,
     quantityByProductId,
+    addTab,
+    switchTab,
+    switchTabByIndex,
+    requestCloseTab,
+    confirmCloseTab,
+    cancelCloseTab,
+    clearTabAfterCheckout,
     addProduct,
     selectItem,
     increaseItem,
@@ -241,8 +275,7 @@ const {
     updateNote,
     ensureClientUuid,
     buildCheckoutItemsPayload,
-    clearCart,
-} = useCart();
+} = useOrderTabs();
 
 const {
     paid,
@@ -310,6 +343,31 @@ function dismissToast(id) {
     if (index !== -1) {
         toasts.value.splice(index, 1);
     }
+}
+
+function handleAddTab() {
+    const result = addTab();
+    if (!result.added) {
+        pushToast(`Chỉ được mở tối đa ${MAX_POS_TABS} hóa đơn cùng lúc.`, 'info');
+        return;
+    }
+    searchRef.value?.focusInput?.();
+}
+
+function handleSwitchTab(tabId) {
+    if (isSubmitting.value) {
+        return;
+    }
+    switchTab(tabId);
+    isShowCheckout.value = false;
+    checkoutError.value = '';
+}
+
+function handleRequestCloseTab(tabId) {
+    if (isSubmitting.value) {
+        return;
+    }
+    requestCloseTab(tabId);
 }
 
 async function loadCatalog() {
@@ -407,7 +465,11 @@ function closeCameraScanner() {
 useUsbScanner(handleUsbScanned, {
     maxIntervalMs: 50,
     minLength: 3,
-    isEnabled: () => !isShowCheckout.value && !completedSale.value && !isSubmitting.value,
+    isEnabled: () =>
+        !isShowCheckout.value &&
+        !completedSale.value &&
+        !isSubmitting.value &&
+        !pendingCloseTab.value,
 });
 
 function openCheckout() {
@@ -437,13 +499,17 @@ async function submitSale() {
     isSubmitting.value = true;
     checkoutError.value = '';
 
+    const checkoutTabId = activeTabId.value;
     const clientUuid = ensureClientUuid();
     const itemsSnapshot = items.value.map((entry) => ({ ...entry }));
     const quantitySnapshot = totalQuantity.value;
+    const customerIdPayload = customer.value && customer.value.id ? customer.value.id : 1;
+    const notePayload = orderNote.value && orderNote.value.trim() !== '' ? orderNote.value.trim() : null;
 
     const payload = {
         items: buildCheckoutItemsPayload(),
-        customer_id: null,
+        customer_id: customerIdPayload,
+        note: notePayload,
         payment_method: paymentMethod.value === 'Bank Transfer' ? 'bank_transfer' : 'cash',
         paid_amount: Math.round(paid.value),
         client_uuid: clientUuid,
@@ -473,7 +539,7 @@ async function submitSale() {
             }
         }
 
-        clearCart();
+        clearTabAfterCheckout(checkoutTabId);
     } catch (error) {
         checkoutError.value = extractApiError(error);
     } finally {
@@ -555,6 +621,26 @@ function handleGlobalKeydown(event) {
         return;
     }
 
+    // Alt + T or Alt + N -> Open new invoice tab
+    if (event.altKey && !event.ctrlKey && !event.metaKey) {
+        const lowerKey = String(event.key || '').toLowerCase();
+        if (lowerKey === 't' || lowerKey === 'n') {
+            event.preventDefault();
+            handleAddTab();
+            return;
+        }
+
+        if (/^[0-9]$/.test(lowerKey)) {
+            const digit = Number.parseInt(lowerKey, 10);
+            const targetIndex = digit === 0 ? 9 : digit - 1;
+            if (targetIndex < tabs.value.length) {
+                event.preventDefault();
+                handleSwitchTab(tabs.value[targetIndex].id);
+            }
+            return;
+        }
+    }
+
     if (event.key === 'F2') {
         event.preventDefault();
         searchRef.value?.focusInput?.();
@@ -580,6 +666,11 @@ function handleGlobalKeydown(event) {
     }
 
     if (event.key === 'Escape') {
+        if (pendingCloseTab.value) {
+            event.preventDefault();
+            cancelCloseTab();
+            return;
+        }
         if (isShowShortcutHelp.value) {
             event.preventDefault();
             isShowShortcutHelp.value = false;
@@ -617,7 +708,13 @@ function handleGlobalKeydown(event) {
         return;
     }
 
-    if (isShowCheckout.value || completedSale.value || isShowCameraScanner.value || isShowShortcutHelp.value) {
+    if (
+        isShowCheckout.value ||
+        completedSale.value ||
+        isShowCameraScanner.value ||
+        isShowShortcutHelp.value ||
+        pendingCloseTab.value
+    ) {
         return;
     }
 

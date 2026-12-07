@@ -21,6 +21,7 @@ class PosCheckoutRequest extends FormRequest
             'items.*.quantity' => ['required', 'integer', 'min:1'],
             'items.*.note' => ['nullable', 'string', 'max:500'],
             'customer_id' => ['nullable', 'integer', 'exists:customers,id'],
+            'note' => ['nullable', 'string', 'max:1000'],
             'payment_method' => ['required', 'string', Rule::in(['cash', 'bank_transfer'])],
             'paid_amount' => ['required', 'integer', 'min:0'],
             'client_uuid' => ['required', 'uuid'],

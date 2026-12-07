@@ -58,6 +58,8 @@ defineProps({
             { keys: '↑ / ↓ + Enter', description: 'Di chuyển và chọn sản phẩm trong gợi ý tìm kiếm' },
             { keys: 'F4', description: 'Đưa con trỏ vào ô tìm / chọn khách hàng' },
             { keys: 'F9 / Ctrl + Enter', description: 'Mở cửa sổ thanh toán hoặc xác nhận thanh toán' },
+            { keys: 'Alt + T / Alt + N', description: 'Mở thêm tab hóa đơn mới (tối đa 10 hóa đơn)' },
+            { keys: 'Alt + 1..9 / 0', description: 'Chuyển nhanh sang tab Hóa đơn 1..10' },
             { keys: '+ / -', description: 'Tăng / giảm số lượng dòng hàng đang chọn' },
             { keys: 'Delete', description: 'Xóa dòng hàng đang chọn khỏi giỏ' },
             { keys: 'Esc', description: 'Đóng hộp thoại, gợi ý hoặc cửa sổ đang mở' },

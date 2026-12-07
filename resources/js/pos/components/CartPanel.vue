@@ -3,7 +3,7 @@
         <div class="pos-cart-panel__header">
             <div class="pos-cart-panel__title-group">
                 <i class="bi bi-bag-check pos-cart-panel__title-icon" aria-hidden="true"></i>
-                <h2 class="pos-cart-panel__title">Giỏ hàng</h2>
+                <h2 class="pos-cart-panel__title">{{ tabLabel || 'Giỏ hàng' }}</h2>
                 <span class="pos-badge">{{ totalQuantity }}</span>
             </div>
             <button
@@ -15,6 +15,8 @@
                 <i class="bi bi-chevron-down" aria-hidden="true"></i>
             </button>
         </div>
+
+        <slot name="customer"></slot>
 
         <div class="pos-cart-panel__body">
             <div v-if="items.length === 0" class="pos-cart-panel__empty">
@@ -39,6 +41,17 @@
         </div>
 
         <div v-if="items.length > 0" class="pos-cart-panel__footer">
+            <div class="pos-cart-panel__order-note">
+                <input
+                    type="text"
+                    class="pos-input pos-cart-panel__order-note-input"
+                    placeholder="Ghi chú đơn hàng..."
+                    :value="orderNote"
+                    aria-label="Ghi chú đơn hàng"
+                    @input="emit('update:orderNote', $event.target.value)"
+                >
+            </div>
+
             <div class="pos-cart-panel__summary">
                 <span>Tổng {{ totalQuantity }} sản phẩm</span>
                 <strong class="pos-cart-panel__total">{{ formatPrice(totalPrice) }}</strong>
@@ -71,6 +84,10 @@ import { formatPrice } from '../composables/useMoney';
 import CartLine from './CartLine.vue';
 
 defineProps({
+    tabLabel: {
+        type: String,
+        default: 'Giỏ hàng',
+    },
     items: {
         type: Array,
         default: () => [],
@@ -78,6 +95,10 @@ defineProps({
     selectedItemId: {
         type: Number,
         default: null,
+    },
+    orderNote: {
+        type: String,
+        default: '',
     },
     totalQuantity: {
         type: Number,
@@ -100,6 +121,7 @@ const emit = defineEmits([
     'remove-item',
     'toggle-note',
     'update-note',
+    'update:orderNote',
     'open-checkout',
     'copy-receipt',
     'close-mobile',

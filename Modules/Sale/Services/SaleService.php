@@ -163,6 +163,11 @@ class SaleService
                 $paymentMethodLabel = self::PAYMENT_METHODS[$data['payment_method']] ?? 'Cash';
                 $nowFormatted = now()->format('Y-m-d H:i:s');
 
+                $orderNote = isset($data['note']) ? trim((string) $data['note']) : null;
+                if ($orderNote === '') {
+                    $orderNote = null;
+                }
+
                 $sale = Sale::create([
                     'date' => $nowFormatted,
                     'client_uuid' => $clientUuid,
@@ -179,7 +184,7 @@ class SaleService
                     'status' => 'Completed',
                     'payment_status' => 'Paid',
                     'payment_method' => $paymentMethodLabel,
-                    'note' => null,
+                    'note' => $orderNote,
                 ]);
 
                 foreach ($preparedLines as $line) {
