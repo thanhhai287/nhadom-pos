@@ -12,6 +12,10 @@ class Setting extends Model
 
     protected $guarded = [];
 
+    protected $casts = [
+        'allow_negative_stock' => 'boolean',
+    ];
+
     protected $with = ['currency'];
 
     public function currency() {

@@ -57,6 +57,29 @@ class Product extends Model implements HasMedia
         return ($value / 100);
     }
 
+    /**
+     * Compute the effective selling price in whole VND after product-level discount.
+     * Percentage discount takes precedence when both percentage and fixed amount are > 0.
+     */
+    public function getEffectivePrice(): int {
+        $basePrice = (int) round($this->product_price);
+
+        if ((int) $this->product_is_discount === 1) {
+            $discountPercentage = (int) $this->product_discount_percentage;
+            $discountAmount = (int) round($this->product_discount_amount);
+
+            if ($discountPercentage > 0) {
+                return max(0, (int) round($basePrice * (100 - $discountPercentage) / 100));
+            }
+
+            if ($discountAmount > 0) {
+                return max(0, $basePrice - $discountAmount);
+            }
+        }
+
+        return $basePrice;
+    }
+
     protected static function newFactory() {
         return \Modules\Product\Database\factories\ProductFactory::new();
     }

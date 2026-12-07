@@ -33,13 +33,7 @@ class ProductList extends Component
         foreach ($products as $product) {
             $product->image = $product->getFirstMediaUrl('images');
             $product->product_price_old = $product->product_price;
-            if($product->product_is_discount == 1) {
-                if ($product->product_discount_percentage > 0) {
-                    $product->product_price = $product->product_price * (100 - $product->product_discount_percentage)/100;
-                } else if ($product->product_discount_amount > 0) {
-                    $product->product_price = $product->product_price - $product->product_discount_amount;
-                }
-            }
+            $product->product_price = $product->getEffectivePrice();
         }
 
         return view('livewire.pos.product-list', [

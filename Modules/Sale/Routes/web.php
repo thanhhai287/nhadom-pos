@@ -16,6 +16,7 @@ Route::group(['middleware' => 'auth'], function () {
     //POS
     Route::get('/app/pos', 'PosController@index')->name('app.pos.index');
     Route::post('/app/pos', 'PosController@store')->name('app.pos.store');
+    Route::post('/app/pos/checkout', 'PosCheckoutController@store')->name('app.pos.checkout');
     //Generate PDF
     Route::get('/sales/pdf/{id}', function ($id) {
         $sale = \Modules\Sale\Entities\Sale::findOrFail($id);
@@ -54,7 +55,8 @@ Route::group(['middleware' => 'auth'], function () {
     Route::patch('/sale-payments/update/{salePayment}', 'SalePaymentsController@update')->name('sale-payments.update');
     Route::delete('/sale-payments/destroy/{salePayment}', 'SalePaymentsController@destroy')->name('sale-payments.destroy');
 
-    Route::post('/store-sale', 'SaleController@storeSale')->name('store-sale');
+    // @deprecated Use route('app.pos.checkout') (POST /app/pos/checkout) instead.
+    Route::post('/store-sale', 'PosCheckoutController@storeLegacy')->name('store-sale');
 });
 
 

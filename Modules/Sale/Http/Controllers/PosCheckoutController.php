@@ -1,0 +1,97 @@
+<?php
+
+namespace Modules\Sale\Http\Controllers;
+
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Routing\Controller;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
+use Modules\Sale\Entities\Sale;
+use Modules\Sale\Http\Requests\PosCheckoutRequest;
+use Modules\Sale\Services\SaleService;
+
+class PosCheckoutController extends Controller
+{
+    public function __construct(
+        private readonly SaleService $saleService
+    ) {
+    }
+
+    public function store(PosCheckoutRequest $request): JsonResponse
+    {
+        abort_if(Gate::denies('create_pos_sales'), 403);
+
+        $validated = $request->validated();
+        $sale = $this->saleService->checkout($validated, $request->user());
+
+        return $this->formatResponse($sale);
+    }
+
+    /**
+     * Adapter for legacy POST /store-sale payload format.
+     *
+     * @deprecated Use POST /app/pos/checkout (app.pos.checkout) instead.
+     */
+    public function storeLegacy(Request $request): JsonResponse
+    {
+        abort_if(Gate::denies('create_pos_sales'), 403);
+
+        $jsonPayload = $request->json()->all();
+        $legacy = (isset($jsonPayload[0]) && is_array($jsonPayload[0]))
+            ? $jsonPayload[0]
+            : $request->all();
+
+        $rawMethod = (string) ($legacy['payment_method'] ?? 'cash');
+        $normalizedMethod = match ($rawMethod) {
+            'Cash', 'cash' => 'cash',
+            'Bank Transfer', 'bank_transfer' => 'bank_transfer',
+            default => $rawMethod,
+        };
+
+        $shopItems = is_array($legacy['shopItems'] ?? null) ? $legacy['shopItems'] : [];
+        $mappedItems = array_map(static function ($item) {
+            return [
+                'product_id' => $item['product_id'] ?? $item['id'] ?? null,
+                'quantity' => $item['quantity'] ?? null,
+                'note' => $item['note'] ?? null,
+            ];
+        }, $shopItems);
+
+        $mapped = [
+            'items' => $mappedItems,
+            'customer_id' => $legacy['customer_id'] ?? null,
+            'payment_method' => $normalizedMethod,
+            'paid_amount' => isset($legacy['paid_amount']) && is_numeric($legacy['paid_amount'])
+                ? (int) round((float) $legacy['paid_amount'])
+                : ($legacy['paid_amount'] ?? null),
+            'client_uuid' => $legacy['client_uuid'] ?? (string) Str::uuid(),
+        ];
+
+        $formRequest = new PosCheckoutRequest();
+        $validated = Validator::make(
+            $mapped,
+            $formRequest->rules(),
+            $formRequest->messages()
+        )->validate();
+
+        $sale = $this->saleService->checkout($validated, $request->user());
+
+        return $this->formatResponse($sale);
+    }
+
+    private function formatResponse(Sale $sale): JsonResponse
+    {
+        $total = (int) round($sale->total_amount);
+        $paid = (int) round($sale->paid_amount);
+
+        return response()->json([
+            'sale_id' => $sale->id,
+            'reference' => $sale->reference,
+            'total' => $total,
+            'change' => max(0, $paid - $total),
+            'print_url' => route('sales.pos.pdf', $sale->id),
+        ], 201);
+    }
+}

@@ -530,7 +530,8 @@ export default {
             isMediumDevice : useMedia(" only screen and (min-width : 768px) and (max-width : 992px)"),
             isLargeDevice  : useMedia("only screen and (min-width : 993px) and (max-width : 1200px)"),
             isMini: useMedia("(max-height: 700px)"),
-            isDisable : false
+            isDisable : false,
+            pendingClientUuid: null
         }
 
     },
@@ -635,33 +636,54 @@ export default {
             };
         },
 
+        generateClientUuid() {
+            if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+                return crypto.randomUUID();
+            }
+            return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
+                const r = (Math.random() * 16) | 0;
+                const v = c === 'x' ? r : (r & 0x3) | 0x8;
+                return v.toString(16);
+            });
+        },
+
         async saleStore(){
             if (this.isDisable) return;
             this.isDisable = true;
-            var data = [];
-            data.push({
-                'shopItems' : this.shopItems,
-                'paid_amount' : this.totalPrice,
-                'total_amount' : this.totalPrice,
-                'payment_method': this.paymentMethod
-            })
+            if (!this.pendingClientUuid) {
+                this.pendingClientUuid = this.generateClientUuid();
+            }
+            const payload = {
+                items: this.shopItems.map(item => ({
+                    product_id: item.id,
+                    quantity: item.quantity,
+                    note: item.note || null,
+                })),
+                customer_id: null,
+                payment_method: this.paymentMethod === 'Bank Transfer' ? 'bank_transfer' : 'cash',
+                paid_amount: Math.round(this.paid),
+                client_uuid: this.pendingClientUuid,
+            };
             $.ajaxSetup({
                 headers: {
-                    'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
+                    'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content'),
+                    'Accept': 'application/json',
                 }
             });
             var thiz = this;
             $.ajax({
-                url: thiz.sale_store,
+                url: thiz.sale_store || '/app/pos/checkout',
                 type: "POST",
                 contentType: "application/json; charset=utf-8",
                 dataType: "json",
-                data: JSON.stringify(data),
+                data: JSON.stringify(payload),
                 success: function (data) {
+                    thiz.pendingClientUuid = null;
                     localStorage.clear();
                     location.reload()
                 },
                 error: function (jqXHR, textStatus, errorThrown) {
+                    thiz.isDisable = false;
                     alert("Lỗi " + jqXHR.status + " " + textStatus);
                 }
             });
