@@ -29,7 +29,14 @@
                 <span v-else-if="item.unit_name || item.unit" class="pos-cart-line__unit-tag">
                     {{ item.unit_name || item.unit }}
                 </span>
-                <span v-if="catalogDiscountDescription" class="pos-cart-line__discount">
+                <span
+                    v-if="item.is_wholesale"
+                    class="pos-cart-line__wholesale-badge"
+                    :title="item.price_list_name || 'Đang áp dụng bảng giá sỉ'"
+                >
+                    Giá sỉ
+                </span>
+                <span v-else-if="catalogDiscountDescription" class="pos-cart-line__discount">
                     (Đã giảm giá {{ catalogDiscountDescription }})
                 </span>
             </div>
@@ -159,6 +166,12 @@
             </div>
 
             <span class="pos-cart-line__unit-price">
+                <span
+                    v-if="item.is_wholesale && Number(item.retail_price) > Number(item.product_price)"
+                    class="pos-cart-line__retail-old"
+                >
+                    {{ formatPrice(item.retail_price) }}
+                </span>
                 {{ formatPrice(item.product_price) }}
             </span>
         </div>

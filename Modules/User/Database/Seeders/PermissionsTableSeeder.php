@@ -34,6 +34,10 @@ class PermissionsTableSeeder extends Seeder
             'delete_products',
             //Product Categories
             'access_product_categories',
+            //Price Lists & Customer Groups (T21)
+            'access_price_lists',
+            'manage_price_lists',
+            'manage_customer_groups',
             //Barcode Printing
             'print_barcodes',
             //Adjustments

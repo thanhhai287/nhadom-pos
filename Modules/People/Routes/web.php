@@ -20,6 +20,12 @@ Route::group(['middleware' => 'auth'], function () {
     Route::post('/customers/import/commit', 'CustomerExcelController@commit')->name('customers.import.commit');
     Route::get('/customers/export', 'CustomerExcelController@export')->name('customers.export');
 
+    // Customer Groups (Nhóm khách hàng)
+    Route::get('/customer-groups', 'CustomerGroupController@index')->name('customer-groups.index');
+    Route::post('/customer-groups', 'CustomerGroupController@store')->name('customer-groups.store');
+    Route::patch('/customer-groups/{customerGroup}', 'CustomerGroupController@update')->name('customer-groups.update');
+    Route::delete('/customer-groups/{customerGroup}', 'CustomerGroupController@destroy')->name('customer-groups.destroy');
+
     // Customers & Suppliers CRUD
     Route::resource('customers', 'CustomersController');
     Route::resource('suppliers', 'SuppliersController');

@@ -17,6 +17,7 @@ class UpdatePosSettingsRequest extends FormRequest
         return [
             'require_shift' => ['nullable', 'boolean'],
             'allow_negative_stock' => ['nullable', 'boolean'],
+            'costing_method' => ['nullable', 'string', \Illuminate\Validation\Rule::in(['weighted_average', 'fixed'])],
         ];
     }
 }

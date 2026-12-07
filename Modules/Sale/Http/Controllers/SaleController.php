@@ -73,11 +73,17 @@ class SaleController extends Controller
 
             $unitService = app(ProductUnitService::class);
             $variantService = app(ProductVariantService::class);
+            $costingService = app(\Modules\Product\Services\CostingService::class);
 
             foreach (Cart::instance('sale')->content() as $cart_item) {
                 $unitMeta = $unitService->resolveCartUnit((int) $cart_item->id, $cart_item->options);
                 $variantMeta = $variantService->resolveCartVariant((int) $cart_item->id, $cart_item->options);
                 $unitRatio = $unitMeta['unit_ratio'];
+                $productModel = Product::without(['media'])->findOrFail((int) $cart_item->id);
+                $variantModel = $variantMeta['variant_id']
+                    ? \Modules\Product\Entities\ProductVariant::find($variantMeta['variant_id'])
+                    : null;
+                $lineCostVnd = $costingService->resolveLineCostAtSaleTime($productModel, $variantModel, $unitRatio);
 
                 SaleDetails::create([
                     'sale_id' => $sale->id,
@@ -92,6 +98,7 @@ class SaleController extends Controller
                     'quantity' => $cart_item->qty,
                     'price' => $cart_item->price * 100,
                     'unit_price' => $cart_item->options->unit_price * 100,
+                    'cost_price' => $lineCostVnd * 100,
                     'sub_total' => $cart_item->options->sub_total * 100,
                     'product_discount_amount' => $cart_item->options->product_discount * 100,
                     'product_discount_type' => $cart_item->options->product_discount_type,
@@ -220,11 +227,17 @@ class SaleController extends Controller
 
             $unitService = app(ProductUnitService::class);
             $variantService = app(ProductVariantService::class);
+            $costingService = app(\Modules\Product\Services\CostingService::class);
 
             foreach (Cart::instance('sale')->content() as $cart_item) {
                 $unitMeta = $unitService->resolveCartUnit((int) $cart_item->id, $cart_item->options);
                 $variantMeta = $variantService->resolveCartVariant((int) $cart_item->id, $cart_item->options);
                 $unitRatio = $unitMeta['unit_ratio'];
+                $productModel = Product::without(['media'])->findOrFail((int) $cart_item->id);
+                $variantModel = $variantMeta['variant_id']
+                    ? \Modules\Product\Entities\ProductVariant::find($variantMeta['variant_id'])
+                    : null;
+                $lineCostVnd = $costingService->resolveLineCostAtSaleTime($productModel, $variantModel, $unitRatio);
 
                 SaleDetails::create([
                     'sale_id' => $sale->id,
@@ -239,6 +252,7 @@ class SaleController extends Controller
                     'quantity' => $cart_item->qty,
                     'price' => $cart_item->price * 100,
                     'unit_price' => $cart_item->options->unit_price * 100,
+                    'cost_price' => $lineCostVnd * 100,
                     'sub_total' => $cart_item->options->sub_total * 100,
                     'product_discount_amount' => $cart_item->options->product_discount * 100,
                     'product_discount_type' => $cart_item->options->product_discount_type,

@@ -96,6 +96,151 @@ export function calculateLineSubtotal(item) {
     return Math.max(0, gross - discountVnd);
 }
 
+function compareWholesaleRank(a, b) {
+    const len = Math.min(a.length, b.length);
+    for (let i = 0; i < len; i += 1) {
+        if (a[i] !== b[i]) {
+            return a[i] - b[i];
+        }
+    }
+    return 0;
+}
+
+/**
+ * Evaluate active wholesale price lists for a cart item & customer (1:1 parity with PHP PricingService).
+ */
+export function resolveCartLineWholesale(item, customer, priceLists, nowDate = new Date()) {
+    const retailPrice =
+        item && item.retail_price !== undefined && item.retail_price !== null
+            ? Number(item.retail_price) || 0
+            : Number(item?.product_price) || 0;
+
+    const fallback = {
+        unit_price: retailPrice,
+        is_wholesale: false,
+        price_list_id: null,
+        price_list_name: null,
+    };
+
+    if (!item || !customer || Number(customer.id) <= 1) {
+        return fallback;
+    }
+
+    const customerGroupId = customer.customer_group_id ? Number(customer.customer_group_id) : null;
+    if (!customerGroupId || !Array.isArray(priceLists) || priceLists.length === 0) {
+        return fallback;
+    }
+
+    const nowMs = nowDate instanceof Date ? nowDate.getTime() : Date.now();
+    const quantity = Math.max(1, Number.parseInt(item.quantity, 10) || 1);
+    const unitRatio = Math.max(1, Number.parseInt(item.unit_ratio, 10) || 1);
+    const itemVariantId = item.variant_id ? Number(item.variant_id) : null;
+    const itemUnitId = item.product_unit_id ? Number(item.product_unit_id) : null;
+
+    let bestMatch = null;
+    let bestRank = null;
+
+    for (const list of priceLists) {
+        if (!list || list.is_active === false) {
+            continue;
+        }
+        if (list.starts_at) {
+            const startMs = Date.parse(list.starts_at);
+            if (Number.isFinite(startMs) && startMs > nowMs) {
+                continue;
+            }
+        }
+        if (list.ends_at) {
+            const endMs = Date.parse(list.ends_at);
+            if (Number.isFinite(endMs) && endMs < nowMs) {
+                continue;
+            }
+        }
+
+        const listGroupId = list.customer_group_id ? Number(list.customer_group_id) : null;
+        if (listGroupId !== null && listGroupId !== customerGroupId) {
+            continue;
+        }
+
+        const rules = Array.isArray(list.items) ? list.items : [];
+        for (const rule of rules) {
+            if (!rule || Number(rule.product_id) !== Number(item.id)) {
+                continue;
+            }
+
+            const ruleVariantId = rule.variant_id ? Number(rule.variant_id) : null;
+            if (itemVariantId !== null) {
+                if (ruleVariantId !== null && ruleVariantId !== itemVariantId) {
+                    continue;
+                }
+            } else if (ruleVariantId !== null) {
+                continue;
+            }
+
+            const ruleUnitId = rule.product_unit_id ? Number(rule.product_unit_id) : null;
+            let effectiveQtyToCompare;
+            let candidatePrice;
+
+            if (ruleUnitId !== null) {
+                if (itemUnitId === null || itemUnitId !== ruleUnitId) {
+                    continue;
+                }
+                effectiveQtyToCompare = quantity;
+                candidatePrice = Math.max(0, Math.round(Number(rule.price) || 0));
+            } else {
+                effectiveQtyToCompare = quantity * unitRatio;
+                candidatePrice = Math.max(0, Math.round(Number(rule.price) || 0) * unitRatio);
+            }
+
+            const minQty = Math.max(1, Number.parseInt(rule.min_quantity, 10) || 1);
+            if (effectiveQtyToCompare < minQty) {
+                continue;
+            }
+
+            const rank = [
+                listGroupId !== null ? 1 : 0,
+                Number(list.priority) || 0,
+                ruleVariantId !== null ? 1 : 0,
+                ruleUnitId !== null ? 1 : 0,
+                minQty,
+                -candidatePrice,
+            ];
+
+            if (bestRank === null || compareWholesaleRank(rank, bestRank) > 0) {
+                bestRank = rank;
+                bestMatch = {
+                    unit_price: candidatePrice,
+                    price_list_id: Number(list.id) || null,
+                    price_list_name: String(list.name || 'Giá sỉ'),
+                };
+            }
+        }
+    }
+
+    if (!bestMatch) {
+        return fallback;
+    }
+
+    return {
+        unit_price: bestMatch.unit_price,
+        is_wholesale: true,
+        price_list_id: bestMatch.price_list_id,
+        price_list_name: bestMatch.price_list_name,
+    };
+}
+
+export function applyWholesaleToCartItem(item, customer, priceLists, nowDate = new Date()) {
+    if (!item) {
+        return item;
+    }
+    const resolved = resolveCartLineWholesale(item, customer, priceLists, nowDate);
+    item.product_price = resolved.unit_price;
+    item.is_wholesale = resolved.is_wholesale;
+    item.price_list_id = resolved.price_list_id;
+    item.price_list_name = resolved.price_list_name;
+    return item;
+}
+
 export function sanitizeCartItem(raw) {
     if (!raw || raw.id === undefined || raw.id === null) {
         return null;
@@ -108,12 +253,21 @@ export function sanitizeCartItem(raw) {
     const unitRatio = Math.max(1, Number.parseInt(raw.unit_ratio, 10) || 1);
     const units = Array.isArray(raw.units) ? raw.units : [];
     const discount = sanitizeDiscount(raw.discount);
+    const activePrice = Number(raw.product_price) || 0;
+    const retailPrice =
+        raw.retail_price !== undefined && raw.retail_price !== null
+            ? Number(raw.retail_price) || 0
+            : activePrice;
 
     return {
         id: productId,
         line_key: buildCartLineKey(productId, productUnitId, variantId),
         quantity: Math.max(1, Number.parseInt(raw.quantity, 10) || 1),
-        product_price: Number(raw.product_price) || 0,
+        product_price: activePrice,
+        retail_price: retailPrice,
+        is_wholesale: Boolean(raw.is_wholesale),
+        price_list_id: raw.price_list_id ? Number(raw.price_list_id) : null,
+        price_list_name: raw.price_list_name ? String(raw.price_list_name) : null,
         product_name: String(raw.product_name || ''),
         product_code: raw.product_code ? String(raw.product_code) : '',
         unit: unitName,
@@ -358,10 +512,12 @@ export function useCart(options = {}) {
         current.unit = String(targetUnit.unit_name || '');
         current.unit_name = String(targetUnit.unit_name || '');
         current.unit_ratio = nextRatio;
-        current.product_price =
+        const nextRetailPrice =
             current.variant_id && current.variant_price !== null
                 ? Number(current.variant_price) * nextRatio
                 : Number(targetUnit.effective_price ?? targetUnit.price) || 0;
+        current.retail_price = nextRetailPrice;
+        current.product_price = nextRetailPrice;
         current.line_key = nextKey;
         selectedItemId.value = nextKey;
         return current;

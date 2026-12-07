@@ -28,6 +28,11 @@ class Customer extends Model
         return $this->belongsTo(Ward::class, 'ward_code', 'code');
     }
 
+    public function group(): BelongsTo
+    {
+        return $this->belongsTo(CustomerGroup::class, 'customer_group_id', 'id');
+    }
+
     public function getFullAddressAttribute(): string
     {
         $parts = array_filter([

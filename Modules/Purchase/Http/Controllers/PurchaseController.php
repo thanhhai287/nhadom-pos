@@ -103,6 +103,13 @@ class PurchaseController extends Controller
                         : sprintf(' (%d %s)', (int) $cart_item->qty, $unitMeta['unit_name']);
                     $extraNote = $request->filled('note') ? ' — ' . trim((string) $request->note) : '';
 
+                    app(\Modules\Product\Services\CostingService::class)->applyPurchaseReceiptBeforeStockMove(
+                        product: (int) $cart_item->id,
+                        receivedBaseQty: $baseQty,
+                        receivedBaseUnitCostVnd: $baseUnitCostVnd,
+                        variantId: $variantMeta['variant_id']
+                    );
+
                     app(StockService::class)->move(
                         product: (int) $cart_item->id,
                         quantityDelta: $baseQty,
@@ -261,6 +268,13 @@ class PurchaseController extends Controller
                 if ($request->status == 'Completed') {
                     $baseQty = ((int) $cart_item->qty) * $unitRatio;
                     $baseUnitCostVnd = (int) round(((float) $cart_item->options->unit_price) / $unitRatio);
+
+                    app(\Modules\Product\Services\CostingService::class)->applyPurchaseReceiptBeforeStockMove(
+                        product: (int) $cart_item->id,
+                        receivedBaseQty: $baseQty,
+                        receivedBaseUnitCostVnd: $baseUnitCostVnd,
+                        variantId: $variantMeta['variant_id']
+                    );
 
                     app(StockService::class)->move(
                         product: (int) $cart_item->id,

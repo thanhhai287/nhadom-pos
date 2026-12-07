@@ -309,6 +309,7 @@ import {
     fetchCurrentCashShift,
     fetchPosCategories,
     fetchPosPaymentStatus,
+    fetchPosPriceLists,
     fetchPosProducts,
     openPosCashShift,
     submitPosCheckout,
@@ -347,6 +348,10 @@ const props = defineProps({
         type: String,
         default: '',
     },
+    price_lists_url: {
+        type: String,
+        default: '',
+    },
     customers_url: {
         type: String,
         default: '',
@@ -364,6 +369,10 @@ const props = defineProps({
         default: '',
     },
     categoriesUrl: {
+        type: String,
+        default: '',
+    },
+    priceListsUrl: {
         type: String,
         default: '',
     },
@@ -419,6 +428,7 @@ const props = defineProps({
 
 const resolvedProductsUrl = computed(() => props.productsUrl || props.products_url || '/app/pos/products');
 const resolvedCategoriesUrl = computed(() => props.categoriesUrl || props.categories_url || '/app/pos/categories');
+const resolvedPriceListsUrl = computed(() => props.priceListsUrl || props.price_lists_url || '/app/pos/price-lists');
 const resolvedCustomersUrl = computed(() => props.customersUrl || props.customers_url || '/app/pos/customers');
 const resolvedProvincesUrl = computed(
     () => props.provincesUrl || props.provinces_url || '/app/pos/locations/provinces'
@@ -488,6 +498,7 @@ const {
     toggleItemDiscount,
     updateItemDiscount,
     setOrderDiscount,
+    setPriceLists,
     setCustomer,
     resetCustomerToWalkIn,
     ensureClientUuid,
@@ -650,12 +661,14 @@ async function loadCatalog() {
     catalogError.value = '';
 
     try {
-        const [products, categories] = await Promise.all([
+        const [products, categories, activePriceLists] = await Promise.all([
             fetchPosProducts(resolvedProductsUrl.value),
             fetchPosCategories(resolvedCategoriesUrl.value),
+            fetchPosPriceLists(resolvedPriceListsUrl.value).catch(() => []),
         ]);
         allProducts.value = products;
         categoriesList.value = categories;
+        setPriceLists(activePriceLists);
     } catch (error) {
         catalogError.value = 'Không thể tải danh sách sản phẩm. Vui lòng kiểm tra kết nối mạng và thử lại.';
     } finally {

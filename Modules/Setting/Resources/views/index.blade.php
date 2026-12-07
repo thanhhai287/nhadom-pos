@@ -306,6 +306,23 @@
                                 </div>
                             </div>
 
+                            <div class="form-row mb-3">
+                                <div class="col-lg-6">
+                                    <div class="form-group mb-0">
+                                        <label for="costing_method" class="font-weight-bold">Phương pháp tính giá vốn khi nhập hàng</label>
+                                        @php($currentCosting = $settings->costing_method ?: 'weighted_average')
+                                        <select name="costing_method" id="costing_method" class="form-control">
+                                            <option value="weighted_average" {{ $currentCosting === 'weighted_average' ? 'selected' : '' }}>
+                                                Giá vốn bình quân gia quyền (Tự động tính lại khi nhập hàng)
+                                            </option>
+                                            <option value="fixed" {{ $currentCosting === 'fixed' ? 'selected' : '' }}>
+                                                Giá vốn cố định (Giữ nguyên giá vốn hiện tại)
+                                            </option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+
                             <div class="form-group mb-0">
                                 <button type="submit" class="btn btn-dark">
                                     <i class="bi bi-clock"></i> Lưu cài đặt vận hành POS

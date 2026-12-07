@@ -96,13 +96,27 @@
                             </div>
 
                             <div class="form-row">
-                                <div class="col-lg-6">
+                                <div class="col-lg-4">
+                                    <div class="form-group">
+                                        <label for="customer_group_id">Nhóm khách hàng (Giá sỉ / Ưu đãi)</label>
+                                        @php($selectedGroup = (int) old('customer_group_id', $customer->customer_group_id))
+                                        <select id="customer_group_id" name="customer_group_id" class="form-control">
+                                            <option value="">-- Khách thường (Giá lẻ) --</option>
+                                            @foreach($customerGroups ?? [] as $cg)
+                                                <option value="{{ $cg->id }}" {{ $selectedGroup === (int) $cg->id ? 'selected' : '' }}>
+                                                    {{ $cg->name }} ({{ $cg->code }})
+                                                </option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="col-lg-4">
                                     <div class="form-group">
                                         <label for="address">Số nhà, tên đường</label>
                                         <input id="address" type="text" class="form-control" name="address" value="{{ old('address', $customer->address) }}">
                                     </div>
                                 </div>
-                                <div class="col-lg-6">
+                                <div class="col-lg-4">
                                     <div class="form-group">
                                         <label for="note">Ghi chú</label>
                                         <input id="note" type="text" class="form-control" name="note" value="{{ old('note', $customer->note) }}">

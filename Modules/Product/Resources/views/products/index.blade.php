@@ -38,6 +38,28 @@
                                     </a>
                                 @endcan
                             </div>
+
+                            @php($activeStockFilter = (string) request('stock_filter', 'all'))
+                            <div class="btn-group" role="group" aria-label="Bộ lọc nhanh cảnh báo tồn kho">
+                                <a
+                                    href="{{ route('products.index', array_filter(['category_id' => request('category_id'), 'q' => request('q')])) }}"
+                                    class="btn btn-sm {{ !in_array($activeStockFilter, ['low', 'out'], true) ? 'btn-dark font-weight-bold' : 'btn-outline-dark' }}"
+                                >
+                                    Tất cả ({{ number_format($stockCounts['all'] ?? 0) }})
+                                </a>
+                                <a
+                                    href="{{ route('products.index', array_filter(['stock_filter' => 'low', 'category_id' => request('category_id'), 'q' => request('q')])) }}"
+                                    class="btn btn-sm {{ $activeStockFilter === 'low' ? 'btn-warning font-weight-bold' : 'btn-outline-warning text-dark' }}"
+                                >
+                                    <i class="bi bi-exclamation-triangle"></i> Sắp hết ({{ number_format($stockCounts['low'] ?? 0) }})
+                                </a>
+                                <a
+                                    href="{{ route('products.index', array_filter(['stock_filter' => 'out', 'category_id' => request('category_id'), 'q' => request('q')])) }}"
+                                    class="btn btn-sm {{ $activeStockFilter === 'out' ? 'btn-danger font-weight-bold' : 'btn-outline-danger' }}"
+                                >
+                                    <i class="bi bi-x-octagon"></i> Hết hàng ({{ number_format($stockCounts['out'] ?? 0) }})
+                                </a>
+                            </div>
                         </div>
 
                         <form action="{{ route('products.index') }}" method="GET" class="form-row align-items-end mb-3">

@@ -33,12 +33,13 @@ class CustomersController extends Controller
         abort_if(Gate::denies('create_customers'), 403);
 
         $provinces = Province::query()->orderBy('name')->get(['code', 'name']);
+        $customerGroups = \Modules\People\Entities\CustomerGroup::query()->orderBy('name')->get(['id', 'name', 'code']);
         $selectedProvince = old('province_code');
         $wards = $selectedProvince
             ? Ward::query()->where('province_code', $selectedProvince)->orderBy('name')->get(['code', 'name'])
             : collect();
 
-        return view('people::customers.create', compact('provinces', 'wards'));
+        return view('people::customers.create', compact('provinces', 'wards', 'customerGroups'));
     }
 
     public function store(StoreCustomerRequest $request)
@@ -66,12 +67,13 @@ class CustomersController extends Controller
         abort_if(Gate::denies('edit_customers'), 403);
 
         $provinces = Province::query()->orderBy('name')->get(['code', 'name']);
+        $customerGroups = \Modules\People\Entities\CustomerGroup::query()->orderBy('name')->get(['id', 'name', 'code']);
         $selectedProvince = old('province_code', $customer->province_code);
         $wards = $selectedProvince
             ? Ward::query()->where('province_code', $selectedProvince)->orderBy('name')->get(['code', 'name'])
             : collect();
 
-        return view('people::customers.edit', compact('customer', 'provinces', 'wards'));
+        return view('people::customers.edit', compact('customer', 'provinces', 'wards', 'customerGroups'));
     }
 
     public function update(UpdateCustomerRequest $request, Customer $customer)

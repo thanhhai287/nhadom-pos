@@ -11,7 +11,7 @@
 </li>
 
 @can('access_products')
-<li class="c-sidebar-nav-item c-sidebar-nav-dropdown {{ request()->routeIs('products.*') || request()->routeIs('product-categories.*') || request()->routeIs('barcode.*') ? 'c-show' : '' }}">
+<li class="c-sidebar-nav-item c-sidebar-nav-dropdown {{ request()->routeIs('products.*') || request()->routeIs('product-categories.*') || request()->routeIs('barcode.*') || request()->routeIs('price-lists.*') ? 'c-show' : '' }}">
     <a class="c-sidebar-nav-link c-sidebar-nav-dropdown-toggle" href="#">
         <i class="c-sidebar-nav-icon bi bi-journal-bookmark" style="line-height: 1;"></i> Sản phẩm
     </a>
@@ -45,6 +45,13 @@
                 <i class="c-sidebar-nav-icon bi bi-card-list" style="line-height: 1;"></i> Thẻ kho
             </a>
         </li>
+        @can('access_price_lists')
+        <li class="c-sidebar-nav-item">
+            <a class="c-sidebar-nav-link {{ request()->routeIs('price-lists.*') ? 'c-active' : '' }}" href="{{ route('price-lists.index') }}">
+                <i class="c-sidebar-nav-icon bi bi-tags" style="line-height: 1;"></i> Bảng giá &amp; Giá sỉ
+            </a>
+        </li>
+        @endcan
         @can('print_barcodes')
            <li class="c-sidebar-nav-item">
                <a class="c-sidebar-nav-link {{ request()->routeIs('barcode.*') ? 'c-active' : '' }}" href="{{ route('barcode.print') }}">
@@ -234,7 +241,7 @@
 {{--@endcan--}}
 
 @canany(['access_customers', 'access_suppliers'])
-    <li class="c-sidebar-nav-item c-sidebar-nav-dropdown {{ request()->routeIs('customers.*') || request()->routeIs('suppliers.*') ? 'c-show' : '' }}">
+    <li class="c-sidebar-nav-item c-sidebar-nav-dropdown {{ request()->routeIs('customers.*') || request()->routeIs('customer-groups.*') || request()->routeIs('suppliers.*') ? 'c-show' : '' }}">
         <a class="c-sidebar-nav-link c-sidebar-nav-dropdown-toggle" href="#">
             <i class="c-sidebar-nav-icon bi bi-people" style="line-height: 1;"></i> Đối tác
         </a>
@@ -243,6 +250,11 @@
                 <li class="c-sidebar-nav-item">
                     <a class="c-sidebar-nav-link {{ request()->routeIs('customers.*') ? 'c-active' : '' }}" href="{{ route('customers.index') }}">
                         <i class="c-sidebar-nav-icon bi bi-people-fill" style="line-height: 1;"></i> Khách hàng
+                    </a>
+                </li>
+                <li class="c-sidebar-nav-item">
+                    <a class="c-sidebar-nav-link {{ request()->routeIs('customer-groups.*') ? 'c-active' : '' }}" href="{{ route('customer-groups.index') }}">
+                        <i class="c-sidebar-nav-icon bi bi-award" style="line-height: 1;"></i> Nhóm khách hàng
                     </a>
                 </li>
             @endcan

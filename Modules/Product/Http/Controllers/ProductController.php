@@ -32,7 +32,18 @@ class ProductController extends Controller
             ->orderBy('category_name')
             ->get(['id', 'category_name']);
 
-        return $dataTable->render('product::products.index', compact('categories'));
+        $stockCounts = [
+            'all' => Product::without(['media'])->count(),
+            'low' => Product::without(['media'])
+                ->where('product_quantity', '>', 0)
+                ->whereColumn('product_quantity', '<=', 'product_stock_alert')
+                ->count(),
+            'out' => Product::without(['media'])
+                ->where('product_quantity', '<=', 0)
+                ->count(),
+        ];
+
+        return $dataTable->render('product::products.index', compact('categories', 'stockCounts'));
     }
 
     public function create()

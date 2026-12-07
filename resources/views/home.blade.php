@@ -70,6 +70,41 @@
                 </div>
             @endcan
         </div>
+        @can('access_products')
+        <div class="row">
+            <div class="col-md-6 col-lg-6 col-xl-3">
+                <a href="{{ route('products.index', ['stock_filter' => 'low']) }}" class="text-decoration-none">
+                    <div class="card border-0">
+                        <div class="card-body p-0 d-flex align-items-center shadow-sm">
+                            <div class="bg-gradient-warning p-4 mfe-3 rounded-left text-white">
+                                <i class="bi bi-exclamation-triangle font-2xl"></i>
+                            </div>
+                            <div>
+                                <div class="text-value text-warning" data-testid="low-stock-count">{{ number_format($low_stock_count ?? 0) }}</div>
+                                <div class="text-muted text-uppercase font-weight-bold small">Sản phẩm sắp hết hàng</div>
+                            </div>
+                        </div>
+                    </div>
+                </a>
+            </div>
+            <div class="col-md-6 col-lg-6 col-xl-3">
+                <a href="{{ route('products.index', ['stock_filter' => 'out']) }}" class="text-decoration-none">
+                    <div class="card border-0">
+                        <div class="card-body p-0 d-flex align-items-center shadow-sm">
+                            <div class="bg-gradient-danger p-4 mfe-3 rounded-left text-white">
+                                <i class="bi bi-x-octagon font-2xl"></i>
+                            </div>
+                            <div>
+                                <div class="text-value text-danger" data-testid="out-of-stock-count">{{ number_format($out_of_stock_count ?? 0) }}</div>
+                                <div class="text-muted text-uppercase font-weight-bold small">Sản phẩm đã hết hàng</div>
+                            </div>
+                        </div>
+                    </div>
+                </a>
+            </div>
+        </div>
+        @endcan
+
         @can('show_total_stats')
         <div class="row">
             <div class="col-md-6 col-lg-6 col-xl-3">

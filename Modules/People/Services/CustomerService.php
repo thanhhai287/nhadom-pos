@@ -94,6 +94,7 @@ class CustomerService
         $builder = Customer::query()->with([
             'province:code,name',
             'ward:code,province_code,name',
+            'group:id,name,code',
         ]);
 
         if ($trimmed === '') {
@@ -170,6 +171,8 @@ class CustomerService
             'address' => $customer->address,
             'full_address' => $customer->full_address,
             'note' => $customer->note,
+            'customer_group_id' => $customer->customer_group_id ? (int) $customer->customer_group_id : null,
+            'customer_group_name' => $customer->relationLoaded('group') ? $customer->group?->name : null,
         ];
     }
 

@@ -25,7 +25,10 @@ class HomeController extends Controller
 
         foreach (Sale::completed()->with('saleDetails')->get() as $sale) {
             foreach ($sale->saleDetails as $saleDetail) {
-                if (!is_null($saleDetail->product)) {
+                $recordedCost = (float) ($saleDetail->cost_price ?? 0);
+                if ($recordedCost > 0) {
+                    $product_costs += $recordedCost * $saleDetail->quantity;
+                } elseif (!is_null($saleDetail->product)) {
                     $product_costs += $saleDetail->product->product_cost * $saleDetail->quantity;
                 }
             }
@@ -53,7 +56,10 @@ class HomeController extends Controller
         foreach (Sale::where('status', 'Completed')->whereMonth('date', date('m'))
                      ->whereYear('date', date('Y'))->with('saleDetails')->get() as $sale) {
             foreach ($sale->saleDetails as $saleDetail) {
-                if (!is_null($saleDetail->product)) {
+                $recordedCost = (float) ($saleDetail->cost_price ?? 0);
+                if ($recordedCost > 0) {
+                    $product_costs_month += $recordedCost * $saleDetail->quantity;
+                } elseif (!is_null($saleDetail->product)) {
                     $product_costs_month += $saleDetail->product->product_cost * $saleDetail->quantity;
                 }
             }
@@ -69,6 +75,15 @@ class HomeController extends Controller
 	SELECT p.product_name,  IFNULL(SUM(s.quantity), 0) as count FROM sales_temp s RIGHT JOIN products p on p.id = s.product_id GROUP BY p.product_name ORDER BY count DESC;'
             , [Carbon::now()->startOfMonth(), Carbon::now()->endOfMonth()]));
 
+        $low_stock_count = \Modules\Product\Entities\Product::without(['media'])
+            ->where('product_quantity', '>', 0)
+            ->whereColumn('product_quantity', '<=', 'product_stock_alert')
+            ->count();
+
+        $out_of_stock_count = \Modules\Product\Entities\Product::without(['media'])
+            ->where('product_quantity', '<=', 0)
+            ->count();
+
         return view('home', [
             'revenue'          => $revenue,
             'sale_returns'     => $sale_returns / 100,
@@ -83,6 +98,8 @@ class HomeController extends Controller
             'total_statistics_month' => $statistics_month->sum('count'),
             'statistics_day' => $statistics_day,
             'statistics_month' => $statistics_month,
+            'low_stock_count' => $low_stock_count,
+            'out_of_stock_count' => $out_of_stock_count,
         ]);
     }
 

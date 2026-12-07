@@ -110,14 +110,20 @@ class SettingController extends Controller
     {
         abort_if(Gate::denies('access_settings'), 403);
 
-        Setting::firstOrFail()->update([
+        $payload = [
             'require_shift' => $request->boolean('require_shift'),
             'allow_negative_stock' => $request->boolean('allow_negative_stock'),
-        ]);
+        ];
+
+        if ($request->filled('costing_method')) {
+            $payload['costing_method'] = (string) $request->input('costing_method');
+        }
+
+        Setting::firstOrFail()->update($payload);
 
         cache()->forget('settings');
 
-        toast('Đã cập nhật cài đặt vận hành POS & ca bán hàng!', 'success');
+        toast('Đã cập nhật cài đặt vận hành POS, tồn kho & giá vốn!', 'success');
 
         return redirect()->route('settings.index');
     }

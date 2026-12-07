@@ -32,7 +32,17 @@ class ProductDataTable extends DataTable
             ->addColumn('product_stock', function ($data) {
                 $stockText = e($data->formatted_stock);
                 $url = route('products.stock-card', $data->id);
-                return '<a href="' . $url . '" class="font-weight-bold" title="Xem thẻ kho">' . $stockText . '</a>';
+                $qty = (int) ($data->product_quantity ?? 0);
+                $alert = (int) ($data->product_stock_alert ?? 0);
+
+                $badge = '';
+                if ($qty <= 0) {
+                    $badge = ' <span class="badge badge-danger ml-1">Hết hàng</span>';
+                } elseif ($qty <= $alert) {
+                    $badge = ' <span class="badge badge-warning ml-1">Sắp hết</span>';
+                }
+
+                return '<a href="' . $url . '" class="font-weight-bold" title="Xem thẻ kho">' . $stockText . '</a>' . $badge;
             })
             ->rawColumns(['product_image', 'product_stock']);
     }
@@ -42,18 +52,18 @@ class ProductDataTable extends DataTable
         $query = $model->newQuery()->with(['category', 'units']);
 
         return \Modules\Product\Exports\ProductsExport::applyFilters($query, [
-            'category_id' => $this->request()->query('category_id'),
-            'stock_filter' => $this->request()->query('stock_filter'),
-            'q' => $this->request()->query('q'),
+            'category_id' => request()->query('category_id'),
+            'stock_filter' => request()->query('stock_filter'),
+            'q' => request()->query('q'),
         ]);
     }
 
     public function html()
     {
         $ajaxUrl = route('products.index', array_filter([
-            'category_id' => $this->request()->query('category_id'),
-            'stock_filter' => $this->request()->query('stock_filter'),
-            'q' => $this->request()->query('q'),
+            'category_id' => request()->query('category_id'),
+            'stock_filter' => request()->query('stock_filter'),
+            'q' => request()->query('q'),
         ], static fn ($val) => $val !== null && $val !== ''));
 
         return $this->builder()

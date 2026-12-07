@@ -12,6 +12,8 @@ Route::group(['middleware' => 'auth'], function () {
     Route::post('/app/pos', 'PosController@store')->name('app.pos.store');
     Route::get('/app/pos/products', 'PosCatalogController@products')->name('app.pos.products');
     Route::get('/app/pos/categories', 'PosCatalogController@categories')->name('app.pos.categories');
+    Route::get('/app/pos/price-lists', 'PosCatalogController@priceLists')->name('app.pos.price-lists');
+    Route::post('/app/pos/pricing/quote', 'PosCatalogController@quotePricing')->name('app.pos.pricing.quote');
     Route::post('/app/pos/checkout', 'PosCheckoutController@store')->name('app.pos.checkout');
     Route::get('/app/pos/payment-status/{paymentRef}', 'BankWebhookController@paymentStatus')->name('app.pos.payment-status');
     Route::get('/app/pos/shift/current', 'CashShiftController@currentJson')->name('app.pos.shift.current');

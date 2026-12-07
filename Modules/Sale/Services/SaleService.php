@@ -13,6 +13,8 @@ use Modules\Product\Entities\Product;
 use Modules\Product\Entities\ProductUnit;
 use Modules\Product\Entities\ProductVariant;
 use Modules\Product\Entities\StockMovement;
+use Modules\Product\Services\CostingService;
+use Modules\Product\Services\PricingService;
 use Modules\Product\Services\StockService;
 use Modules\Sale\Entities\Sale;
 use Modules\Sale\Entities\SaleDetails;
@@ -225,6 +227,13 @@ class SaleService
                     ]);
                 }
 
+                $customerId = !empty($data['customer_id']) ? (int) $data['customer_id'] : 1;
+                $customer = Customer::findOrFail($customerId);
+
+                $pricingService = app(PricingService::class);
+                $costingService = app(CostingService::class);
+                $effectivePriceLists = $pricingService->getEffectivePriceLists();
+
                 $canDiscount = Gate::forUser($user)->allows('pos_discount');
                 $preparedLines = [];
                 $itemsSubtotalVnd = 0;
@@ -239,15 +248,22 @@ class SaleService
                     /** @var ProductVariant|null $resolvedVariant */
                     $resolvedVariant = $resolvedLineVariants[$index] ?? null;
 
-                    if ($resolvedVariant !== null) {
-                        $basePriceVnd = ((int) round($resolvedVariant->price)) * $unitMeta['unit_ratio'];
-                        $unitPriceVnd = $resolvedVariant->getEffectivePrice($product, $resolvedUnit);
-                    } else {
-                        $basePriceVnd = $resolvedUnit !== null
-                            ? (int) round($resolvedUnit->price)
-                            : (int) round($product->product_price);
-                        $unitPriceVnd = $product->getEffectivePriceForUnit($resolvedUnit);
-                    }
+                    $priceQuote = $pricingService->resolveLinePrice(
+                        product: $product,
+                        quantity: $quantity,
+                        customer: $customer,
+                        unit: $resolvedUnit,
+                        variant: $resolvedVariant,
+                        preloadedLists: $effectivePriceLists
+                    );
+
+                    $basePriceVnd = $priceQuote['base_price'];
+                    $unitPriceVnd = $priceQuote['unit_price'];
+                    $lineUnitCostVnd = $costingService->resolveLineCostAtSaleTime(
+                        $product,
+                        $resolvedVariant,
+                        (int) $unitMeta['unit_ratio']
+                    );
 
                     $catalogDiscountDiffVnd = max(0, $basePriceVnd - $unitPriceVnd);
                     $lineGrossVnd = $unitPriceVnd * $quantity;
@@ -332,6 +348,7 @@ class SaleService
                         'quantity' => $quantity,
                         'price' => $basePriceVnd * 100,
                         'unit_price' => $unitPriceVnd * 100,
+                        'cost_price' => $lineUnitCostVnd * 100,
                         'sub_total' => $subTotalVnd * 100,
                         'product_discount_amount' => $storedProductDiscountVnd * 100,
                         'product_discount_type' => $discountType,
@@ -422,9 +439,6 @@ class SaleService
                 $totalTenderedVnd = $nonCashTotalVnd + $cashTenderedVnd;
                 $netPaidVnd = $totalTenderedVnd - $changeVnd;
                 $dueVnd = max(0, $totalVnd - $netPaidVnd);
-
-                $customerId = !empty($data['customer_id']) ? (int) $data['customer_id'] : 1;
-                $customer = Customer::findOrFail($customerId);
 
                 if ($dueVnd > 0) {
                     if (Gate::forUser($user)->denies('pos_sell_on_credit')) {

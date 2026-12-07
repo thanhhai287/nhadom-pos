@@ -32,20 +32,20 @@ class CustomersDataTable extends DataTable
         $query = $model->newQuery()->with(['province:code,name', 'ward:code,province_code,name']);
 
         return \Modules\People\Exports\CustomersExport::applyFilters($query, [
-            'province_code' => $this->request()->query('province_code'),
-            'ward_code' => $this->request()->query('ward_code'),
-            'customer_group_id' => $this->request()->query('customer_group_id'),
-            'q' => $this->request()->query('q'),
+            'province_code' => request()->query('province_code'),
+            'ward_code' => request()->query('ward_code'),
+            'customer_group_id' => request()->query('customer_group_id'),
+            'q' => request()->query('q'),
         ]);
     }
 
     public function html()
     {
         $ajaxUrl = route('customers.index', array_filter([
-            'province_code' => $this->request()->query('province_code'),
-            'ward_code' => $this->request()->query('ward_code'),
-            'customer_group_id' => $this->request()->query('customer_group_id'),
-            'q' => $this->request()->query('q'),
+            'province_code' => request()->query('province_code'),
+            'ward_code' => request()->query('ward_code'),
+            'customer_group_id' => request()->query('customer_group_id'),
+            'q' => request()->query('q'),
         ], static fn ($val) => $val !== null && $val !== ''));
 
         return $this->builder()

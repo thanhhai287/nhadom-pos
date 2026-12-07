@@ -27,6 +27,7 @@ class StoreCustomerRequest extends FormRequest
             'country' => ['nullable', 'string', 'max:255'],
             'address' => ['nullable', 'string', 'max:500'],
             'note' => ['nullable', 'string', 'max:1000'],
+            'customer_group_id' => ['nullable', 'integer', 'exists:customer_groups,id'],
         ];
     }
 

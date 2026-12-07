@@ -2,6 +2,7 @@ import { computed, ref, watch } from 'vue';
 import {
     CART_STORAGE_KEY,
     LEGACY_CART_STORAGE_KEY,
+    applyWholesaleToCartItem,
     buildCartLineKey,
     calculateDiscountAmount,
     calculateLineSubtotal,
@@ -21,6 +22,8 @@ export const DEFAULT_WALK_IN_CUSTOMER = Object.freeze({
     customer_name: 'Khách lẻ',
     customer_phone: '',
     phone_normalized: null,
+    customer_group_id: null,
+    customer_group_name: null,
 });
 
 function cloneWalkInCustomer() {
@@ -37,6 +40,8 @@ export function sanitizeTabCustomer(raw) {
         customer_name: String(raw.customer_name || 'Khách lẻ'),
         customer_phone: raw.customer_phone ? String(raw.customer_phone) : '',
         phone_normalized: raw.phone_normalized ? String(raw.phone_normalized) : null,
+        customer_group_id: raw.customer_group_id ? Number(raw.customer_group_id) : null,
+        customer_group_name: raw.customer_group_name ? String(raw.customer_group_name) : null,
     };
 }
 
@@ -84,6 +89,23 @@ export function useOrderTabs(options = {}) {
     const tabs = ref([createBlankTab(1)]);
     const activeTabId = ref(tabs.value[0].id);
     const pendingCloseTabId = ref(null);
+    const priceLists = ref(Array.isArray(options.priceLists) ? options.priceLists : []);
+
+    function recalculateTabPricing(tab) {
+        if (!tab || !Array.isArray(tab.items)) {
+            return;
+        }
+        for (const item of tab.items) {
+            applyWholesaleToCartItem(item, tab.customer, priceLists.value);
+        }
+    }
+
+    function setPriceLists(nextLists) {
+        priceLists.value = Array.isArray(nextLists) ? nextLists : [];
+        for (const tab of tabs.value) {
+            recalculateTabPricing(tab);
+        }
+    }
 
     const activeTab = computed(() => {
         return tabs.value.find((tab) => tab.id === activeTabId.value) || tabs.value[0];
@@ -387,6 +409,7 @@ export function useOrderTabs(options = {}) {
                 id: productId,
                 quantity: increment,
                 product_price: resolvedPrice,
+                retail_price: resolvedPrice,
                 product_name: product.product_name,
                 product_code: chosenVariant && chosenVariant.sku ? chosenVariant.sku : product.product_code,
                 unit: unitName,
@@ -405,6 +428,7 @@ export function useOrderTabs(options = {}) {
                 product_discount_percentage: product.product_discount_percentage || 0,
                 product_discount_amount: product.product_discount_amount || 0,
             });
+            applyWholesaleToCartItem(created, activeTab.value.customer, priceLists.value);
             activeTab.value.items.push(created);
             activeTab.value.selectedItemId = created.line_key;
             refreshActiveTabClientUuid();
@@ -415,6 +439,11 @@ export function useOrderTabs(options = {}) {
         if (Array.isArray(product.units) && product.units.length > 0) {
             activeTab.value.items[existingIndex].units = product.units;
         }
+        applyWholesaleToCartItem(
+            activeTab.value.items[existingIndex],
+            activeTab.value.customer,
+            priceLists.value
+        );
         activeTab.value.selectedItemId = activeTab.value.items[existingIndex].line_key;
         refreshActiveTabClientUuid();
         return activeTab.value.items[existingIndex];
@@ -445,6 +474,7 @@ export function useOrderTabs(options = {}) {
         if (duplicateIndex !== -1) {
             activeTab.value.items[duplicateIndex].quantity += current.quantity;
             const merged = activeTab.value.items[duplicateIndex];
+            applyWholesaleToCartItem(merged, activeTab.value.customer, priceLists.value);
             activeTab.value.items.splice(index, 1);
             activeTab.value.selectedItemId = merged.line_key;
             refreshActiveTabClientUuid();
@@ -452,15 +482,18 @@ export function useOrderTabs(options = {}) {
         }
 
         const nextRatio = Math.max(1, Number.parseInt(targetUnit.ratio, 10) || 1);
+        const nextRetailPrice =
+            current.variant_id && current.variant_price !== null
+                ? Number(current.variant_price) * nextRatio
+                : Number(targetUnit.effective_price ?? targetUnit.price) || 0;
         current.product_unit_id = Number(targetUnit.id);
         current.unit = String(targetUnit.unit_name || '');
         current.unit_name = String(targetUnit.unit_name || '');
         current.unit_ratio = nextRatio;
-        current.product_price =
-            current.variant_id && current.variant_price !== null
-                ? Number(current.variant_price) * nextRatio
-                : Number(targetUnit.effective_price ?? targetUnit.price) || 0;
+        current.retail_price = nextRetailPrice;
+        current.product_price = nextRetailPrice;
         current.line_key = nextKey;
+        applyWholesaleToCartItem(current, activeTab.value.customer, priceLists.value);
         activeTab.value.selectedItemId = nextKey;
         refreshActiveTabClientUuid();
         return current;
@@ -479,6 +512,7 @@ export function useOrderTabs(options = {}) {
             return;
         }
         activeTab.value.items[index].quantity += 1;
+        applyWholesaleToCartItem(activeTab.value.items[index], activeTab.value.customer, priceLists.value);
         activeTab.value.selectedItemId = activeTab.value.items[index].line_key;
         refreshActiveTabClientUuid();
     }
@@ -494,6 +528,7 @@ export function useOrderTabs(options = {}) {
             removeItem(activeTab.value.items[index]);
         } else {
             activeTab.value.items[index].quantity = nextQty;
+            applyWholesaleToCartItem(activeTab.value.items[index], activeTab.value.customer, priceLists.value);
             activeTab.value.selectedItemId = activeTab.value.items[index].line_key;
             refreshActiveTabClientUuid();
         }
@@ -507,6 +542,7 @@ export function useOrderTabs(options = {}) {
 
         const parsed = Number.parseInt(nextQty, 10);
         activeTab.value.items[index].quantity = Number.isFinite(parsed) && parsed > 0 ? parsed : 1;
+        applyWholesaleToCartItem(activeTab.value.items[index], activeTab.value.customer, priceLists.value);
         activeTab.value.selectedItemId = activeTab.value.items[index].line_key;
         refreshActiveTabClientUuid();
     }
@@ -577,6 +613,8 @@ export function useOrderTabs(options = {}) {
             return;
         }
         activeTab.value.customer = sanitizeTabCustomer(nextCustomer);
+        recalculateTabPricing(activeTab.value);
+        refreshActiveTabClientUuid();
     }
 
     function resetCustomerToWalkIn() {
@@ -584,6 +622,8 @@ export function useOrderTabs(options = {}) {
             return;
         }
         activeTab.value.customer = cloneWalkInCustomer();
+        recalculateTabPricing(activeTab.value);
+        refreshActiveTabClientUuid();
     }
 
     function ensureClientUuid() {
@@ -676,6 +716,9 @@ export function useOrderTabs(options = {}) {
         updateNote,
         toggleItemDiscount,
         updateItemDiscount,
+        priceLists,
+        setPriceLists,
+        recalculateTabPricing,
         setOrderDiscount,
         setCustomer,
         resetCustomerToWalkIn,

@@ -22,6 +22,9 @@ Route::group(['middleware' => 'auth'], function () {
     Route::get('/products/stock-card', 'StockCardController@index')->name('products.stock-card.index');
     Route::get('/products/{product}/stock-card', 'StockCardController@show')->name('products.stock-card');
 
+    // Price Lists (Bảng giá / Giá sỉ)
+    Route::resource('price-lists', 'PriceListController')->except('show');
+
     // Product CRUD
     Route::resource('products', 'ProductController');
 
