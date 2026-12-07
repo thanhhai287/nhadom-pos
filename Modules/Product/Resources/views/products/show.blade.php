@@ -13,9 +13,18 @@
 @section('content')
     <div class="container-fluid mb-4">
         <div class="row mb-3">
-{{--            <div class="col-md-12">--}}
-{{--                {!! \Milon\Barcode\Facades\DNS1DFacade::getBarCodeSVG($product->product_code, $product->product_barcode_symbology , 2, 110) !!}--}}
-{{--            </div>--}}
+            <div class="col-md-12 d-flex justify-content-end">
+                @can('access_products')
+                    <a href="{{ route('products.stock-card', $product->id) }}" class="btn btn-primary btn-sm mr-2">
+                        <i class="bi bi-card-list"></i> Xem thẻ kho
+                    </a>
+                @endcan
+                @can('edit_products')
+                    <a href="{{ route('products.edit', $product->id) }}" class="btn btn-info btn-sm">
+                        <i class="bi bi-pencil"></i> Sửa sản phẩm
+                    </a>
+                @endcan
+            </div>
         </div>
         <div class="row">
             <div class="col-lg-9">
@@ -52,8 +61,15 @@
                                     <td>{{ format_currency($product->product_price) }}</td>
                                 </tr>
                                 <tr>
-                                    <th>Quantity</th>
-                                    <td>{{ $product->product_quantity . ' ' . $product->product_unit }}</td>
+                                    <th>Tồn kho hiện tại</th>
+                                    <td>
+                                        <strong>{{ $product->product_quantity . ' ' . $product->product_unit }}</strong>
+                                        @can('access_products')
+                                            <a href="{{ route('products.stock-card', $product->id) }}" class="btn btn-outline-primary btn-sm ml-2">
+                                                <i class="bi bi-card-list"></i> Thẻ kho
+                                            </a>
+                                        @endcan
+                                    </td>
                                 </tr>
                                 <tr>
                                     <th>Stock Worth</th>

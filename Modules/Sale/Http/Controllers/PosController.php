@@ -11,6 +11,8 @@ use Illuminate\Support\Facades\Gate;
 use Modules\People\Entities\Customer;
 use Modules\Product\Entities\Category;
 use Modules\Product\Entities\Product;
+use Modules\Product\Entities\StockMovement;
+use Modules\Product\Services\StockService;
 use Modules\Sale\Entities\Sale;
 use Modules\Sale\Entities\SaleDetails;
 use Modules\Sale\Entities\SalePayment;
@@ -110,10 +112,15 @@ class PosController extends Controller
                     'product_tax_amount' => $cart_item->options->product_tax != null ? $cart_item->options->product_tax : 0 * 100,
                 ]);
 
-                $product = Product::findOrFail($cart_item->id);
-                $product->update([
-                    'product_quantity' => $product->product_quantity - $cart_item->qty
-                ]);
+                app(StockService::class)->move(
+                    product: (int) $cart_item->id,
+                    quantityDelta: -((int) $cart_item->qty),
+                    type: StockMovement::TYPE_SALE,
+                    reference: $sale,
+                    note: 'Xuất bán POS đơn ' . $sale->reference,
+                    userId: auth()->id(),
+                    enforceStockCheck: true
+                );
             }
 
             Cart::instance('sale')->destroy();

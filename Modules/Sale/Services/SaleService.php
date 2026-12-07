@@ -10,6 +10,8 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 use Modules\People\Entities\Customer;
 use Modules\Product\Entities\Product;
+use Modules\Product\Entities\StockMovement;
+use Modules\Product\Services\StockService;
 use Modules\Sale\Entities\Sale;
 use Modules\Sale\Entities\SaleDetails;
 use Modules\Sale\Entities\SalePayment;
@@ -365,12 +367,20 @@ class SaleService
                     SaleDetails::create($line);
                 }
 
-                foreach ($requestedQtyByProduct as $pid => $requestedQty) {
+                $stockService = app(StockService::class);
+                foreach ($preparedLines as $line) {
                     /** @var Product $product */
-                    $product = $products->get($pid);
-                    $product->update([
-                        'product_quantity' => (int) $product->product_quantity - $requestedQty,
-                    ]);
+                    $product = $products->get((int) $line['product_id']);
+                    $stockService->move(
+                        product: $product,
+                        quantityDelta: -((int) $line['quantity']),
+                        type: StockMovement::TYPE_SALE,
+                        reference: $sale,
+                        note: 'Xuất bán POS đơn ' . $sale->reference,
+                        unitCostVnd: (int) round($product->product_cost),
+                        userId: $user->id,
+                        enforceStockCheck: true
+                    );
                 }
 
                 // Store net collected amount per SalePayment so SUM(SalePayment.amount) === total_amount - due_amount === paid_amount - change_amount

@@ -10,6 +10,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Modules\People\Entities\Customer;
 use Modules\Product\Entities\Product;
+use Modules\Product\Entities\StockMovement;
+use Modules\Product\Services\StockService;
 use Modules\Sale\Entities\Sale;
 use Modules\Sale\Entities\SaleDetails;
 use Modules\Sale\Entities\SalePayment;
@@ -83,10 +85,15 @@ class SaleController extends Controller
                 ]);
 
                 if ($request->status == 'Shipped' || $request->status == 'Completed') {
-                    $product = Product::findOrFail($cart_item->id);
-                    $product->update([
-                        'product_quantity' => $product->product_quantity - $cart_item->qty
-                    ]);
+                    app(StockService::class)->move(
+                        product: (int) $cart_item->id,
+                        quantityDelta: -((int) $cart_item->qty),
+                        type: StockMovement::TYPE_SALE,
+                        reference: $sale,
+                        note: 'Xuất bán đơn ' . $sale->reference,
+                        userId: auth()->id(),
+                        enforceStockCheck: true
+                    );
                 }
             }
 
@@ -163,10 +170,14 @@ class SaleController extends Controller
 
             foreach ($sale->saleDetails as $sale_detail) {
                 if ($sale->status == 'Shipped' || $sale->status == 'Completed') {
-                    $product = Product::findOrFail($sale_detail->product_id);
-                    $product->update([
-                        'product_quantity' => $product->product_quantity + $sale_detail->quantity
-                    ]);
+                    app(StockService::class)->move(
+                        product: (int) $sale_detail->product_id,
+                        quantityDelta: (int) $sale_detail->quantity,
+                        type: StockMovement::TYPE_ADJUSTMENT,
+                        reference: $sale,
+                        note: 'Hoàn kho để cập nhật đơn bán ' . $sale->reference,
+                        userId: auth()->id()
+                    );
                 }
                 $sale_detail->delete();
             }
@@ -208,10 +219,15 @@ class SaleController extends Controller
                 ]);
 
                 if ($request->status == 'Shipped' || $request->status == 'Completed') {
-                    $product = Product::findOrFail($cart_item->id);
-                    $product->update([
-                        'product_quantity' => $product->product_quantity - $cart_item->qty
-                    ]);
+                    app(StockService::class)->move(
+                        product: (int) $cart_item->id,
+                        quantityDelta: -((int) $cart_item->qty),
+                        type: StockMovement::TYPE_SALE,
+                        reference: $sale,
+                        note: 'Xuất bán (cập nhật) đơn ' . $sale->reference,
+                        userId: auth()->id(),
+                        enforceStockCheck: true
+                    );
                 }
             }
 

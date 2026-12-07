@@ -9,6 +9,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Modules\People\Entities\Customer;
 use Modules\Product\Entities\Product;
+use Modules\Product\Entities\StockMovement;
+use Modules\Product\Services\StockService;
 use Modules\Sale\Entities\Sale;
 use Modules\SalesReturn\DataTables\SaleReturnsDataTable;
 use Modules\SalesReturn\Entities\SaleReturn;
@@ -161,10 +163,14 @@ class SalesReturnController extends Controller
                 ]);
 
                 if ($request->status == 'Completed') {
-                    $product = Product::without(['media'])->whereKey($cart_item->id)->lockForUpdate()->firstOrFail();
-                    $product->update([
-                        'product_quantity' => $product->product_quantity + $cart_item->qty
-                    ]);
+                    app(StockService::class)->move(
+                        product: (int) $cart_item->id,
+                        quantityDelta: (int) $cart_item->qty,
+                        type: StockMovement::TYPE_SALE_RETURN,
+                        reference: $sale_return,
+                        note: 'Nhập hàng khách trả ' . $sale_return->reference,
+                        userId: auth()->id()
+                    );
                 }
             }
 
@@ -245,10 +251,14 @@ class SalesReturnController extends Controller
 
             foreach ($sale_return->saleReturnDetails as $sale_return_detail) {
                 if ($sale_return->status == 'Completed') {
-                    $product = Product::findOrFail($sale_return_detail->product_id);
-                    $product->update([
-                        'product_quantity' => $product->product_quantity - $sale_return_detail->quantity
-                    ]);
+                    app(StockService::class)->move(
+                        product: (int) $sale_return_detail->product_id,
+                        quantityDelta: -((int) $sale_return_detail->quantity),
+                        type: StockMovement::TYPE_ADJUSTMENT,
+                        reference: $sale_return,
+                        note: 'Đảo nhập kho cũ khi cập nhật phiếu trả ' . $sale_return->reference,
+                        userId: auth()->id()
+                    );
                 }
                 $sale_return_detail->delete();
             }
@@ -288,10 +298,14 @@ class SalesReturnController extends Controller
                 ]);
 
                 if ($request->status == 'Completed') {
-                    $product = Product::findOrFail($cart_item->id);
-                    $product->update([
-                        'product_quantity' => $product->product_quantity + $cart_item->qty
-                    ]);
+                    app(StockService::class)->move(
+                        product: (int) $cart_item->id,
+                        quantityDelta: (int) $cart_item->qty,
+                        type: StockMovement::TYPE_SALE_RETURN,
+                        reference: $sale_return,
+                        note: 'Nhập hàng khách trả (cập nhật) ' . $sale_return->reference,
+                        userId: auth()->id()
+                    );
                 }
             }
 

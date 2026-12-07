@@ -35,6 +35,11 @@
                 <i class="c-sidebar-nav-icon bi bi-journals" style="line-height: 1;"></i> Tất cả sản phẩm
             </a>
         </li>
+        <li class="c-sidebar-nav-item">
+            <a class="c-sidebar-nav-link {{ request()->routeIs('products.stock-card*') ? 'c-active' : '' }}" href="{{ route('products.stock-card.index') }}">
+                <i class="c-sidebar-nav-icon bi bi-card-list" style="line-height: 1;"></i> Thẻ kho
+            </a>
+        </li>
 {{--        @can('print_barcodes')--}}
 {{--           <li class="c-sidebar-nav-item">--}}
 {{--               <a class="c-sidebar-nav-link {{ request()->routeIs('barcode.print') ? 'c-active' : '' }}" href="{{ route('barcode.print') }}">--}}

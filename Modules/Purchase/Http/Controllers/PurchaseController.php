@@ -9,6 +9,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Modules\People\Entities\Supplier;
 use Modules\Product\Entities\Product;
+use Modules\Product\Entities\StockMovement;
+use Modules\Product\Services\StockService;
 use Modules\Purchase\Entities\Purchase;
 use Modules\Purchase\Entities\PurchaseDetail;
 use Modules\Purchase\Entities\PurchasePayment;
@@ -79,10 +81,15 @@ class PurchaseController extends Controller
                 ]);
 
                 if ($request->status == 'Completed') {
-                    $product = Product::findOrFail($cart_item->id);
-                    $product->update([
-                        'product_quantity' => $product->product_quantity + $cart_item->qty
-                    ]);
+                    app(StockService::class)->move(
+                        product: (int) $cart_item->id,
+                        quantityDelta: (int) $cart_item->qty,
+                        type: StockMovement::TYPE_PURCHASE,
+                        reference: $purchase,
+                        note: 'Nhập kho theo phiếu ' . $purchase->reference,
+                        unitCostVnd: (int) round((float) $cart_item->options->unit_price),
+                        userId: auth()->id()
+                    );
                 }
             }
 
@@ -159,10 +166,15 @@ class PurchaseController extends Controller
 
             foreach ($purchase->purchaseDetails as $purchase_detail) {
                 if ($purchase->status == 'Completed') {
-                    $product = Product::findOrFail($purchase_detail->product_id);
-                    $product->update([
-                        'product_quantity' => $product->product_quantity - $purchase_detail->quantity
-                    ]);
+                    app(StockService::class)->move(
+                        product: (int) $purchase_detail->product_id,
+                        quantityDelta: -((int) $purchase_detail->quantity),
+                        type: StockMovement::TYPE_ADJUSTMENT,
+                        reference: $purchase,
+                        note: 'Đảo nhập kho cũ khi cập nhật phiếu nhập ' . $purchase->reference,
+                        unitCostVnd: (int) round((float) $purchase_detail->unit_price),
+                        userId: auth()->id()
+                    );
                 }
                 $purchase_detail->delete();
             }
@@ -202,10 +214,15 @@ class PurchaseController extends Controller
                 ]);
 
                 if ($request->status == 'Completed') {
-                    $product = Product::findOrFail($cart_item->id);
-                    $product->update([
-                        'product_quantity' => $product->product_quantity + $cart_item->qty
-                    ]);
+                    app(StockService::class)->move(
+                        product: (int) $cart_item->id,
+                        quantityDelta: (int) $cart_item->qty,
+                        type: StockMovement::TYPE_PURCHASE,
+                        reference: $purchase,
+                        note: 'Nhập kho (cập nhật) phiếu ' . $purchase->reference,
+                        unitCostVnd: (int) round((float) $cart_item->options->unit_price),
+                        userId: auth()->id()
+                    );
                 }
             }
 

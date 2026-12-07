@@ -9,6 +9,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Modules\People\Entities\Supplier;
 use Modules\Product\Entities\Product;
+use Modules\Product\Entities\StockMovement;
+use Modules\Product\Services\StockService;
 use Modules\PurchasesReturn\Entities\PurchaseReturn;
 use Modules\PurchasesReturn\Entities\PurchaseReturnDetail;
 use Modules\PurchasesReturn\Entities\PurchaseReturnPayment;
@@ -80,10 +82,15 @@ class PurchasesReturnController extends Controller
                 ]);
 
                 if ($request->status == 'Shipped' || $request->status == 'Completed') {
-                    $product = Product::findOrFail($cart_item->id);
-                    $product->update([
-                        'product_quantity' => $product->product_quantity - $cart_item->qty
-                    ]);
+                    app(StockService::class)->move(
+                        product: (int) $cart_item->id,
+                        quantityDelta: -((int) $cart_item->qty),
+                        type: StockMovement::TYPE_PURCHASE_RETURN,
+                        reference: $purchase_return,
+                        note: 'Xuất trả nhà cung cấp ' . $purchase_return->reference,
+                        unitCostVnd: (int) round((float) $cart_item->options->unit_price),
+                        userId: auth()->id()
+                    );
                 }
             }
 
@@ -161,10 +168,15 @@ class PurchasesReturnController extends Controller
 
             foreach ($purchase_return->purchaseReturnDetails as $purchase_return_detail) {
                 if ($purchase_return->status == 'Shipped' || $purchase_return->status == 'Completed') {
-                    $product = Product::findOrFail($purchase_return_detail->product_id);
-                    $product->update([
-                        'product_quantity' => $product->product_quantity + $purchase_return_detail->quantity
-                    ]);
+                    app(StockService::class)->move(
+                        product: (int) $purchase_return_detail->product_id,
+                        quantityDelta: (int) $purchase_return_detail->quantity,
+                        type: StockMovement::TYPE_ADJUSTMENT,
+                        reference: $purchase_return,
+                        note: 'Đảo xuất trả cũ khi cập nhật phiếu ' . $purchase_return->reference,
+                        unitCostVnd: (int) round((float) $purchase_return_detail->unit_price),
+                        userId: auth()->id()
+                    );
                 }
                 $purchase_return_detail->delete();
             }
@@ -204,10 +216,15 @@ class PurchasesReturnController extends Controller
                 ]);
 
                 if ($request->status == 'Shipped' || $request->status == 'Completed') {
-                    $product = Product::findOrFail($cart_item->id);
-                    $product->update([
-                        'product_quantity' => $product->product_quantity - $cart_item->qty
-                    ]);
+                    app(StockService::class)->move(
+                        product: (int) $cart_item->id,
+                        quantityDelta: -((int) $cart_item->qty),
+                        type: StockMovement::TYPE_PURCHASE_RETURN,
+                        reference: $purchase_return,
+                        note: 'Xuất trả nhà cung cấp (cập nhật) ' . $purchase_return->reference,
+                        unitCostVnd: (int) round((float) $cart_item->options->unit_price),
+                        userId: auth()->id()
+                    );
                 }
             }
 

@@ -29,7 +29,12 @@ class ProductDataTable extends DataTable
             ->addColumn('product_cost', function ($data) {
                 return format_currency($data->product_cost);
             })
-            ->rawColumns(['product_image']);
+            ->addColumn('product_stock', function ($data) {
+                $stockText = e(number_format((int) $data->product_quantity) . ' ' . ($data->product_unit ?: 'Cái'));
+                $url = route('products.stock-card', $data->id);
+                return '<a href="' . $url . '" class="font-weight-bold" title="Xem thẻ kho">' . $stockText . '</a>';
+            })
+            ->rawColumns(['product_image', 'product_stock']);
     }
 
     public function query(Product $model)
@@ -62,7 +67,11 @@ class ProductDataTable extends DataTable
                 ->title('Giá')
                 ->className('text-center align-middle'),
             Column::computed('product_cost')
-                ->title('Cost')
+                ->title('Giá vốn')
+                ->className('text-center align-middle'),
+
+            Column::computed('product_stock')
+                ->title('Tồn kho')
                 ->className('text-center align-middle'),
 
             Column::make('category.category_name')

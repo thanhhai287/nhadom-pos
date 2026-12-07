@@ -7,6 +7,8 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Modules\Product\Entities\Product;
+use Modules\Product\Entities\StockMovement;
+use Modules\Product\Services\StockService;
 use Modules\Sale\Entities\Sale;
 use Modules\Sale\Entities\SaleDetails;
 use Modules\Sale\Services\CashShiftService;
@@ -247,27 +249,6 @@ class SaleReturnService
                 ]);
             }
 
-            if (!empty($qtyToRestoreByProductId)) {
-                $sortedProductIds = array_keys($qtyToRestoreByProductId);
-                sort($sortedProductIds);
-
-                $lockedProducts = Product::without(['media'])
-                    ->whereIn('id', $sortedProductIds)
-                    ->lockForUpdate()
-                    ->get()
-                    ->keyBy('id');
-
-                foreach ($sortedProductIds as $pid) {
-                    /** @var Product|null $product */
-                    $product = $lockedProducts->get($pid);
-                    if ($product !== null) {
-                        $product->update([
-                            'product_quantity' => (int) $product->product_quantity + $qtyToRestoreByProductId[$pid],
-                        ]);
-                    }
-                }
-            }
-
             $cashShiftId = null;
             if ($refundMethod === 'Cash') {
                 $openShift = app(CashShiftService::class)->getOpenShiftForUser($user);
@@ -302,6 +283,25 @@ class SaleReturnService
             foreach ($preparedReturnDetails as $detailRow) {
                 $detailRow['sale_return_id'] = $saleReturn->id;
                 SaleReturnDetail::create($detailRow);
+            }
+
+            if (!empty($qtyToRestoreByProductId)) {
+                $sortedProductIds = array_keys($qtyToRestoreByProductId);
+                sort($sortedProductIds);
+
+                $stockService = app(StockService::class);
+                foreach ($sortedProductIds as $pid) {
+                    if (Product::without(['media'])->whereKey($pid)->exists()) {
+                        $stockService->move(
+                            product: $pid,
+                            quantityDelta: (int) $qtyToRestoreByProductId[$pid],
+                            type: StockMovement::TYPE_SALE_RETURN,
+                            reference: $saleReturn,
+                            note: sprintf('Khách trả hàng theo hóa đơn %s (%s)', $sale->reference, $reason),
+                            userId: $user->id
+                        );
+                    }
+                }
             }
 
             // Record cash/bank outflow in sale_return_payments (note: SaleReturnPayment has setAmountAttribute * 100)

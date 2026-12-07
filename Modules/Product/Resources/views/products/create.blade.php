@@ -73,6 +73,27 @@
                                 </div>
                             </div>
 
+                            <div class="form-row">
+                                <div class="col-md-4">
+                                    <div class="form-group">
+                                        <label for="product_unit">Đơn vị cơ bản</label>
+                                        <input id="product_unit" type="text" class="form-control" name="product_unit" placeholder="VD: Lon, Chai, Cái..." value="{{ old('product_unit', 'Cái') }}">
+                                    </div>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="form-group">
+                                        <label for="product_quantity">Tồn kho đầu kỳ</label>
+                                        <input id="product_quantity" type="number" min="0" class="form-control" name="product_quantity" value="{{ old('product_quantity', 0) }}">
+                                    </div>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="form-group">
+                                        <label for="product_stock_alert">Cảnh báo tồn tối thiểu</label>
+                                        <input id="product_stock_alert" type="number" min="0" class="form-control" name="product_stock_alert" value="{{ old('product_stock_alert', 5) }}">
+                                    </div>
+                                </div>
+                            </div>
+
                             <div class="form-group">
                                 <label for="product_note">Ghi chú</label>
                                 <textarea name="product_note" id="product_note" rows="4 " class="form-control"></textarea>

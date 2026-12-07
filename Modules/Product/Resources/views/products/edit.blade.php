@@ -70,6 +70,26 @@
 
                             <div class="form-row">
                                 <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label for="product_unit">Đơn vị cơ bản</label>
+                                        <input id="product_unit" type="text" class="form-control" name="product_unit" value="{{ old('product_unit', $product->product_unit ?: 'Cái') }}">
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label>Tồn kho hiện tại</label>
+                                        <div class="d-flex align-items-center">
+                                            <input type="text" class="form-control mr-2" readonly value="{{ number_format((int) $product->product_quantity) }} {{ $product->product_unit ?: 'Cái' }}">
+                                            <a href="{{ route('products.stock-card', $product->id) }}" class="btn btn-outline-primary text-nowrap">
+                                                <i class="bi bi-card-list"></i> Thẻ kho
+                                            </a>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="form-row">
+                                <div class="col-md-6">
                                     <div class="form-group custom-control custom-switch">
                                         <input @if($product->product_is_discount == 1) checked @endif type="checkbox" class="custom-control-input" id="product_is_discount" name="product_is_discount" value="1">
                                         <label class="custom-control-label" for="product_is_discount">Giảm giá</label>
