@@ -31,7 +31,17 @@ class ProductController extends Controller
 
 
     public function store(StoreProductRequest $request) {
-        $product = Product::create($request->except('document'));
+        $payload = $request->except('document');
+        $payload['product_quantity'] = $payload['product_quantity'] ?? 0;
+        $payload['product_stock_alert'] = $payload['product_stock_alert'] ?? 0;
+        if (array_key_exists('product_code', $payload) && trim((string) $payload['product_code']) === '') {
+            $payload['product_code'] = null;
+        }
+        if (array_key_exists('product_barcode', $payload) && trim((string) $payload['product_barcode']) === '') {
+            $payload['product_barcode'] = null;
+        }
+
+        $product = Product::create($payload);
 
         if ($request->has('document')) {
             foreach ($request->input('document', []) as $file) {
@@ -61,6 +71,12 @@ class ProductController extends Controller
 
     public function update(UpdateProductRequest $request, Product $product) {
         $productUpdate = $request->except('document');
+        if (array_key_exists('product_code', $productUpdate) && trim((string) $productUpdate['product_code']) === '') {
+            $productUpdate['product_code'] = null;
+        }
+        if (array_key_exists('product_barcode', $productUpdate) && trim((string) $productUpdate['product_barcode']) === '') {
+            $productUpdate['product_barcode'] = null;
+        }
         if (!isset($productUpdate["product_is_discount"])) $productUpdate["product_is_discount"] = 0;
         if (!isset($productUpdate["product_discount_percentage"])) $productUpdate["product_discount_percentage"] = 0;
         if (!isset($productUpdate["product_discount_amount"])) $productUpdate["product_discount_amount"] = 0;

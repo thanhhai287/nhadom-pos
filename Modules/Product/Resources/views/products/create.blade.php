@@ -46,13 +46,28 @@
                             <div class="form-row">
                                 <div class="col-md-6">
                                     <div class="form-group">
-                                        <label for="product_cost">Cost <span class="text-danger">*</span></label>
+                                        <label for="product_code">Mã sản phẩm</label>
+                                        <input id="product_code" type="text" class="form-control" name="product_code" placeholder="VD: SP-001" value="{{ old('product_code') }}">
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label for="product_barcode">Mã vạch (Barcode)</label>
+                                        <input id="product_barcode" type="text" class="form-control" name="product_barcode" placeholder="Quét hoặc nhập mã vạch EAN/UPC..." value="{{ old('product_barcode') }}">
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="form-row">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label for="product_cost">Giá vốn <span class="text-danger">*</span></label>
                                         <input id="product_cost" type="text" class="form-control" name="product_cost" required value="{{ old('product_cost') }}">
                                     </div>
                                 </div>
                                 <div class="col-md-6">
                                     <div class="form-group">
-                                        <label for="product_price">Giá<span class="text-danger">*</span></label>
+                                        <label for="product_price">Giá bán <span class="text-danger">*</span></label>
                                         <input id="product_price" type="text" class="form-control" name="product_price" required value="{{ old('product_price') }}">
                                     </div>
                                 </div>

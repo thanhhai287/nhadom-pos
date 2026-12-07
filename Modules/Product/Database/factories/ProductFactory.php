@@ -28,6 +28,7 @@ class ProductFactory extends Factory
             'category_id' => Category::factory(),
             'product_name' => 'Sản phẩm ' . $this->faker->words(2, true),
             'product_code' => 'SP-' . $this->faker->unique()->numerify('######'),
+            'product_barcode' => null,
             'product_barcode_symbology' => 'C128',
             'product_quantity' => 50,
             'product_cost' => $cost,

@@ -1,5 +1,25 @@
 <template>
     <div class="pos-app">
+        <div v-if="toasts.length > 0" class="pos-toast-stack" aria-live="assertive">
+            <div
+                v-for="toast in toasts"
+                :key="toast.id"
+                class="pos-toast"
+                :class="`pos-toast--${toast.type}`"
+                role="status"
+            >
+                <span>{{ toast.message }}</span>
+                <button
+                    type="button"
+                    class="pos-btn pos-btn--icon pos-toast__close"
+                    aria-label="Đóng thông báo"
+                    @click="dismissToast(toast.id)"
+                >
+                    <i class="bi bi-x" aria-hidden="true"></i>
+                </button>
+            </div>
+        </div>
+
         <div class="pos-workspace">
             <CategoryBar
                 :categories="categoriesList"
@@ -12,6 +32,11 @@
                 <ProductSearch
                     ref="searchRef"
                     v-model="searchQuery"
+                    :products="allProducts"
+                    @select-product="handleSelectFromSearch"
+                    @no-match="handleSearchNoMatch"
+                    @open-camera="isShowCameraScanner = true"
+                    @open-shortcuts="isShowShortcutHelp = true"
                 />
 
                 <ProductGrid
@@ -97,6 +122,18 @@
             @new-order="startNewOrder"
         />
 
+        <CameraScannerModal
+            :open="isShowCameraScanner"
+            :scan-status="cameraScanStatus"
+            @close="closeCameraScanner"
+            @scanned="handleCameraScanned"
+        />
+
+        <ShortcutHelpModal
+            :open="isShowShortcutHelp"
+            @close="isShowShortcutHelp = false"
+        />
+
         <div ref="screenshotWrapperRef" class="pos-receipt-capture" aria-hidden="true">
             <div ref="screenshotElementRef" class="pos-receipt-capture__sheet">
                 <div v-if="completedSale" class="pos-receipt-capture__header">
@@ -143,15 +180,20 @@ import {
     fetchPosProducts,
     submitPosCheckout,
 } from './api';
+import CameraScannerModal from './components/CameraScannerModal.vue';
 import CartPanel from './components/CartPanel.vue';
 import CategoryBar from './components/CategoryBar.vue';
 import CheckoutModal from './components/CheckoutModal.vue';
 import PaymentSuccess from './components/PaymentSuccess.vue';
 import ProductGrid from './components/ProductGrid.vue';
 import ProductSearch from './components/ProductSearch.vue';
+import ShortcutHelpModal from './components/ShortcutHelpModal.vue';
+import { useUsbScanner } from './composables/useBarcodeScanner';
 import { useCart } from './composables/useCart';
 import { useMedia } from './composables/useMedia';
 import { formatPrice, useMoney } from './composables/useMoney';
+import { findProductByExactCode, matchesProductQuery } from './composables/useProductSearch';
+import { playBeep, vibrateSuccess } from './composables/useSound';
 
 const props = defineProps({
     products_url: {
@@ -222,39 +264,53 @@ const catalogError = ref('');
 
 const isMobileCartOpen = ref(false);
 const isShowCheckout = ref(false);
+const isShowCameraScanner = ref(false);
+const isShowShortcutHelp = ref(false);
+const cameraScanStatus = ref(null);
 const paymentMethod = ref('Cash');
 const isSubmitting = ref(false);
 const checkoutError = ref('');
 const completedSale = ref(null);
 const copyFeedback = ref('');
 
+const toasts = ref([]);
+let nextToastId = 1;
+
 const searchRef = ref(null);
+const customerInputRef = ref(null);
 const screenshotWrapperRef = ref(null);
 const screenshotElementRef = ref(null);
 
 const filteredProducts = computed(() => {
-    const keyword = searchQuery.value.trim().toLowerCase();
-
     return allProducts.value.filter((product) => {
         if (categoryId.value !== 0 && product.category_id !== categoryId.value) {
             return false;
         }
-
-        if (!keyword) {
-            return true;
-        }
-
-        const nameMatch = String(product.product_name || '').toLowerCase().includes(keyword);
-        const codeMatch = String(product.product_code || '').toLowerCase().includes(keyword);
-        const barcodeMatch = String(product.barcode || '').toLowerCase().includes(keyword);
-
-        return nameMatch || codeMatch || barcodeMatch;
+        return matchesProductQuery(product, searchQuery.value);
     });
 });
 
 const receiptPreviewItems = computed(() => (completedSale.value ? completedSale.value.items : items.value));
 const receiptPreviewQuantity = computed(() => (completedSale.value ? completedSale.value.quantity : totalQuantity.value));
 const receiptPreviewTotal = computed(() => (completedSale.value ? completedSale.value.total : totalPrice.value));
+
+function pushToast(message, type = 'error', durationMs = 3500) {
+    const id = nextToastId++;
+    toasts.value.push({ id, message, type });
+
+    if (durationMs > 0) {
+        setTimeout(() => {
+            dismissToast(id);
+        }, durationMs);
+    }
+}
+
+function dismissToast(id) {
+    const index = toasts.value.findIndex((entry) => entry.id === id);
+    if (index !== -1) {
+        toasts.value.splice(index, 1);
+    }
+}
 
 async function loadCatalog() {
     isLoadingCatalog.value = true;
@@ -282,6 +338,15 @@ function handleAddProduct(product) {
     addProduct(product, 1);
 }
 
+function handleSelectFromSearch(product) {
+    addProduct(product, 1);
+    playBeep();
+}
+
+function handleSearchNoMatch(query) {
+    pushToast(`Không tìm thấy sản phẩm khớp với "${query}".`, 'error');
+}
+
 function handleIncreaseProduct(product) {
     increaseItem(product.id);
 }
@@ -294,6 +359,57 @@ function handleUpdateNote({ item, note }) {
     updateNote(item.id, note);
 }
 
+function processScannedBarcode(code, fromCamera = false) {
+    const matched = findProductByExactCode(allProducts.value, code);
+    if (matched) {
+        addProduct(matched, 1);
+        playBeep();
+        if (fromCamera) {
+            vibrateSuccess(100);
+            cameraScanStatus.value = {
+                type: 'success',
+                message: `Đã thêm: ${matched.product_name} (+1)`,
+            };
+        }
+        return true;
+    }
+
+    const notFoundMessage = `Không tìm thấy sản phẩm với mã vạch "${code}".`;
+    pushToast(notFoundMessage, 'error');
+    if (fromCamera) {
+        cameraScanStatus.value = {
+            type: 'error',
+            message: notFoundMessage,
+        };
+    }
+    return false;
+}
+
+function handleUsbScanned(code) {
+    if (searchQuery.value && searchQuery.value.endsWith(code)) {
+        searchQuery.value = searchQuery.value.slice(0, searchQuery.value.length - code.length).trim();
+    } else if (searchQuery.value === code) {
+        searchQuery.value = '';
+    }
+    searchRef.value?.closeDropdown?.();
+    processScannedBarcode(code, false);
+}
+
+function handleCameraScanned(code) {
+    processScannedBarcode(code, true);
+}
+
+function closeCameraScanner() {
+    isShowCameraScanner.value = false;
+    cameraScanStatus.value = null;
+}
+
+useUsbScanner(handleUsbScanned, {
+    maxIntervalMs: 50,
+    minLength: 3,
+    isEnabled: () => !isShowCheckout.value && !completedSale.value && !isSubmitting.value,
+});
+
 function openCheckout() {
     if (items.value.length === 0) {
         return;
@@ -301,6 +417,7 @@ function openCheckout() {
     checkoutError.value = '';
     syncPaidToTotal();
     isMobileCartOpen.value = false;
+    searchRef.value?.closeDropdown?.();
     isShowCheckout.value = true;
 }
 
@@ -376,6 +493,7 @@ function startNewOrder() {
     checkoutError.value = '';
     resetPaid();
     paymentMethod.value = 'Cash';
+    searchRef.value?.focusInput?.();
 }
 
 async function captureAndSave() {
@@ -411,10 +529,113 @@ async function captureAndSave() {
     }
 }
 
+function isEditableElement(target) {
+    if (!target || !(target instanceof HTMLElement)) {
+        return false;
+    }
+    const tag = target.tagName;
+    return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable;
+}
+
+function focusCustomerField() {
+    if (customerInputRef.value && typeof customerInputRef.value.focusInput === 'function') {
+        customerInputRef.value.focusInput();
+        return;
+    }
+    const domInput = typeof document !== 'undefined' ? document.getElementById('pos-customer-search-input') : null;
+    if (domInput) {
+        domInput.focus();
+    }
+}
+
 function handleGlobalKeydown(event) {
     if (completedSale.value && event.key === 'Enter') {
         event.preventDefault();
         startNewOrder();
+        return;
+    }
+
+    if (event.key === 'F2') {
+        event.preventDefault();
+        searchRef.value?.focusInput?.();
+        return;
+    }
+
+    if (event.key === 'F4') {
+        event.preventDefault();
+        focusCustomerField();
+        return;
+    }
+
+    if (event.key === 'F9' || (event.ctrlKey && event.key === 'Enter')) {
+        event.preventDefault();
+        if (completedSale.value) {
+            startNewOrder();
+        } else if (isShowCheckout.value) {
+            submitSale();
+        } else if (items.value.length > 0) {
+            openCheckout();
+        }
+        return;
+    }
+
+    if (event.key === 'Escape') {
+        if (isShowShortcutHelp.value) {
+            event.preventDefault();
+            isShowShortcutHelp.value = false;
+            return;
+        }
+        if (isShowCameraScanner.value) {
+            event.preventDefault();
+            closeCameraScanner();
+            return;
+        }
+        if (completedSale.value) {
+            event.preventDefault();
+            startNewOrder();
+            return;
+        }
+        if (isShowCheckout.value) {
+            event.preventDefault();
+            closeCheckout();
+            return;
+        }
+        if (isMobileCartOpen.value) {
+            event.preventDefault();
+            isMobileCartOpen.value = false;
+            return;
+        }
+    }
+
+    if (isEditableElement(event.target)) {
+        return;
+    }
+
+    if (event.key === '?') {
+        event.preventDefault();
+        isShowShortcutHelp.value = !isShowShortcutHelp.value;
+        return;
+    }
+
+    if (isShowCheckout.value || completedSale.value || isShowCameraScanner.value || isShowShortcutHelp.value) {
+        return;
+    }
+
+    if ((event.key === '+' || event.key === '=') && selectedItemId.value !== null) {
+        event.preventDefault();
+        increaseItem(selectedItemId.value);
+        return;
+    }
+
+    if (event.key === '-' && selectedItemId.value !== null) {
+        event.preventDefault();
+        decreaseItem(selectedItemId.value);
+        return;
+    }
+
+    if (event.key === 'Delete' && selectedItemId.value !== null) {
+        event.preventDefault();
+        removeItem(selectedItemId.value);
     }
 }
 

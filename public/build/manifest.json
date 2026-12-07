@@ -1,8 +1,16 @@
 {
+  "node_modules/@zxing/browser/esm/index.js": {
+    "file": "assets/index-C1dZ4IMu.js",
+    "src": "node_modules/@zxing/browser/esm/index.js",
+    "isDynamicEntry": true
+  },
   "resources/js/app.js": {
-    "file": "assets/app-BCYpb-jf.js",
+    "file": "assets/app-BL8QM89W.js",
     "src": "resources/js/app.js",
-    "isEntry": true
+    "isEntry": true,
+    "dynamicImports": [
+      "node_modules/@zxing/browser/esm/index.js"
+    ]
   },
   "resources/js/chart-config.js": {
     "file": "assets/chart-config-B7OP8I3L.js",
@@ -10,7 +18,7 @@
     "isEntry": true
   },
   "resources/sass/app.scss": {
-    "file": "assets/app-BaPRdPXm.css",
+    "file": "assets/app-DXfnzCZf.css",
     "src": "resources/sass/app.scss",
     "isEntry": true
   }

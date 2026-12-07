@@ -27,12 +27,17 @@ class PosCatalogService
             return $products->map(static function (Product $product): array {
                 $basePrice = (int) round($product->product_price);
                 $effectivePrice = $product->getEffectivePrice();
+                $rawBarcode = $product->getAttribute('product_barcode');
+                $productBarcode = $rawBarcode !== null && trim((string) $rawBarcode) !== ''
+                    ? trim((string) $rawBarcode)
+                    : null;
 
                 return [
                     'id' => (int) $product->id,
                     'product_name' => (string) $product->product_name,
                     'product_code' => $product->product_code,
-                    'barcode' => $product->getAttribute('product_barcode') ?? $product->product_code,
+                    'product_barcode' => $productBarcode,
+                    'barcode' => $productBarcode ?: $product->product_code,
                     'category_id' => (int) $product->category_id,
                     'price' => $basePrice,
                     'effective_price' => $effectivePrice,

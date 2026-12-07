@@ -10,23 +10,24 @@ class StoreProductRequest extends FormRequest
     /**
      * Get the validation rules that apply to the request.
      *
-     * @return array
+     * @return array<string, mixed>
      */
     public function rules()
     {
         return [
             'product_name' => ['required', 'string', 'max:255'],
             'product_code' => ['nullable', 'string', 'max:255', 'unique:products,product_code'],
+            'product_barcode' => ['nullable', 'string', 'max:255'],
             'product_barcode_symbology' => ['nullable', 'string', 'max:255'],
             'product_unit' => ['nullable', 'string', 'max:255'],
-            'product_quantity' => ['nullable', 'integer', 'min:1'],
-            'product_cost' => ['required', 'numeric', 'max:2147483647'],
-            'product_price' => ['required', 'numeric', 'max:2147483647'],
+            'product_quantity' => ['nullable', 'integer', 'min:0'],
+            'product_cost' => ['required', 'numeric', 'min:0'],
+            'product_price' => ['required', 'numeric', 'min:0'],
             'product_stock_alert' => ['nullable', 'integer', 'min:0'],
             'product_order_tax' => ['nullable', 'integer', 'min:0', 'max:100'],
             'product_tax_type' => ['nullable', 'integer'],
             'product_note' => ['nullable', 'string', 'max:1000'],
-            'category_id' => ['required', 'integer']
+            'category_id' => ['required', 'integer', 'exists:categories,id'],
         ];
     }
 

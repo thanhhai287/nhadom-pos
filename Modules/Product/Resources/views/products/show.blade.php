@@ -24,8 +24,12 @@
                         <div class="table-responsive">
                             <table class="table table-bordered table-striped mb-0">
                                 <tr>
-                                    <th>Product Code</th>
-                                    <td>{{ $product->product_code }}</td>
+                                    <th>Mã sản phẩm</th>
+                                    <td>{{ $product->product_code ?? '—' }}</td>
+                                </tr>
+                                <tr>
+                                    <th>Mã vạch (Barcode)</th>
+                                    <td>{{ $product->product_barcode ?? '—' }}</td>
                                 </tr>
                                 <tr>
                                     <th>Barcode Symbology</th>
