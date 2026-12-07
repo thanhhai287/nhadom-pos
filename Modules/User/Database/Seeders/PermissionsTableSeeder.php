@@ -118,17 +118,19 @@ class PermissionsTableSeeder extends Seeder
             'access_units'
         ];
 
+        app(\Spatie\Permission\PermissionRegistrar::class)->forgetCachedPermissions();
+
         foreach ($permissions as $permission) {
-            Permission::create([
+            Permission::firstOrCreate([
                 'name' => $permission
             ]);
         }
 
-        $role = Role::create([
+        $role = Role::firstOrCreate([
             'name' => 'Admin'
         ]);
 
-        $role->givePermissionTo($permissions);
+        $role->syncPermissions($permissions);
         $role->revokePermissionTo('access_user_management');
     }
 }

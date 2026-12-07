@@ -14,4 +14,8 @@ class Category extends Model
     public function products() {
         return $this->hasMany(Product::class, 'category_id', 'id');
     }
+
+    protected static function newFactory() {
+        return \Modules\Product\Database\factories\CategoryFactory::new();
+    }
 }

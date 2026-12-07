@@ -48,4 +48,8 @@ class Product extends Model implements HasMedia
     public function getProductPriceAttribute($value) {
         return ($value / 100);
     }
+
+    protected static function newFactory() {
+        return \Modules\Product\Database\factories\ProductFactory::new();
+    }
 }
