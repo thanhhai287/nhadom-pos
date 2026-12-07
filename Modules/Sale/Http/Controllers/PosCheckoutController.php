@@ -47,6 +47,8 @@ class PosCheckoutController extends Controller
         $normalizedMethod = match ($rawMethod) {
             'Cash', 'cash' => 'cash',
             'Bank Transfer', 'bank_transfer' => 'bank_transfer',
+            'Card', 'card' => 'card',
+            'E-Wallet', 'ewallet' => 'ewallet',
             default => $rawMethod,
         };
 
@@ -56,12 +58,14 @@ class PosCheckoutController extends Controller
                 'product_id' => $item['product_id'] ?? $item['id'] ?? null,
                 'quantity' => $item['quantity'] ?? null,
                 'note' => $item['note'] ?? null,
+                'discount' => $item['discount'] ?? null,
             ];
         }, $shopItems);
 
         $mapped = [
             'items' => $mappedItems,
             'customer_id' => $legacy['customer_id'] ?? null,
+            'order_discount' => $legacy['order_discount'] ?? null,
             'payment_method' => $normalizedMethod,
             'paid_amount' => isset($legacy['paid_amount']) && is_numeric($legacy['paid_amount'])
                 ? (int) round((float) $legacy['paid_amount'])
@@ -69,12 +73,18 @@ class PosCheckoutController extends Controller
             'client_uuid' => $legacy['client_uuid'] ?? (string) Str::uuid(),
         ];
 
+        if (isset($legacy['payments']) && is_array($legacy['payments'])) {
+            $mapped['payments'] = $legacy['payments'];
+        }
+
         $formRequest = new PosCheckoutRequest();
-        $validated = Validator::make(
+        $validator = Validator::make(
             $mapped,
             $formRequest->rules(),
             $formRequest->messages()
-        )->validate();
+        );
+        $formRequest->withValidator($validator);
+        $validated = $validator->validate();
 
         $sale = $this->saleService->checkout($validated, $request->user());
 
@@ -85,12 +95,18 @@ class PosCheckoutController extends Controller
     {
         $total = (int) round($sale->total_amount);
         $paid = (int) round($sale->paid_amount);
+        $change = (int) round($sale->change_amount);
+        $due = (int) round($sale->due_amount);
 
         return response()->json([
             'sale_id' => $sale->id,
             'reference' => $sale->reference,
             'total' => $total,
-            'change' => max(0, $paid - $total),
+            'paid' => $paid,
+            'change' => $change,
+            'due' => $due,
+            'discount_amount' => (int) round($sale->discount_amount),
+            'payment_status' => $sale->payment_status,
             'print_url' => route('sales.pos.pdf', $sale->id),
         ], 201);
     }

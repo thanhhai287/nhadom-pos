@@ -1626,3 +1626,204 @@
         width: 100%;
     }
 }
+
+/* T12 — Line & Order Discounts, Multi-Method Payments, and Credit Sale */
+.pos-cart-line__subtotal-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.1rem;
+}
+
+.pos-cart-line__subtotal-old {
+    font-size: 0.78rem;
+    color: var(--pos-text-muted);
+    text-decoration: line-through;
+}
+
+.pos-cart-line__discount-editor {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin-top: 0.4rem;
+    flex-wrap: wrap;
+}
+
+.pos-cart-line__discount-label {
+    font-size: 0.82rem;
+    color: var(--pos-text-muted);
+    font-weight: 500;
+}
+
+.pos-cart-line__discount-input {
+    width: 110px;
+    min-height: 36px !important;
+    padding: 0.25rem 0.55rem !important;
+    font-size: 0.88rem;
+}
+
+.pos-cart-line__discount-saved {
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--pos-primary);
+}
+
+.pos-cart-line__discount-error,
+.pos-cart-panel__discount-error {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--pos-danger);
+    margin-top: 0.25rem;
+}
+
+.pos-discount-toggle {
+    display: inline-flex;
+    border: 1px solid var(--pos-border);
+    border-radius: var(--pos-radius-sm);
+    overflow: hidden;
+}
+
+.pos-app .pos-discount-toggle__btn {
+    min-height: 36px;
+    min-width: 36px;
+    padding: 0.2rem 0.55rem;
+    border-radius: 0;
+    border: 0;
+    font-size: 0.85rem;
+    font-weight: 600;
+    background: var(--pos-surface);
+    color: var(--pos-text-muted);
+}
+
+.pos-app .pos-discount-toggle__btn.is-active {
+    background: var(--pos-primary);
+    color: #ffffff;
+}
+
+.pos-cart-panel__order-discount {
+    margin-bottom: 0.5rem;
+}
+
+.pos-cart-panel__order-discount-row {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+}
+
+.pos-cart-panel__order-discount-label {
+    margin: 0;
+    font-size: 0.86rem;
+    font-weight: 600;
+    color: var(--pos-text);
+    white-space: nowrap;
+}
+
+.pos-cart-panel__order-discount-input {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 38px !important;
+    padding: 0.3rem 0.6rem !important;
+    text-align: right;
+}
+
+.pos-cart-panel__sub-summary {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    margin-bottom: 0.4rem;
+    font-size: 0.86rem;
+    color: var(--pos-text-muted);
+}
+
+.pos-cart-panel__sub-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.pos-cart-panel__sub-row.is-discount,
+.pos-checkout-summary__row.is-discount {
+    color: var(--pos-primary);
+    font-weight: 600;
+}
+
+.pos-multi-payments {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    margin-top: 0.75rem;
+}
+
+.pos-multi-payments__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+
+.pos-multi-payments__title {
+    font-weight: 600;
+    font-size: 0.92rem;
+}
+
+.pos-app .pos-multi-payments__add-btn {
+    min-height: 36px;
+    padding: 0.3rem 0.65rem;
+    font-size: 0.85rem;
+}
+
+.pos-multi-payments__row {
+    display: grid;
+    grid-template-columns: 145px minmax(0, 1fr) auto;
+    gap: 0.45rem;
+    align-items: center;
+}
+
+.pos-multi-payments__method-select {
+    font-weight: 500;
+}
+
+.pos-multi-payments__amount-input {
+    text-align: right;
+    font-weight: 600;
+}
+
+.pos-credit-option {
+    margin-top: 0.75rem;
+    padding: 0.65rem 0.85rem;
+    border-radius: var(--pos-radius-sm);
+    background: #fff8e6;
+    border: 1px solid #f5c26b;
+}
+
+.pos-credit-option__label {
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    cursor: pointer;
+    font-size: 0.92rem;
+    color: var(--pos-text);
+}
+
+.pos-credit-option__checkbox {
+    width: 18px;
+    height: 18px;
+    cursor: pointer;
+}
+
+.pos-credit-hint {
+    margin-top: 0.75rem;
+    padding: 0.55rem 0.75rem;
+    border-radius: var(--pos-radius-sm);
+    background: var(--pos-bg);
+    color: var(--pos-text-muted);
+    font-size: 0.85rem;
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+}
+
+.pos-payment-success__row.is-shortfall {
+    color: var(--pos-danger);
+}

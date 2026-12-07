@@ -38,6 +38,10 @@ class SaleDetails extends Model
         return $value / 100;
     }
 
+    public function getLineDiscountAmountAttribute($value) {
+        return $value / 100;
+    }
+
     public function getProductTaxAmountAttribute($value) {
         return $value / 100;
     }

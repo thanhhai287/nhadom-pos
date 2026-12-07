@@ -79,6 +79,8 @@ class PermissionsTableSeeder extends Seeder
             'delete_sales',
             //POS Sale
             'create_pos_sales',
+            'pos_discount',
+            'pos_sell_on_credit',
             //Sale Payments
             'access_sale_payments',
             //Sale Returns

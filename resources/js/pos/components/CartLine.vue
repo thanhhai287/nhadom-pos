@@ -7,12 +7,58 @@
         <div class="pos-cart-line__header">
             <div class="pos-cart-line__title-wrap">
                 <span class="pos-cart-line__name">{{ item.product_name }}</span>
-                <span v-if="discountDescription" class="pos-cart-line__discount">
-                    (Đã giảm giá {{ discountDescription }})
+                <span v-if="catalogDiscountDescription" class="pos-cart-line__discount">
+                    (Đã giảm giá {{ catalogDiscountDescription }})
                 </span>
             </div>
-            <span class="pos-cart-line__subtotal">
-                {{ formatPrice(item.product_price * item.quantity) }}
+            <div class="pos-cart-line__subtotal-wrap">
+                <span v-if="manualLineDiscountAmount > 0" class="pos-cart-line__subtotal-old">
+                    {{ formatPrice(lineGross) }}
+                </span>
+                <span class="pos-cart-line__subtotal">
+                    {{ formatPrice(lineSubtotal) }}
+                </span>
+            </div>
+        </div>
+
+        <div
+            v-if="canDiscount && (item.isShowDiscount || manualDiscountValue > 0)"
+            class="pos-cart-line__discount-editor"
+            @click.stop
+        >
+            <span class="pos-cart-line__discount-label">CK dòng:</span>
+            <div class="pos-discount-toggle" role="group" aria-label="Loại chiết khấu dòng">
+                <button
+                    type="button"
+                    class="pos-btn pos-discount-toggle__btn"
+                    :class="{ 'is-active': manualDiscountType === 'amount' }"
+                    @click="changeDiscountType('amount')"
+                >
+                    ₫
+                </button>
+                <button
+                    type="button"
+                    class="pos-btn pos-discount-toggle__btn"
+                    :class="{ 'is-active': manualDiscountType === 'percent' }"
+                    @click="changeDiscountType('percent')"
+                >
+                    %
+                </button>
+            </div>
+            <input
+                type="text"
+                inputmode="numeric"
+                class="pos-input pos-cart-line__discount-input"
+                :placeholder="manualDiscountType === 'percent' ? '0 - 100%' : 'Số tiền ₫'"
+                :value="formattedDiscountInput"
+                aria-label="Giá trị chiết khấu dòng"
+                @input="handleDiscountValueInput($event.target.value)"
+            >
+            <span v-if="lineDiscountInvalid" class="pos-cart-line__discount-error">
+                Vượt giới hạn
+            </span>
+            <span v-else-if="manualLineDiscountAmount > 0" class="pos-cart-line__discount-saved">
+                -{{ formatPrice(manualLineDiscountAmount) }}
             </span>
         </div>
 
@@ -49,6 +95,17 @@
                 >
                     <i class="bi bi-pencil-square" aria-hidden="true"></i>
                 </button>
+                <button
+                    v-if="canDiscount"
+                    type="button"
+                    class="pos-btn pos-btn--icon pos-cart-line__tool-btn pos-cart-line__discount-btn"
+                    :class="{ 'is-active': item.isShowDiscount || manualDiscountValue > 0 }"
+                    :aria-label="`Chiết khấu cho ${item.product_name}`"
+                    title="Chiết khấu dòng"
+                    @click="emit('toggle-discount', item)"
+                >
+                    <i class="bi bi-tag" aria-hidden="true"></i>
+                </button>
             </div>
 
             <div class="pos-cart-line__stepper">
@@ -61,11 +118,13 @@
                     <i class="bi bi-dash-lg" aria-hidden="true"></i>
                 </button>
                 <input
-                    type="text"
-                    readonly
+                    type="number"
+                    min="1"
+                    step="1"
                     class="pos-cart-line__qty-input"
                     :value="item.quantity"
                     aria-label="Số lượng"
+                    @change="handleQuantityChange($event.target.value)"
                 >
                 <button
                     type="button"
@@ -86,7 +145,13 @@
 
 <script setup>
 import { computed } from 'vue';
-import { formatPrice } from '../composables/useMoney';
+import {
+    calculateDiscountAmount,
+    calculateLineGross,
+    calculateLineSubtotal,
+    isDiscountInvalid,
+} from '../composables/useCart';
+import { formatNumber, formatPrice, parseMoney } from '../composables/useMoney';
 
 const props = defineProps({
     item: {
@@ -97,11 +162,50 @@ const props = defineProps({
         type: Boolean,
         default: false,
     },
+    canDiscount: {
+        type: Boolean,
+        default: false,
+    },
 });
 
-const emit = defineEmits(['select', 'increase', 'decrease', 'remove', 'toggle-note', 'update-note']);
+const emit = defineEmits([
+    'select',
+    'increase',
+    'decrease',
+    'update-quantity',
+    'remove',
+    'toggle-note',
+    'update-note',
+    'toggle-discount',
+    'update-discount',
+]);
 
-const discountDescription = computed(() => {
+const lineGross = computed(() => calculateLineGross(props.item));
+const manualDiscountType = computed(() =>
+    props.item.discount?.type === 'percent' ? 'percent' : 'amount'
+);
+const manualDiscountValue = computed(() => Number(props.item.discount?.value) || 0);
+const manualLineDiscountAmount = computed(() =>
+    props.canDiscount ? calculateDiscountAmount(lineGross.value, props.item.discount) : 0
+);
+const lineSubtotal = computed(() =>
+    props.canDiscount ? calculateLineSubtotal(props.item) : lineGross.value
+);
+const lineDiscountInvalid = computed(() =>
+    props.canDiscount && isDiscountInvalid(lineGross.value, props.item.discount)
+);
+
+const formattedDiscountInput = computed(() => {
+    if (manualDiscountValue.value <= 0) {
+        return '';
+    }
+    if (manualDiscountType.value === 'percent') {
+        return String(manualDiscountValue.value);
+    }
+    return formatNumber(manualDiscountValue.value);
+});
+
+const catalogDiscountDescription = computed(() => {
     if (Number(props.item.product_is_discount) !== 1) {
         return '';
     }
@@ -113,4 +217,43 @@ const discountDescription = computed(() => {
     }
     return '';
 });
+
+function handleQuantityChange(rawValue) {
+    const parsed = Number.parseInt(rawValue, 10);
+    const nextQty = Number.isFinite(parsed) && parsed > 0 ? parsed : 1;
+    emit('update-quantity', { item: props.item, quantity: nextQty });
+}
+
+function changeDiscountType(type) {
+    emit('update-discount', {
+        item: props.item,
+        discount: {
+            type,
+            value: 0,
+        },
+    });
+}
+
+function handleDiscountValueInput(rawInput) {
+    if (manualDiscountType.value === 'percent') {
+        const cleaned = String(rawInput ?? '').replace(/[^0-9.]/g, '');
+        const numeric = cleaned === '' ? 0 : Number.parseFloat(cleaned);
+        emit('update-discount', {
+            item: props.item,
+            discount: {
+                type: 'percent',
+                value: Number.isFinite(numeric) && numeric >= 0 ? numeric : 0,
+            },
+        });
+        return;
+    }
+
+    emit('update-discount', {
+        item: props.item,
+        discount: {
+            type: 'amount',
+            value: parseMoney(rawInput),
+        },
+    });
+}
 </script>

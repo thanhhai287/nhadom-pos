@@ -30,17 +30,60 @@
                     :key="item.id"
                     :item="item"
                     :selected="selectedItemId === item.id"
+                    :can-discount="canDiscount"
                     @select="emit('select-item', $event)"
                     @increase="emit('increase-item', $event)"
                     @decrease="emit('decrease-item', $event)"
+                    @update-quantity="emit('update-quantity', $event)"
                     @remove="emit('remove-item', $event)"
                     @toggle-note="emit('toggle-note', $event)"
                     @update-note="emit('update-note', $event)"
+                    @toggle-discount="emit('toggle-discount', $event)"
+                    @update-discount="emit('update-discount', $event)"
                 />
             </div>
         </div>
 
         <div v-if="items.length > 0" class="pos-cart-panel__footer">
+            <div v-if="canDiscount" class="pos-cart-panel__order-discount">
+                <div class="pos-cart-panel__order-discount-row">
+                    <label for="pos-order-discount-input" class="pos-cart-panel__order-discount-label">
+                        Chiết khấu đơn
+                    </label>
+                    <div class="pos-discount-toggle" role="group" aria-label="Loại chiết khấu đơn">
+                        <button
+                            type="button"
+                            class="pos-btn pos-discount-toggle__btn"
+                            :class="{ 'is-active': orderDiscountType === 'amount' }"
+                            @click="changeOrderDiscountType('amount')"
+                        >
+                            ₫
+                        </button>
+                        <button
+                            type="button"
+                            class="pos-btn pos-discount-toggle__btn"
+                            :class="{ 'is-active': orderDiscountType === 'percent' }"
+                            @click="changeOrderDiscountType('percent')"
+                        >
+                            %
+                        </button>
+                    </div>
+                    <input
+                        id="pos-order-discount-input"
+                        type="text"
+                        inputmode="numeric"
+                        class="pos-input pos-cart-panel__order-discount-input"
+                        :placeholder="orderDiscountType === 'percent' ? '0 - 100%' : 'Số tiền ₫'"
+                        :value="formattedOrderDiscountInput"
+                        aria-label="Chiết khấu toàn đơn"
+                        @input="handleOrderDiscountInput($event.target.value)"
+                    >
+                </div>
+                <div v-if="orderDiscountInvalid" class="pos-cart-panel__discount-error">
+                    Chiết khấu đơn không được vượt quá tổng tiền hàng.
+                </div>
+            </div>
+
             <div class="pos-cart-panel__order-note">
                 <input
                     type="text"
@@ -50,6 +93,17 @@
                     aria-label="Ghi chú đơn hàng"
                     @input="emit('update:orderNote', $event.target.value)"
                 >
+            </div>
+
+            <div v-if="canDiscount && orderDiscountAmount > 0" class="pos-cart-panel__sub-summary">
+                <div class="pos-cart-panel__sub-row">
+                    <span>Tạm tính</span>
+                    <span>{{ formatPrice(resolvedItemsSubtotal) }}</span>
+                </div>
+                <div class="pos-cart-panel__sub-row is-discount">
+                    <span>Chiết khấu đơn</span>
+                    <span>-{{ formatPrice(orderDiscountAmount) }}</span>
+                </div>
             </div>
 
             <div class="pos-cart-panel__summary">
@@ -69,6 +123,7 @@
                 <button
                     type="button"
                     class="pos-btn pos-btn--primary pos-cart-panel__checkout-btn"
+                    :disabled="orderDiscountInvalid"
                     @click="emit('open-checkout')"
                 >
                     <span>Thanh toán</span>
@@ -80,10 +135,12 @@
 </template>
 
 <script setup>
-import { formatPrice } from '../composables/useMoney';
+import { computed } from 'vue';
+import { isDiscountInvalid } from '../composables/useCart';
+import { formatNumber, formatPrice, parseMoney } from '../composables/useMoney';
 import CartLine from './CartLine.vue';
 
-defineProps({
+const props = defineProps({
     tabLabel: {
         type: String,
         default: 'Giỏ hàng',
@@ -100,6 +157,18 @@ defineProps({
         type: String,
         default: '',
     },
+    orderDiscount: {
+        type: Object,
+        default: () => ({ type: 'amount', value: 0 }),
+    },
+    itemsSubtotal: {
+        type: Number,
+        default: null,
+    },
+    orderDiscountAmount: {
+        type: Number,
+        default: 0,
+    },
     totalQuantity: {
         type: Number,
         default: 0,
@@ -107,6 +176,10 @@ defineProps({
     totalPrice: {
         type: Number,
         default: 0,
+    },
+    canDiscount: {
+        type: Boolean,
+        default: false,
     },
     mobileOpen: {
         type: Boolean,
@@ -118,12 +191,66 @@ const emit = defineEmits([
     'select-item',
     'increase-item',
     'decrease-item',
+    'update-quantity',
     'remove-item',
     'toggle-note',
     'update-note',
+    'toggle-discount',
+    'update-discount',
     'update:orderNote',
+    'update:orderDiscount',
     'open-checkout',
     'copy-receipt',
     'close-mobile',
 ]);
+
+const resolvedItemsSubtotal = computed(() =>
+    props.itemsSubtotal !== null && props.itemsSubtotal !== undefined
+        ? props.itemsSubtotal
+        : props.totalPrice + props.orderDiscountAmount
+);
+
+const orderDiscountType = computed(() =>
+    props.orderDiscount?.type === 'percent' ? 'percent' : 'amount'
+);
+
+const orderDiscountValue = computed(() => Number(props.orderDiscount?.value) || 0);
+
+const orderDiscountInvalid = computed(
+    () => props.canDiscount && isDiscountInvalid(resolvedItemsSubtotal.value, props.orderDiscount)
+);
+
+const formattedOrderDiscountInput = computed(() => {
+    if (orderDiscountValue.value <= 0) {
+        return '';
+    }
+    if (orderDiscountType.value === 'percent') {
+        return String(orderDiscountValue.value);
+    }
+    return formatNumber(orderDiscountValue.value);
+});
+
+function changeOrderDiscountType(type) {
+    emit('update:orderDiscount', {
+        type,
+        value: 0,
+    });
+}
+
+function handleOrderDiscountInput(rawInput) {
+    if (orderDiscountType.value === 'percent') {
+        const cleaned = String(rawInput ?? '').replace(/[^0-9.]/g, '');
+        const numeric = cleaned === '' ? 0 : Number.parseFloat(cleaned);
+        emit('update:orderDiscount', {
+            type: 'percent',
+            value: Number.isFinite(numeric) && numeric >= 0 ? numeric : 0,
+        });
+        return;
+    }
+
+    emit('update:orderDiscount', {
+        type: 'amount',
+        value: parseMoney(rawInput),
+    });
+}
 </script>

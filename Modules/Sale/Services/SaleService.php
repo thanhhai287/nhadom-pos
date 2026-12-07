@@ -5,6 +5,7 @@ namespace Modules\Sale\Services;
 use App\Models\User;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 use Modules\People\Entities\Customer;
@@ -16,9 +17,11 @@ use Modules\Setting\Entities\Setting;
 
 class SaleService
 {
-    private const PAYMENT_METHODS = [
+    public const PAYMENT_METHODS = [
         'cash' => 'Cash',
         'bank_transfer' => 'Bank Transfer',
+        'card' => 'Card',
+        'ewallet' => 'E-Wallet',
     ];
 
     /**
@@ -107,20 +110,79 @@ class SaleService
                     ]);
                 }
 
+                $canDiscount = Gate::forUser($user)->allows('pos_discount');
                 $preparedLines = [];
-                $totalVnd = 0;
+                $itemsSubtotalVnd = 0;
 
-                foreach ($items as $item) {
+                foreach (array_values($items) as $index => $item) {
                     /** @var Product $product */
                     $product = $products->get((int) $item['product_id']);
                     $quantity = (int) $item['quantity'];
                     $basePriceVnd = (int) round($product->product_price);
                     $unitPriceVnd = $product->getEffectivePrice();
-                    $discountDiffVnd = max(0, $basePriceVnd - $unitPriceVnd);
-                    $subTotalVnd = $unitPriceVnd * $quantity;
-                    $discountType = ((int) $product->product_is_discount === 1 && (int) $product->product_discount_percentage > 0)
-                        ? 'percentage'
-                        : 'fixed';
+                    $catalogDiscountDiffVnd = max(0, $basePriceVnd - $unitPriceVnd);
+                    $lineGrossVnd = $unitPriceVnd * $quantity;
+
+                    $lineDiscountType = null;
+                    $lineDiscountPercentage = 0;
+                    $lineDiscountVnd = 0;
+
+                    if (isset($item['discount']) && is_array($item['discount'])) {
+                        $rawType = (string) ($item['discount']['type'] ?? 'amount');
+                        $rawValue = (float) ($item['discount']['value'] ?? 0);
+
+                        if ($rawValue < 0) {
+                            throw ValidationException::withMessages([
+                                "items.{$index}.discount.value" => ['Chiết khấu dòng hàng không được nhỏ hơn 0.'],
+                            ]);
+                        }
+
+                        if ($rawType === 'percent' && $rawValue > 100) {
+                            throw ValidationException::withMessages([
+                                "items.{$index}.discount.value" => ['Chiết khấu phần trăm của dòng hàng chỉ được từ 0 đến 100%.'],
+                            ]);
+                        }
+
+                        if ($rawValue > 0) {
+                            if (!$canDiscount) {
+                                throw ValidationException::withMessages([
+                                    'discount' => ['Bạn không có quyền áp dụng chiết khấu trên đơn hàng POS.'],
+                                ]);
+                            }
+
+                            $lineDiscountType = $rawType === 'percent' ? 'percent' : 'amount';
+
+                            if ($lineDiscountType === 'percent') {
+                                $lineDiscountPercentage = (int) round($rawValue);
+                                $lineDiscountVnd = (int) round($lineGrossVnd * $rawValue / 100);
+                            } else {
+                                $lineDiscountVnd = (int) round($rawValue);
+                                if ($lineDiscountVnd > $lineGrossVnd) {
+                                    throw ValidationException::withMessages([
+                                        "items.{$index}.discount.value" => [
+                                            sprintf(
+                                                'Chiết khấu dòng hàng (%s ₫) không được vượt quá thành tiền dòng (%s ₫).',
+                                                number_format($lineDiscountVnd, 0, ',', '.'),
+                                                number_format($lineGrossVnd, 0, ',', '.')
+                                            ),
+                                        ],
+                                    ]);
+                                }
+                            }
+                        }
+                    }
+
+                    $subTotalVnd = $lineGrossVnd - $lineDiscountVnd;
+
+                    if ($lineDiscountVnd > 0) {
+                        $storedProductDiscountVnd = $lineDiscountVnd;
+                        $discountType = $lineDiscountType === 'percent' ? 'percentage' : 'fixed';
+                    } else {
+                        $storedProductDiscountVnd = $catalogDiscountDiffVnd;
+                        $discountType = ((int) $product->product_is_discount === 1 && (int) $product->product_discount_percentage > 0)
+                            ? 'percentage'
+                            : 'fixed';
+                    }
 
                     $note = isset($item['note']) ? trim((string) $item['note']) : null;
                     if ($note === '') {
@@ -135,32 +197,130 @@ class SaleService
                         'price' => $basePriceVnd * 100,
                         'unit_price' => $unitPriceVnd * 100,
                         'sub_total' => $subTotalVnd * 100,
-                        'product_discount_amount' => $discountDiffVnd * 100,
+                        'product_discount_amount' => $storedProductDiscountVnd * 100,
                         'product_discount_type' => $discountType,
+                        'line_discount_type' => $lineDiscountType,
+                        'line_discount_percentage' => $lineDiscountPercentage,
+                        'line_discount_amount' => $lineDiscountVnd * 100,
                         'product_tax_amount' => 0,
                         'note' => $note,
                     ];
 
-                    $totalVnd += $subTotalVnd;
+                    $itemsSubtotalVnd += $subTotalVnd;
                 }
 
-                $paidAmountVnd = (int) $data['paid_amount'];
-                if ($paidAmountVnd < $totalVnd) {
+                $orderDiscountPercentage = 0;
+                $orderDiscountVnd = 0;
+
+                if (isset($data['order_discount']) && is_array($data['order_discount'])) {
+                    $rawOrderType = (string) ($data['order_discount']['type'] ?? 'amount');
+                    $rawOrderValue = (float) ($data['order_discount']['value'] ?? 0);
+
+                    if ($rawOrderValue < 0) {
+                        throw ValidationException::withMessages([
+                            'order_discount.value' => ['Chiết khấu đơn hàng không được nhỏ hơn 0.'],
+                        ]);
+                    }
+
+                    if ($rawOrderType === 'percent' && $rawOrderValue > 100) {
+                        throw ValidationException::withMessages([
+                            'order_discount.value' => ['Chiết khấu phần trăm của đơn hàng chỉ được từ 0 đến 100%.'],
+                        ]);
+                    }
+
+                    if ($rawOrderValue > 0) {
+                        if (!$canDiscount) {
+                            throw ValidationException::withMessages([
+                                'discount' => ['Bạn không có quyền áp dụng chiết khấu cho đơn hàng.'],
+                            ]);
+                        }
+
+                        if ($rawOrderType === 'percent') {
+                            $orderDiscountPercentage = (int) round($rawOrderValue);
+                            $orderDiscountVnd = (int) round($itemsSubtotalVnd * $rawOrderValue / 100);
+                        } else {
+                            $orderDiscountVnd = (int) round($rawOrderValue);
+                            if ($orderDiscountVnd > $itemsSubtotalVnd) {
+                                throw ValidationException::withMessages([
+                                    'order_discount.value' => [
+                                        sprintf(
+                                            'Chiết khấu đơn hàng (%s ₫) không được vượt quá tổng tiền hàng (%s ₫).',
+                                            number_format($orderDiscountVnd, 0, ',', '.'),
+                                            number_format($itemsSubtotalVnd, 0, ',', '.')
+                                        ),
+                                    ],
+                                ]);
+                            }
+                        }
+                    }
+                }
+
+                $totalVnd = max(0, $itemsSubtotalVnd - $orderDiscountVnd);
+
+                $paymentEntries = $this->normalizePayments($data);
+                $nonCashTotalVnd = 0;
+                $cashTenderedVnd = 0;
+
+                foreach ($paymentEntries as $entry) {
+                    if ($entry['method'] === 'cash') {
+                        $cashTenderedVnd += $entry['amount'];
+                    } else {
+                        $nonCashTotalVnd += $entry['amount'];
+                    }
+                }
+
+                if ($nonCashTotalVnd > $totalVnd) {
                     throw ValidationException::withMessages([
-                        'paid_amount' => [
+                        'payments' => [
                             sprintf(
-                                'Số tiền khách trả (%s ₫) nhỏ hơn tổng tiền cần thanh toán (%s ₫).',
-                                number_format($paidAmountVnd, 0, ',', '.'),
+                                'Tổng tiền chuyển khoản/thẻ/ví (%s ₫) không được vượt quá tổng phải trả (%s ₫).',
+                                number_format($nonCashTotalVnd, 0, ',', '.'),
                                 number_format($totalVnd, 0, ',', '.')
                             ),
                         ],
                     ]);
                 }
 
+                $remainingForCashVnd = $totalVnd - $nonCashTotalVnd;
+                $changeVnd = max(0, $cashTenderedVnd - $remainingForCashVnd);
+                $totalTenderedVnd = $nonCashTotalVnd + $cashTenderedVnd;
+                $netPaidVnd = $totalTenderedVnd - $changeVnd;
+                $dueVnd = max(0, $totalVnd - $netPaidVnd);
+
                 $customerId = !empty($data['customer_id']) ? (int) $data['customer_id'] : 1;
                 $customer = Customer::findOrFail($customerId);
 
-                $paymentMethodLabel = self::PAYMENT_METHODS[$data['payment_method']] ?? 'Cash';
+                if ($dueVnd > 0) {
+                    if (Gate::forUser($user)->denies('pos_sell_on_credit')) {
+                        throw ValidationException::withMessages([
+                            'paid_amount' => [
+                                sprintf(
+                                    'Số tiền khách trả (%s ₫) nhỏ hơn tổng cần thanh toán (%s ₫) và bạn không có quyền bán ghi nợ.',
+                                    number_format($totalTenderedVnd, 0, ',', '.'),
+                                    number_format($totalVnd, 0, ',', '.')
+                                ),
+                            ],
+                        ]);
+                    }
+
+                    if ((int) $customer->id === 1) {
+                        throw ValidationException::withMessages([
+                            'paid_amount' => [
+                                'Không thể bán ghi nợ cho Khách lẻ. Vui lòng chọn khách hàng cụ thể hoặc thu đủ số tiền cần thanh toán.',
+                            ],
+                        ]);
+                    }
+                }
+
+                if ($dueVnd === 0) {
+                    $paymentStatus = 'Paid';
+                } elseif ($netPaidVnd > 0) {
+                    $paymentStatus = 'Partial';
+                } else {
+                    $paymentStatus = 'Unpaid';
+                }
+
+                $paymentMethodLabel = $this->resolvePrimaryPaymentLabel($paymentEntries, $dueVnd);
                 $nowFormatted = now()->format('Y-m-d H:i:s');
 
                 $orderNote = isset($data['note']) ? trim((string) $data['note']) : null;
@@ -175,14 +335,15 @@ class SaleService
                     'customer_name' => $customer->customer_name,
                     'tax_percentage' => 0,
                     'tax_amount' => 0,
-                    'discount_percentage' => 0,
-                    'discount_amount' => 0,
+                    'discount_percentage' => $orderDiscountPercentage,
+                    'discount_amount' => $orderDiscountVnd * 100,
                     'shipping_amount' => 0,
                     'total_amount' => $totalVnd * 100,
-                    'paid_amount' => $paidAmountVnd * 100,
-                    'due_amount' => 0,
+                    'paid_amount' => $totalTenderedVnd * 100,
+                    'due_amount' => $dueVnd * 100,
+                    'change_amount' => $changeVnd * 100,
                     'status' => 'Completed',
-                    'payment_status' => 'Paid',
+                    'payment_status' => $paymentStatus,
                     'payment_method' => $paymentMethodLabel,
                     'note' => $orderNote,
                 ]);
@@ -200,14 +361,30 @@ class SaleService
                     ]);
                 }
 
-                if ($totalVnd > 0) {
-                    SalePayment::create([
-                        'date' => $nowFormatted,
-                        'reference' => 'INV/' . $sale->reference,
-                        'amount' => $totalVnd,
-                        'sale_id' => $sale->id,
-                        'payment_method' => $paymentMethodLabel,
-                    ]);
+                // Store net collected amount per SalePayment so SUM(SalePayment.amount) === total_amount - due_amount === paid_amount - change_amount
+                $remainingNetCashToRecord = $cashTenderedVnd - $changeVnd;
+                foreach ($paymentEntries as $entry) {
+                    if ($entry['amount'] <= 0) {
+                        continue;
+                    }
+
+                    $methodLabel = self::PAYMENT_METHODS[$entry['method']] ?? 'Cash';
+                    if ($entry['method'] === 'cash') {
+                        $netAmount = min($entry['amount'], $remainingNetCashToRecord);
+                        $remainingNetCashToRecord -= $netAmount;
+                    } else {
+                        $netAmount = $entry['amount'];
+                    }
+
+                    if ($netAmount > 0) {
+                        SalePayment::create([
+                            'date' => $nowFormatted,
+                            'reference' => 'INV/' . $sale->reference,
+                            'amount' => $netAmount,
+                            'sale_id' => $sale->id,
+                            'payment_method' => $methodLabel,
+                        ]);
+                    }
                 }
 
                 return $sale;
@@ -222,5 +399,68 @@ class SaleService
 
             throw $e;
         }
+    }
+
+    /**
+     * @return array<int, array{method: string, amount: int}>
+     */
+    private function normalizePayments(array $data): array
+    {
+        if (array_key_exists('payments', $data) && is_array($data['payments'])) {
+            $normalized = [];
+            foreach ($data['payments'] as $entry) {
+                $method = (string) ($entry['method'] ?? 'cash');
+                $amount = (int) round((float) ($entry['amount'] ?? 0));
+                $normalized[] = [
+                    'method' => $method,
+                    'amount' => max(0, $amount),
+                ];
+            }
+            return $normalized;
+        }
+
+        $legacyMethod = (string) ($data['payment_method'] ?? 'cash');
+        $legacyAmount = (int) round((float) ($data['paid_amount'] ?? 0));
+
+        return [
+            [
+                'method' => $legacyMethod,
+                'amount' => max(0, $legacyAmount),
+            ],
+        ];
+    }
+
+    /**
+     * @param array<int, array{method: string, amount: int}> $paymentEntries
+     */
+    private function resolvePrimaryPaymentLabel(array $paymentEntries, int $dueVnd): string
+    {
+        $positiveMethods = [];
+        foreach ($paymentEntries as $entry) {
+            if ($entry['amount'] > 0) {
+                $label = self::PAYMENT_METHODS[$entry['method']] ?? 'Cash';
+                $positiveMethods[$label] = true;
+            }
+        }
+
+        $distinctLabels = array_keys($positiveMethods);
+        if (count($distinctLabels) === 1) {
+            return $distinctLabels[0];
+        }
+
+        if (count($distinctLabels) > 1) {
+            return 'Multiple';
+        }
+
+        if ($dueVnd > 0) {
+            return 'Credit';
+        }
+
+        if (!empty($paymentEntries)) {
+            $firstMethod = $paymentEntries[0]['method'];
+            return self::PAYMENT_METHODS[$firstMethod] ?? 'Cash';
+        }
+
+        return 'Cash';
     }
 }

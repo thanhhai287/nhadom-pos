@@ -1,6 +1,6 @@
 <template>
     <div v-if="open && items.length > 0" class="pos-modal-backdrop" role="dialog" aria-modal="true" aria-label="Xác nhận thanh toán">
-        <div class="pos-modal-drawer">
+        <div class="pos-modal-drawer pos-checkout-drawer">
             <header class="pos-modal-drawer__header">
                 <h2 class="pos-modal-drawer__title">Xác nhận thanh toán</h2>
                 <button
@@ -20,6 +20,11 @@
                     <span>{{ error }}</span>
                 </div>
 
+                <div v-if="hasNonCashOverflow" class="pos-alert pos-alert--danger" role="alert">
+                    <i class="bi bi-exclamation-circle-fill" aria-hidden="true"></i>
+                    <span>Tổng tiền chuyển khoản/thẻ/ví không được vượt quá tổng tiền phải trả.</span>
+                </div>
+
                 <div class="pos-checkout-summary">
                     <div class="pos-checkout-summary__row">
                         <span>Khách hàng</span>
@@ -32,66 +37,166 @@
                         <span>Tổng số lượng</span>
                         <span>{{ totalQuantity }} sản phẩm</span>
                     </div>
+                    <div v-if="orderDiscountAmount > 0" class="pos-checkout-summary__row">
+                        <span>Tạm tính</span>
+                        <span>{{ formatPrice(itemsSubtotal || totalPrice + orderDiscountAmount) }}</span>
+                    </div>
+                    <div v-if="orderDiscountAmount > 0" class="pos-checkout-summary__row is-discount">
+                        <span>Chiết khấu đơn</span>
+                        <span>-{{ formatPrice(orderDiscountAmount) }}</span>
+                    </div>
                     <div class="pos-checkout-summary__row is-total">
-                        <span>Tổng cộng</span>
+                        <span>Tổng phải trả</span>
                         <strong class="pos-checkout-summary__total">{{ formatPrice(totalPrice) }}</strong>
                     </div>
-                    <div class="pos-checkout-summary__row">
-                        <label for="pos-paid-input" class="pos-checkout-summary__label">Khách trả (₫)</label>
-                        <input
-                            id="pos-paid-input"
-                            type="text"
-                            inputmode="numeric"
-                            class="pos-input pos-checkout-summary__paid-input"
-                            :value="formattedPaid"
-                            @input="emit('update:formattedPaid', $event.target.value)"
-                        >
-                    </div>
-                    <div v-if="paid >= totalPrice" class="pos-checkout-summary__row">
+
+                    <template v-if="isLegacyMode">
+                        <div class="pos-checkout-summary__row">
+                            <label for="pos-paid-input" class="pos-checkout-summary__label">Khách trả (₫)</label>
+                            <input
+                                id="pos-paid-input"
+                                type="text"
+                                inputmode="numeric"
+                                class="pos-input pos-checkout-summary__paid-input"
+                                :value="formattedPaid"
+                                @input="emit('update:formattedPaid', $event.target.value)"
+                            >
+                        </div>
+                    </template>
+                    <template v-else>
+                        <div class="pos-checkout-summary__row">
+                            <span>Tổng khách trả</span>
+                            <strong>{{ formatPrice(totalPaidAmount) }}</strong>
+                        </div>
+                    </template>
+
+                    <div v-if="!hasNonCashOverflow && shortfallAmount === 0" class="pos-checkout-summary__row">
                         <span>Tiền thừa</span>
-                        <strong class="pos-checkout-summary__change">{{ formatPrice(paid - totalPrice) }}</strong>
+                        <strong class="pos-checkout-summary__change">{{ formatPrice(changeAmount) }}</strong>
                     </div>
-                    <div v-else class="pos-checkout-summary__row is-shortfall">
+                    <div v-else-if="!hasNonCashOverflow && shortfallAmount > 0" class="pos-checkout-summary__row is-shortfall">
                         <span>Còn thiếu</span>
-                        <strong>{{ formatPrice(totalPrice - paid) }}</strong>
+                        <strong>{{ formatPrice(shortfallAmount) }}</strong>
                     </div>
                 </div>
 
-                <div class="pos-payment-methods" role="radiogroup" aria-label="Phương thức thanh toán">
-                    <button
-                        type="button"
-                        class="pos-btn pos-payment-methods__option"
-                        :class="{ 'is-active': paymentMethod === 'Cash' }"
-                        @click="emit('update:paymentMethod', 'Cash')"
-                    >
-                        <i class="bi bi-cash-coin" aria-hidden="true"></i>
-                        <span>Tiền mặt</span>
-                    </button>
-                    <button
-                        type="button"
-                        class="pos-btn pos-payment-methods__option"
-                        :class="{ 'is-active': paymentMethod === 'Bank Transfer' }"
-                        @click="emit('update:paymentMethod', 'Bank Transfer')"
-                    >
-                        <i class="bi bi-bank" aria-hidden="true"></i>
-                        <span>Chuyển khoản</span>
-                    </button>
-                </div>
+                <template v-if="isLegacyMode">
+                    <div class="pos-payment-methods" role="radiogroup" aria-label="Phương thức thanh toán">
+                        <button
+                            type="button"
+                            class="pos-btn pos-payment-methods__option"
+                            :class="{ 'is-active': paymentMethod === 'Cash' }"
+                            @click="emit('update:paymentMethod', 'Cash')"
+                        >
+                            <i class="bi bi-cash-coin" aria-hidden="true"></i>
+                            <span>Tiền mặt</span>
+                        </button>
+                        <button
+                            type="button"
+                            class="pos-btn pos-payment-methods__option"
+                            :class="{ 'is-active': paymentMethod === 'Bank Transfer' }"
+                            @click="emit('update:paymentMethod', 'Bank Transfer')"
+                        >
+                            <i class="bi bi-bank" aria-hidden="true"></i>
+                            <span>Chuyển khoản</span>
+                        </button>
+                    </div>
+                </template>
+                <template v-else>
+                    <div class="pos-multi-payments" aria-label="Danh sách phương thức thanh toán">
+                        <div class="pos-multi-payments__header">
+                            <span class="pos-multi-payments__title">Phương thức thanh toán</span>
+                            <button
+                                v-if="payments.length < 4"
+                                type="button"
+                                class="pos-btn pos-btn--outline-accent pos-multi-payments__add-btn"
+                                @click="emit('add-payment')"
+                            >
+                                <i class="bi bi-plus-lg" aria-hidden="true"></i>
+                                <span>+ Thêm phương thức</span>
+                            </button>
+                        </div>
 
-                <div class="pos-quick-cash">
+                        <div
+                            v-for="(row, idx) in payments"
+                            :key="row.id ?? idx"
+                            class="pos-multi-payments__row"
+                        >
+                            <select
+                                class="pos-input pos-multi-payments__method-select"
+                                :value="row.method"
+                                :aria-label="`Phương thức dòng ${idx + 1}`"
+                                @change="emit('update-payment', { id: row.id, method: $event.target.value, amount: row.amount })"
+                            >
+                                <option
+                                    v-for="option in paymentMethodOptions"
+                                    :key="option.value"
+                                    :value="option.value"
+                                >
+                                    {{ option.label }}
+                                </option>
+                            </select>
+
+                            <input
+                                type="text"
+                                inputmode="numeric"
+                                class="pos-input pos-multi-payments__amount-input"
+                                :value="formatNumber(row.amount)"
+                                :aria-label="`Số tiền phương thức ${idx + 1}`"
+                                @input="handleRowAmountInput(row, $event.target.value)"
+                            >
+
+                            <button
+                                v-if="payments.length > 1"
+                                type="button"
+                                class="pos-btn pos-btn--icon pos-btn--outline-danger pos-multi-payments__remove-btn"
+                                :aria-label="`Xóa phương thức dòng ${idx + 1}`"
+                                @click="emit('remove-payment', row.id)"
+                            >
+                                <i class="bi bi-trash" aria-hidden="true"></i>
+                            </button>
+                        </div>
+                    </div>
+                </template>
+
+                <slot name="vietqr"></slot>
+
+                <div v-if="hasCashMethod && quickCashSuggestions.length > 0" class="pos-quick-cash">
                     <button
                         v-for="suggestion in quickCashSuggestions"
                         :key="suggestion.label"
                         type="button"
                         class="pos-btn pos-quick-cash__btn"
                         :class="{
-                            'is-selected': paid === suggestion.amount,
+                            'is-selected': cashAmount === suggestion.amount,
                             'is-exact': suggestion.isExact,
                         }"
                         @click="emit('select-cash', suggestion.amount)"
                     >
                         {{ suggestion.label }}
                     </button>
+                </div>
+
+                <div
+                    v-if="canSellOnCredit && isRealCustomer && shortfallAmount > 0 && !hasNonCashOverflow"
+                    class="pos-credit-option"
+                >
+                    <label class="pos-credit-option__label">
+                        <input
+                            type="checkbox"
+                            class="pos-credit-option__checkbox"
+                            :checked="sellOnCredit"
+                            @change="emit('update:sellOnCredit', $event.target.checked)"
+                        >
+                        <span>Ghi nợ phần còn thiếu (<strong>{{ formatPrice(shortfallAmount) }}</strong>)</span>
+                    </label>
+                </div>
+                <div
+                    v-else-if="canSellOnCredit && !isRealCustomer && shortfallAmount > 0 && !hasNonCashOverflow"
+                    class="pos-credit-hint"
+                >
+                    <i class="bi bi-info-circle" aria-hidden="true"></i>
+                    <span>Chọn khách hàng cụ thể (không phải Khách lẻ) để ghi nợ phần còn thiếu.</span>
                 </div>
             </div>
 
@@ -107,7 +212,7 @@
                 <button
                     type="button"
                     class="pos-btn pos-btn--primary pos-modal-drawer__submit"
-                    :disabled="paid < totalPrice || isSubmitting"
+                    :disabled="!canConfirmCheckout || isSubmitting"
                     @click="emit('confirm')"
                 >
                     <span v-if="isSubmitting" class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
@@ -120,7 +225,14 @@
 
 <script setup>
 import { computed } from 'vue';
-import { formatPrice } from '../composables/useMoney';
+import { formatNumber, formatPrice, parseMoney } from '../composables/useMoney';
+
+const paymentMethodOptions = [
+    { value: 'cash', label: 'Tiền mặt' },
+    { value: 'bank_transfer', label: 'Chuyển khoản' },
+    { value: 'card', label: 'Thẻ' },
+    { value: 'ewallet', label: 'Ví điện tử' },
+];
 
 const props = defineProps({
     open: {
@@ -139,9 +251,21 @@ const props = defineProps({
         type: Number,
         default: 0,
     },
+    itemsSubtotal: {
+        type: Number,
+        default: 0,
+    },
+    orderDiscountAmount: {
+        type: Number,
+        default: 0,
+    },
     totalPrice: {
         type: Number,
         default: 0,
+    },
+    payments: {
+        type: Array,
+        default: null,
     },
     paid: {
         type: Number,
@@ -159,6 +283,14 @@ const props = defineProps({
         type: Array,
         default: () => [],
     },
+    canSellOnCredit: {
+        type: Boolean,
+        default: false,
+    },
+    sellOnCredit: {
+        type: Boolean,
+        default: false,
+    },
     isSubmitting: {
         type: Boolean,
         default: false,
@@ -175,8 +307,77 @@ const emit = defineEmits([
     'update:formattedPaid',
     'update:paymentMethod',
     'select-cash',
+    'add-payment',
+    'update-payment',
+    'remove-payment',
+    'update:sellOnCredit',
 ]);
+
+const isLegacyMode = computed(() => !Array.isArray(props.payments));
+
+const normalizedRows = computed(() => {
+    if (!isLegacyMode.value) {
+        return props.payments.map((entry) => ({
+            method: entry.method || 'cash',
+            amount: Math.max(0, Math.round(Number(entry.amount) || 0)),
+        }));
+    }
+
+    const method = props.paymentMethod === 'Bank Transfer' ? 'bank_transfer' : 'cash';
+    return [
+        {
+            method,
+            amount: Math.max(0, Math.round(Number(props.paid) || 0)),
+        },
+    ];
+});
+
+const cashAmount = computed(() =>
+    normalizedRows.value
+        .filter((row) => row.method === 'cash')
+        .reduce((sum, row) => sum + row.amount, 0)
+);
+
+const nonCashAmount = computed(() =>
+    normalizedRows.value
+        .filter((row) => row.method !== 'cash')
+        .reduce((sum, row) => sum + row.amount, 0)
+);
+
+const totalPaidAmount = computed(() => cashAmount.value + nonCashAmount.value);
+
+const hasCashMethod = computed(() => normalizedRows.value.some((row) => row.method === 'cash'));
+
+const hasNonCashOverflow = computed(() => nonCashAmount.value > props.totalPrice);
+
+const remainingForCash = computed(() => Math.max(0, props.totalPrice - nonCashAmount.value));
+
+const changeAmount = computed(() => Math.max(0, cashAmount.value - remainingForCash.value));
+
+const shortfallAmount = computed(() => {
+    const netCollected = totalPaidAmount.value - changeAmount.value;
+    return Math.max(0, props.totalPrice - netCollected);
+});
 
 const customerName = computed(() => props.customer?.customer_name || 'Khách lẻ');
 const customerPhone = computed(() => props.customer?.customer_phone || '');
+const isRealCustomer = computed(() => Boolean(props.customer && Number(props.customer.id) > 1));
+
+const canConfirmCheckout = computed(() => {
+    if (hasNonCashOverflow.value) {
+        return false;
+    }
+    if (shortfallAmount.value === 0) {
+        return true;
+    }
+    return props.canSellOnCredit && isRealCustomer.value && props.sellOnCredit;
+});
+
+function handleRowAmountInput(row, rawValue) {
+    emit('update-payment', {
+        id: row.id,
+        method: row.method,
+        amount: parseMoney(rawValue),
+    });
+}
 </script>

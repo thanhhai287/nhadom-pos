@@ -32,7 +32,11 @@
                         <span>Tổng tiền</span>
                         <strong class="pos-payment-success__total">{{ formatPrice(sale.total) }}</strong>
                     </div>
-                    <div class="pos-payment-success__row">
+                    <div v-if="sale.due > 0" class="pos-payment-success__row is-shortfall">
+                        <span>Ghi nợ còn lại</span>
+                        <strong>{{ formatPrice(sale.due) }}</strong>
+                    </div>
+                    <div v-else class="pos-payment-success__row">
                         <span>Tiền thừa</span>
                         <strong class="pos-payment-success__change">{{ formatPrice(sale.change) }}</strong>
                     </div>

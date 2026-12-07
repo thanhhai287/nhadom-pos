@@ -7,6 +7,7 @@ use Illuminate\Contracts\Support\Renderable;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Modules\People\Entities\Customer;
 use Modules\Product\Entities\Category;
 use Modules\Product\Entities\Product;
@@ -21,7 +22,13 @@ class PosController extends Controller
     public function index() {
         Cart::instance('sale')->destroy();
 
-        return view('sale::pos.index');
+        $posPermissions = array_values(array_filter([
+            Gate::allows('create_pos_sales') ? 'create_pos_sales' : null,
+            Gate::allows('pos_discount') ? 'pos_discount' : null,
+            Gate::allows('pos_sell_on_credit') ? 'pos_sell_on_credit' : null,
+        ]));
+
+        return view('sale::pos.index', compact('posPermissions'));
     }
 
 

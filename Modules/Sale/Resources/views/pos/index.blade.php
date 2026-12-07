@@ -18,6 +18,7 @@
                 customers-url="{{ route('app.pos.customers.index', [], false) }}"
                 provinces-url="{{ route('app.pos.locations.provinces', [], false) }}"
                 sale-store="{{ route('app.pos.checkout', [], false) }}"
+                :permissions='@json($posPermissions ?? [])'
             ></pos-app>
         </div>
     </div>

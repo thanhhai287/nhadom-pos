@@ -40,16 +40,16 @@ class PosCheckoutTest extends TestCase
             ],
             'customer_id' => null,
             'payment_method' => 'bank_transfer',
-            'paid_amount' => 100000,
+            'paid_amount' => 85000,
             'client_uuid' => (string) Str::uuid(),
         ]);
 
-        // Expected total: 2 * 25,000 + 1 * 35,000 = 85,000; change = 15,000
+        // Expected total: 2 * 25,000 + 1 * 35,000 = 85,000; exact bank transfer -> change = 0
         $response->assertStatus(201)
             ->assertJsonStructure(['sale_id', 'reference', 'total', 'change', 'print_url'])
             ->assertJson([
                 'total' => 85000,
-                'change' => 15000,
+                'change' => 0,
             ]);
 
         $saleId = $response->json('sale_id');
@@ -58,7 +58,7 @@ class PosCheckoutTest extends TestCase
         $this->assertSame(1, (int) $sale->customer_id);
         $this->assertSame('Khách lẻ', $sale->customer_name);
         $this->assertSame(85000, (int) $sale->total_amount);
-        $this->assertSame(100000, (int) $sale->paid_amount);
+        $this->assertSame(85000, (int) $sale->paid_amount);
         $this->assertSame('Bank Transfer', $sale->payment_method);
 
         $detail1 = $sale->saleDetails->firstWhere('product_id', $p1->id);
@@ -325,7 +325,7 @@ class PosCheckoutTest extends TestCase
                 ],
                 'paid_amount' => 60000,
                 'total_amount' => 2,
-                'payment_method' => 'Bank Transfer',
+                'payment_method' => 'Cash',
             ],
         ]);
 

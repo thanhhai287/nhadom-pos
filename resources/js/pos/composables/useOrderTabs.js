@@ -2,8 +2,12 @@ import { computed, ref, watch } from 'vue';
 import {
     CART_STORAGE_KEY,
     LEGACY_CART_STORAGE_KEY,
+    calculateDiscountAmount,
+    calculateLineSubtotal,
     generateClientUuid,
+    isDiscountInvalid,
     sanitizeCartItem,
+    sanitizeDiscount,
 } from './useCart';
 
 export const TABS_STORAGE_KEY = 'nhadom.pos.tabs.v1';
@@ -54,6 +58,7 @@ function createBlankTab(number = 1, overrides = {}) {
         items: sanitizedItems,
         customer: sanitizeTabCustomer(overrides.customer),
         note: typeof overrides.note === 'string' ? overrides.note : '',
+        orderDiscount: sanitizeDiscount(overrides.orderDiscount),
         client_uuid: overrides.client_uuid || generateClientUuid(),
         selectedItemId:
             overrides.selectedItemId ??
@@ -106,10 +111,41 @@ export function useOrderTabs(options = {}) {
         },
     });
 
-    const totalPrice = computed(() =>
+    const orderDiscount = computed({
+        get() {
+            return activeTab.value && activeTab.value.orderDiscount
+                ? activeTab.value.orderDiscount
+                : { type: 'amount', value: 0 };
+        },
+        set(val) {
+            if (activeTab.value) {
+                activeTab.value.orderDiscount = sanitizeDiscount(val);
+            }
+        },
+    });
+
+    const itemsSubtotal = computed(() =>
         items.value.reduce((total, item) => {
-            return total + (Number(item.product_price) || 0) * (Number(item.quantity) || 0);
+            return total + calculateLineSubtotal(item);
         }, 0)
+    );
+
+    const orderDiscountAmount = computed(() =>
+        calculateDiscountAmount(itemsSubtotal.value, orderDiscount.value)
+    );
+
+    const hasInvalidDiscount = computed(() => {
+        for (const item of items.value) {
+            const lineGross = Math.round(Number(item.product_price) || 0) * Math.max(1, Number(item.quantity) || 1);
+            if (isDiscountInvalid(lineGross, item.discount)) {
+                return true;
+            }
+        }
+        return isDiscountInvalid(itemsSubtotal.value, orderDiscount.value);
+    });
+
+    const totalPrice = computed(() =>
+        Math.max(0, itemsSubtotal.value - orderDiscountAmount.value)
     );
 
     const totalQuantity = computed(() =>
@@ -169,7 +205,6 @@ export function useOrderTabs(options = {}) {
                         ? desiredActive
                         : restored[0].id;
 
-                    // Clean up legacy single-cart keys if still lingering
                     storage.removeItem(CART_STORAGE_KEY);
                     storage.removeItem(LEGACY_CART_STORAGE_KEY);
                     persistTabs();
@@ -180,7 +215,6 @@ export function useOrderTabs(options = {}) {
             }
         }
 
-        // Migrate from T05/T08 nhadom.pos.cart.v1 or legacy shopItems
         let legacyCartRaw = storage.getItem(CART_STORAGE_KEY);
         if (!legacyCartRaw) {
             legacyCartRaw = storage.getItem(LEGACY_CART_STORAGE_KEY);
@@ -276,7 +310,6 @@ export function useOrderTabs(options = {}) {
         }
 
         if (tabs.value.length <= 1) {
-            // Keep at least 1 tab open, reset it cleanly
             const resetTab = createBlankTab(1);
             tabs.value = [resetTab];
             activeTabId.value = resetTab.id;
@@ -307,6 +340,7 @@ export function useOrderTabs(options = {}) {
         target.items = [];
         target.customer = cloneWalkInCustomer();
         target.note = '';
+        target.orderDiscount = { type: 'amount', value: 0 };
         target.selectedItemId = null;
         target.client_uuid = generateClientUuid();
     }
@@ -341,6 +375,8 @@ export function useOrderTabs(options = {}) {
                 unit: product.unit,
                 isShowNote: false,
                 note: '',
+                isShowDiscount: false,
+                discount: { type: 'amount', value: 0 },
                 product_is_discount: product.product_is_discount || 0,
                 product_discount_percentage: product.product_discount_percentage || 0,
                 product_discount_amount: product.product_discount_amount || 0,
@@ -390,6 +426,18 @@ export function useOrderTabs(options = {}) {
         }
     }
 
+    function setItemQuantity(itemOrId, nextQty) {
+        const index = findItemIndexInActive(itemOrId);
+        if (index === -1 || !activeTab.value) {
+            return;
+        }
+
+        const parsed = Number.parseInt(nextQty, 10);
+        activeTab.value.items[index].quantity = Number.isFinite(parsed) && parsed > 0 ? parsed : 1;
+        activeTab.value.selectedItemId = activeTab.value.items[index].id;
+        refreshActiveTabClientUuid();
+    }
+
     function removeItem(itemOrId) {
         const index = findItemIndexInActive(itemOrId);
         if (index === -1 || !activeTab.value) {
@@ -424,6 +472,32 @@ export function useOrderTabs(options = {}) {
         activeTab.value.items[index].note = typeof note === 'string' ? note : '';
     }
 
+    function toggleItemDiscount(itemOrId) {
+        const index = findItemIndexInActive(itemOrId);
+        if (index === -1 || !activeTab.value) {
+            return;
+        }
+        activeTab.value.items[index].isShowDiscount = !activeTab.value.items[index].isShowDiscount;
+        activeTab.value.selectedItemId = activeTab.value.items[index].id;
+    }
+
+    function updateItemDiscount(itemOrId, nextDiscount) {
+        const index = findItemIndexInActive(itemOrId);
+        if (index === -1 || !activeTab.value) {
+            return;
+        }
+        activeTab.value.items[index].discount = sanitizeDiscount(nextDiscount);
+        refreshActiveTabClientUuid();
+    }
+
+    function setOrderDiscount(nextDiscount) {
+        if (!activeTab.value) {
+            return;
+        }
+        activeTab.value.orderDiscount = sanitizeDiscount(nextDiscount);
+        refreshActiveTabClientUuid();
+    }
+
     function setCustomer(nextCustomer) {
         if (!activeTab.value) {
             return;
@@ -448,12 +522,34 @@ export function useOrderTabs(options = {}) {
         return activeTab.value.client_uuid;
     }
 
-    function buildCheckoutItemsPayload() {
-        return items.value.map((item) => ({
-            product_id: item.id,
-            quantity: item.quantity,
-            note: item.note && item.note.trim() !== '' ? item.note.trim() : null,
-        }));
+    function buildCheckoutItemsPayload(includeDiscounts = true) {
+        return items.value.map((item) => {
+            const payload = {
+                product_id: item.id,
+                quantity: item.quantity,
+                note: item.note && item.note.trim() !== '' ? item.note.trim() : null,
+            };
+
+            if (includeDiscounts && item.discount && Number(item.discount.value) > 0) {
+                payload.discount = {
+                    type: item.discount.type === 'percent' ? 'percent' : 'amount',
+                    value: Number(item.discount.value),
+                };
+            }
+
+            return payload;
+        });
+    }
+
+    function buildOrderDiscountPayload(includeDiscounts = true) {
+        if (!includeDiscounts || !orderDiscount.value || Number(orderDiscount.value.value) <= 0) {
+            return null;
+        }
+
+        return {
+            type: orderDiscount.value.type === 'percent' ? 'percent' : 'amount',
+            value: Number(orderDiscount.value.value),
+        };
     }
 
     if (options.autoRestore !== false) {
@@ -471,6 +567,10 @@ export function useOrderTabs(options = {}) {
         selectedItemId,
         customer,
         orderNote,
+        orderDiscount,
+        itemsSubtotal,
+        orderDiscountAmount,
+        hasInvalidDiscount,
         totalPrice,
         totalQuantity,
         quantityByProductId,
@@ -487,12 +587,17 @@ export function useOrderTabs(options = {}) {
         selectItem,
         increaseItem,
         decreaseItem,
+        setItemQuantity,
         removeItem,
         toggleNote,
         updateNote,
+        toggleItemDiscount,
+        updateItemDiscount,
+        setOrderDiscount,
         setCustomer,
         resetCustomerToWalkIn,
         ensureClientUuid,
         buildCheckoutItemsPayload,
+        buildOrderDiscountPayload,
     };
 }

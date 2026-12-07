@@ -72,16 +72,24 @@
                 :items="items"
                 :selected-item-id="selectedItemId"
                 :order-note="orderNote"
+                :order-discount="orderDiscount"
+                :items-subtotal="itemsSubtotal"
+                :order-discount-amount="orderDiscountAmount"
                 :total-quantity="totalQuantity"
                 :total-price="totalPrice"
+                :can-discount="canDiscount"
                 :mobile-open="isMobileCartOpen"
                 @select-item="selectItem"
                 @increase-item="increaseItem"
                 @decrease-item="decreaseItem"
+                @update-quantity="handleUpdateQuantity"
                 @remove-item="removeItem"
                 @toggle-note="toggleNote"
                 @update-note="handleUpdateNote"
+                @toggle-discount="toggleItemDiscount"
+                @update-discount="handleUpdateItemDiscount"
                 @update:order-note="orderNote = $event"
+                @update:order-discount="setOrderDiscount"
                 @open-checkout="openCheckout"
                 @copy-receipt="captureAndSave"
                 @close-mobile="isMobileCartOpen = false"
@@ -124,18 +132,22 @@
             :customer="customer"
             :items="items"
             :total-quantity="totalQuantity"
+            :items-subtotal="itemsSubtotal"
+            :order-discount-amount="orderDiscountAmount"
             :total-price="totalPrice"
-            :paid="paid"
-            :formatted-paid="formattedPaid"
-            :payment-method="paymentMethod"
+            :payments="paymentRows"
             :quick-cash-suggestions="quickCashSuggestions"
+            :can-sell-on-credit="canSellOnCredit"
+            :sell-on-credit="sellOnCredit"
             :is-submitting="isSubmitting"
             :error="checkoutError"
             @close="closeCheckout"
             @confirm="submitSale"
-            @update:formatted-paid="formattedPaid = $event"
-            @update:payment-method="paymentMethod = $event"
-            @select-cash="setPaid"
+            @add-payment="handleAddPaymentRow"
+            @update-payment="handleUpdatePaymentRow"
+            @remove-payment="handleRemovePaymentRow"
+            @select-cash="handleSelectQuickCash"
+            @update:sell-on-credit="sellOnCredit = $event"
         />
 
         <PaymentSuccess
@@ -203,7 +215,11 @@
                         <strong>Tổng ({{ receiptPreviewQuantity }} SP)</strong>
                         <strong>{{ formatPrice(receiptPreviewTotal) }}</strong>
                     </div>
-                    <div v-if="completedSale" class="pos-receipt-capture__total-row">
+                    <div v-if="completedSale && completedSale.due > 0" class="pos-receipt-capture__total-row">
+                        <span>Ghi nợ còn lại</span>
+                        <span>{{ formatPrice(completedSale.due) }}</span>
+                    </div>
+                    <div v-else-if="completedSale" class="pos-receipt-capture__total-row">
                         <span>Tiền thừa</span>
                         <span>{{ formatPrice(completedSale.change) }}</span>
                     </div>
@@ -236,7 +252,7 @@ import QuickCreateCustomerModal from './components/QuickCreateCustomerModal.vue'
 import ShortcutHelpModal from './components/ShortcutHelpModal.vue';
 import { useUsbScanner } from './composables/useBarcodeScanner';
 import { useMedia } from './composables/useMedia';
-import { formatPrice, useMoney } from './composables/useMoney';
+import { buildQuickCashSuggestions, formatPrice } from './composables/useMoney';
 import { MAX_POS_TABS, useOrderTabs } from './composables/useOrderTabs';
 import { findProductByExactCode, matchesProductQuery } from './composables/useProductSearch';
 import { playBeep, vibrateSuccess } from './composables/useSound';
@@ -282,6 +298,10 @@ const props = defineProps({
         type: String,
         default: '',
     },
+    permissions: {
+        type: Array,
+        default: () => [],
+    },
 });
 
 const resolvedProductsUrl = computed(() => props.productsUrl || props.products_url || '/app/pos/products');
@@ -291,6 +311,13 @@ const resolvedProvincesUrl = computed(
     () => props.provincesUrl || props.provinces_url || '/app/pos/locations/provinces'
 );
 const resolvedCheckoutUrl = computed(() => props.saleStore || props.sale_store || '/app/pos/checkout');
+
+const canDiscount = computed(
+    () => Array.isArray(props.permissions) && props.permissions.includes('pos_discount')
+);
+const canSellOnCredit = computed(
+    () => Array.isArray(props.permissions) && props.permissions.includes('pos_sell_on_credit')
+);
 
 const {
     tabs,
@@ -302,6 +329,10 @@ const {
     selectedItemId,
     customer,
     orderNote,
+    orderDiscount,
+    itemsSubtotal,
+    orderDiscountAmount,
+    hasInvalidDiscount,
     totalPrice,
     totalQuantity,
     quantityByProductId,
@@ -315,23 +346,19 @@ const {
     selectItem,
     increaseItem,
     decreaseItem,
+    setItemQuantity,
     removeItem,
     toggleNote,
     updateNote,
+    toggleItemDiscount,
+    updateItemDiscount,
+    setOrderDiscount,
     setCustomer,
     resetCustomerToWalkIn,
     ensureClientUuid,
     buildCheckoutItemsPayload,
+    buildOrderDiscountPayload,
 } = useOrderTabs();
-
-const {
-    paid,
-    formattedPaid,
-    quickCashSuggestions,
-    setPaid,
-    syncPaidToTotal,
-    resetPaid,
-} = useMoney(totalPrice);
 
 const isSmallDevice = useMedia('only screen and (max-width: 767.98px)');
 
@@ -349,7 +376,9 @@ const isShowShortcutHelp = ref(false);
 const isShowQuickCustomerModal = ref(false);
 const quickCustomerSeedQuery = ref('');
 const cameraScanStatus = ref(null);
-const paymentMethod = ref('Cash');
+const paymentRows = ref([{ id: 1, method: 'cash', amount: 0 }]);
+let nextPaymentRowId = 2;
+const sellOnCredit = ref(false);
 const isSubmitting = ref(false);
 const checkoutError = ref('');
 const completedSale = ref(null);
@@ -363,6 +392,20 @@ const customerInputRef = ref(null);
 const screenshotWrapperRef = ref(null);
 const screenshotElementRef = ref(null);
 
+const nonCashPaymentTotal = computed(() =>
+    paymentRows.value
+        .filter((row) => row.method !== 'cash')
+        .reduce((sum, row) => sum + Math.max(0, Math.round(Number(row.amount) || 0)), 0)
+);
+
+const remainingForCashSuggestion = computed(() =>
+    Math.max(0, totalPrice.value - nonCashPaymentTotal.value)
+);
+
+const quickCashSuggestions = computed(() =>
+    buildQuickCashSuggestions(remainingForCashSuggestion.value)
+);
+
 const filteredProducts = computed(() => {
     return allProducts.value.filter((product) => {
         if (categoryId.value !== 0 && product.category_id !== categoryId.value) {
@@ -375,6 +418,20 @@ const filteredProducts = computed(() => {
 const receiptPreviewItems = computed(() => (completedSale.value ? completedSale.value.items : items.value));
 const receiptPreviewQuantity = computed(() => (completedSale.value ? completedSale.value.quantity : totalQuantity.value));
 const receiptPreviewTotal = computed(() => (completedSale.value ? completedSale.value.total : totalPrice.value));
+
+function sanitizeDiscountsForUnauthorizedUser() {
+    if (canDiscount.value) {
+        return;
+    }
+
+    for (const tab of tabs.value) {
+        tab.orderDiscount = { type: 'amount', value: 0 };
+        for (const item of tab.items) {
+            item.discount = { type: 'amount', value: 0 };
+            item.isShowDiscount = false;
+        }
+    }
+}
 
 function pushToast(message, type = 'error', durationMs = 3500) {
     const id = nextToastId++;
@@ -421,6 +478,9 @@ function handleRequestCloseTab(tabId) {
 
 function handleSelectCustomer(selected) {
     setCustomer(selected);
+    if (!selected || Number(selected.id) <= 1) {
+        sellOnCredit.value = false;
+    }
 }
 
 function handleOpenQuickCreateCustomer(seedQuery = '') {
@@ -478,8 +538,19 @@ function handleDecreaseProduct(product) {
     decreaseItem(product.id);
 }
 
+function handleUpdateQuantity({ item, quantity }) {
+    setItemQuantity(item.id, quantity);
+}
+
 function handleUpdateNote({ item, note }) {
     updateNote(item.id, note);
+}
+
+function handleUpdateItemDiscount({ item, discount }) {
+    if (!canDiscount.value) {
+        return;
+    }
+    updateItemDiscount(item.id, discount);
 }
 
 function processScannedBarcode(code, fromCamera = false) {
@@ -538,12 +609,72 @@ useUsbScanner(handleUsbScanned, {
         !isShowQuickCustomerModal.value,
 });
 
+function resetPaymentRowsToTotal() {
+    paymentRows.value = [
+        {
+            id: nextPaymentRowId++,
+            method: 'cash',
+            amount: totalPrice.value,
+        },
+    ];
+    sellOnCredit.value = false;
+}
+
+function handleAddPaymentRow() {
+    if (paymentRows.value.length >= 4) {
+        return;
+    }
+
+    const usedMethods = new Set(paymentRows.value.map((r) => r.method));
+    const candidates = ['bank_transfer', 'card', 'ewallet', 'cash'];
+    const chosenMethod = candidates.find((m) => !usedMethods.has(m)) || 'bank_transfer';
+
+    const currentTotal = paymentRows.value.reduce(
+        (sum, row) => sum + Math.max(0, Math.round(Number(row.amount) || 0)),
+        0
+    );
+    const remaining = Math.max(0, totalPrice.value - currentTotal);
+
+    paymentRows.value.push({
+        id: nextPaymentRowId++,
+        method: chosenMethod,
+        amount: remaining,
+    });
+}
+
+function handleUpdatePaymentRow({ id, method, amount }) {
+    const target = paymentRows.value.find((row) => row.id === id);
+    if (!target) {
+        return;
+    }
+    target.method = method || 'cash';
+    target.amount = Math.max(0, Math.round(Number(amount) || 0));
+}
+
+function handleRemovePaymentRow(id) {
+    if (paymentRows.value.length <= 1) {
+        return;
+    }
+    paymentRows.value = paymentRows.value.filter((row) => row.id !== id);
+}
+
+function handleSelectQuickCash(amount) {
+    const cashRow = paymentRows.value.find((row) => row.method === 'cash');
+    if (cashRow) {
+        cashRow.amount = Math.max(0, Math.round(Number(amount) || 0));
+    }
+}
+
 function openCheckout() {
     if (items.value.length === 0) {
         return;
     }
+    if (canDiscount.value && hasInvalidDiscount.value) {
+        pushToast('Chiết khấu vượt quá giá trị hợp lệ. Vui lòng kiểm tra lại.', 'error');
+        return;
+    }
     checkoutError.value = '';
-    syncPaidToTotal();
+    resetPaymentRowsToTotal();
     isMobileCartOpen.value = false;
     searchRef.value?.closeDropdown?.();
     isShowCheckout.value = true;
@@ -558,7 +689,31 @@ function closeCheckout() {
 }
 
 async function submitSale() {
-    if (isSubmitting.value || items.value.length === 0 || paid.value < totalPrice.value) {
+    if (isSubmitting.value || items.value.length === 0) {
+        return;
+    }
+
+    const cashTotal = paymentRows.value
+        .filter((r) => r.method === 'cash')
+        .reduce((sum, r) => sum + Math.max(0, Math.round(Number(r.amount) || 0)), 0);
+    const nonCashTotal = paymentRows.value
+        .filter((r) => r.method !== 'cash')
+        .reduce((sum, r) => sum + Math.max(0, Math.round(Number(r.amount) || 0)), 0);
+
+    if (nonCashTotal > totalPrice.value) {
+        checkoutError.value = 'Tổng tiền chuyển khoản/thẻ/ví không được vượt quá tổng tiền phải trả.';
+        return;
+    }
+
+    const remainingForCash = Math.max(0, totalPrice.value - nonCashTotal);
+    const change = Math.max(0, cashTotal - remainingForCash);
+    const netPaid = cashTotal + nonCashTotal - change;
+    const shortfall = Math.max(0, totalPrice.value - netPaid);
+
+    const customerIdPayload = customer.value && customer.value.id ? Number(customer.value.id) : 1;
+    const isRealCustomer = customerIdPayload > 1;
+
+    if (shortfall > 0 && !(canSellOnCredit.value && isRealCustomer && sellOnCredit.value)) {
         return;
     }
 
@@ -569,18 +724,24 @@ async function submitSale() {
     const clientUuid = ensureClientUuid();
     const itemsSnapshot = items.value.map((entry) => ({ ...entry }));
     const quantitySnapshot = totalQuantity.value;
-    const customerIdPayload = customer.value && customer.value.id ? Number(customer.value.id) : 1;
     const customerNameSnapshot = customer.value?.customer_name || 'Khách lẻ';
     const notePayload = orderNote.value && orderNote.value.trim() !== '' ? orderNote.value.trim() : null;
+    const orderDiscountPayload = buildOrderDiscountPayload(canDiscount.value);
 
     const payload = {
-        items: buildCheckoutItemsPayload(),
+        items: buildCheckoutItemsPayload(canDiscount.value),
         customer_id: customerIdPayload,
         note: notePayload,
-        payment_method: paymentMethod.value === 'Bank Transfer' ? 'bank_transfer' : 'cash',
-        paid_amount: Math.round(paid.value),
+        payments: paymentRows.value.map((row) => ({
+            method: row.method,
+            amount: Math.max(0, Math.round(Number(row.amount) || 0)),
+        })),
         client_uuid: clientUuid,
     };
+
+    if (orderDiscountPayload) {
+        payload.order_discount = orderDiscountPayload;
+    }
 
     try {
         const response = await submitPosCheckout(payload, resolvedCheckoutUrl.value);
@@ -593,7 +754,10 @@ async function submitSale() {
             sale_id: response.sale_id,
             reference: response.reference,
             total: response.total,
-            change: response.change,
+            paid: response.paid ?? cashTotal + nonCashTotal,
+            change: response.change ?? change,
+            due: response.due ?? shortfall,
+            payment_status: response.payment_status || 'Paid',
             print_url: response.print_url,
             customer_name: customerNameSnapshot,
             items: itemsSnapshot,
@@ -625,8 +789,7 @@ function startNewOrder() {
     completedSale.value = null;
     copyFeedback.value = '';
     checkoutError.value = '';
-    resetPaid();
-    paymentMethod.value = 'Cash';
+    resetPaymentRowsToTotal();
     searchRef.value?.focusInput?.();
 }
 
@@ -692,7 +855,6 @@ function handleGlobalKeydown(event) {
         return;
     }
 
-    // Alt + T / Alt + N / Alt + 1..9 / Alt + 0
     if (event.altKey && !event.ctrlKey && !event.metaKey) {
         const lowerKey = String(event.key || '').toLowerCase();
         if (lowerKey === 't' || lowerKey === 'n') {
@@ -814,6 +976,7 @@ function handleGlobalKeydown(event) {
 }
 
 onMounted(() => {
+    sanitizeDiscountsForUnauthorizedUser();
     loadCatalog();
     window.addEventListener('keydown', handleGlobalKeydown);
 });

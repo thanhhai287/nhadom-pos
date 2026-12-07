@@ -15,10 +15,73 @@ export function generateClientUuid() {
     });
 }
 
+export function sanitizeDiscount(raw) {
+    if (!raw || typeof raw !== 'object') {
+        return { type: 'amount', value: 0 };
+    }
+
+    const type = raw.type === 'percent' ? 'percent' : 'amount';
+    const parsed = Number(raw.value);
+    const positiveValue = Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+
+    return {
+        type,
+        value: type === 'percent' ? Math.round(positiveValue * 100) / 100 : Math.round(positiveValue),
+    };
+}
+
+export function calculateLineGross(item) {
+    if (!item) {
+        return 0;
+    }
+    return Math.round(Number(item.product_price) || 0) * Math.max(1, Number.parseInt(item.quantity, 10) || 1);
+}
+
+export function calculateDiscountAmount(grossAmount, discount) {
+    const gross = Math.max(0, Math.round(Number(grossAmount) || 0));
+    if (!discount || gross <= 0) {
+        return 0;
+    }
+
+    const rawVal = Number(discount.value) || 0;
+    if (rawVal <= 0) {
+        return 0;
+    }
+
+    if (discount.type === 'percent') {
+        return Math.round((gross * rawVal) / 100);
+    }
+
+    return Math.round(rawVal);
+}
+
+export function isDiscountInvalid(grossAmount, discount) {
+    if (!discount) {
+        return false;
+    }
+    const val = Number(discount.value) || 0;
+    if (val < 0) {
+        return true;
+    }
+    if (discount.type === 'percent') {
+        return val > 100;
+    }
+    const gross = Math.max(0, Math.round(Number(grossAmount) || 0));
+    return Math.round(val) > gross;
+}
+
+export function calculateLineSubtotal(item) {
+    const gross = calculateLineGross(item);
+    const discountVnd = calculateDiscountAmount(gross, item?.discount);
+    return Math.max(0, gross - discountVnd);
+}
+
 export function sanitizeCartItem(raw) {
     if (!raw || raw.id === undefined || raw.id === null) {
         return null;
     }
+
+    const discount = sanitizeDiscount(raw.discount);
 
     return {
         id: Number(raw.id),
@@ -29,6 +92,8 @@ export function sanitizeCartItem(raw) {
         unit: raw.unit ? String(raw.unit) : '',
         isShowNote: Boolean(raw.isShowNote),
         note: typeof raw.note === 'string' ? raw.note : '',
+        isShowDiscount: Boolean(raw.isShowDiscount),
+        discount,
         product_is_discount: Number(raw.product_is_discount) || 0,
         product_discount_percentage: Number(raw.product_discount_percentage) || 0,
         product_discount_amount: Number(raw.product_discount_amount) || 0,
@@ -53,7 +118,7 @@ export function useCart(options = {}) {
 
     const totalPrice = computed(() =>
         items.value.reduce((total, item) => {
-            return total + (Number(item.product_price) || 0) * (Number(item.quantity) || 0);
+            return total + calculateLineSubtotal(item);
         }, 0)
     );
 
@@ -151,6 +216,8 @@ export function useCart(options = {}) {
                 unit: product.unit,
                 isShowNote: false,
                 note: '',
+                isShowDiscount: false,
+                discount: { type: 'amount', value: 0 },
                 product_is_discount: product.product_is_discount || 0,
                 product_discount_percentage: product.product_discount_percentage || 0,
                 product_discount_amount: product.product_discount_amount || 0,
@@ -196,6 +263,21 @@ export function useCart(options = {}) {
         }
     }
 
+    function setItemQuantity(itemOrId, nextQty) {
+        const index = findIndex(itemOrId);
+        if (index === -1) {
+            return;
+        }
+
+        const parsed = Number.parseInt(nextQty, 10);
+        if (!Number.isFinite(parsed) || parsed <= 0) {
+            items.value[index].quantity = 1;
+        } else {
+            items.value[index].quantity = parsed;
+        }
+        selectedItemId.value = items.value[index].id;
+    }
+
     function removeItem(itemOrId) {
         const index = findIndex(itemOrId);
         if (index === -1) {
@@ -227,6 +309,23 @@ export function useCart(options = {}) {
         items.value[index].note = typeof note === 'string' ? note : '';
     }
 
+    function toggleDiscount(itemOrId) {
+        const index = findIndex(itemOrId);
+        if (index === -1) {
+            return;
+        }
+        items.value[index].isShowDiscount = !items.value[index].isShowDiscount;
+        selectedItemId.value = items.value[index].id;
+    }
+
+    function updateDiscount(itemOrId, nextDiscount) {
+        const index = findIndex(itemOrId);
+        if (index === -1) {
+            return;
+        }
+        items.value[index].discount = sanitizeDiscount(nextDiscount);
+    }
+
     function getItemByProductId(productId) {
         const index = findIndex(productId);
         return index === -1 ? undefined : items.value[index];
@@ -243,12 +342,23 @@ export function useCart(options = {}) {
         return pendingClientUuid.value;
     }
 
-    function buildCheckoutItemsPayload() {
-        return items.value.map((item) => ({
-            product_id: item.id,
-            quantity: item.quantity,
-            note: item.note && item.note.trim() !== '' ? item.note.trim() : null,
-        }));
+    function buildCheckoutItemsPayload(includeDiscounts = true) {
+        return items.value.map((item) => {
+            const payload = {
+                product_id: item.id,
+                quantity: item.quantity,
+                note: item.note && item.note.trim() !== '' ? item.note.trim() : null,
+            };
+
+            if (includeDiscounts && item.discount && Number(item.discount.value) > 0) {
+                payload.discount = {
+                    type: item.discount.type === 'percent' ? 'percent' : 'amount',
+                    value: Number(item.discount.value),
+                };
+            }
+
+            return payload;
+        });
     }
 
     function clearCart() {
@@ -278,9 +388,12 @@ export function useCart(options = {}) {
         selectItem,
         increaseItem,
         decreaseItem,
+        setItemQuantity,
         removeItem,
         toggleNote,
         updateNote,
+        toggleDiscount,
+        updateDiscount,
         getItemByProductId,
         getProductQuantity,
         ensureClientUuid,
