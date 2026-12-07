@@ -1,86 +1,73 @@
 ---
-description: Project architecture, commands, conventions, and gotchas for Nha Dom POS (Laravel 10 + Vue 3 / Livewire 2 modular monolith).
+description: Project architecture, commands, conventions, and invariants for Nha Dom POS (Laravel 10 + Vue 3 / Livewire 2 modular monolith for Vietnamese retail).
 ---
 
 # AGENTS.md — Nha Dom POS
 
 ## Overview
 
-**Nha Dom POS** is a fork of **Triangle POS** (Laravel 10, PHP 8.1+/8.2) customized for a Vietnamese retail shop. Customized UI flows use Vietnamese strings and explicit `Asia/Ho_Chi_Minh` timestamps. The frontend combines server-rendered Blade + CoreUI 3 / Bootstrap 4 + jQuery, Livewire 2 components, Yajra DataTables, and a Vue 3 POS screen (`resources/components/Pos.vue`).
+**Nha Dom POS** is a comprehensive Vietnamese retail & omnichannel POS platform built on **Laravel 10 (PHP 8.2)**, `nwidart/laravel-modules`, Blade + CoreUI 3 / Bootstrap 4, Livewire 2, Yajra DataTables, and **Vue 3** (`<script setup>`) with **PWA / IndexedDB offline POS** (`resources/js/pos/`) and a public online storefront (`/shop`).
+
+- **Timezone & Locale**: `Asia/Ho_Chi_Minh`, locale `vi` (`fallback_locale = en`, `faker_locale = vi_VN`). Always use `now()` without passing hardcoded timezone strings.
+- **Brand & Design Tokens**: `resources/sass/_tokens.scss` (`--nd-primary: #0e873f`, self-hosted `@fontsource/be-vietnam-pro`, `44px` minimum touch targets, WCAG 2.1 AA contrast verified).
 
 ## Local Development & Commands
 
-PHP, Composer, Nginx, and MySQL run in rootless **Podman Compose** (`compose.yaml`), while Node/Vite runs natively on the host:
+PHP, Composer, Nginx, and MySQL run in rootless **Podman Compose** (`compose.yaml`), while Node/Vite/Vitest run natively on the host:
 
 - **`app`** (`nhadom-pos-app`): PHP 8.2-FPM + Composer 2 (`userns_mode: keep-id`, UID `1000:1000`)
 - **`web`** (`nhadom-pos-web`): Nginx 1.27 serving `http://127.0.0.1:8000`
-- **`db`** (`nhadom-pos-db`): MySQL 8.0 on `127.0.0.1:3306` (`DB_DATABASE=nhadom`, `DB_USERNAME=nhadom`, `DB_PASSWORD=secret`)
+- **`db`** (`nhadom-pos-db`): MySQL 8.0 on `127.0.0.1:3306` (`nhadom` dev DB + `nhadom_test` isolated test DB, `DB_STRICT=true` / `ONLY_FULL_GROUP_BY` enabled)
 
 ```bash
 # Container lifecycle (requires user socket: systemctl --user enable --now podman.socket)
 podman compose up -d
 podman compose down
 
-# Backend commands (run inside the app container)
-podman compose exec app composer install
+# Backend & tests (test suite ALWAYS runs against isolated DB `nhadom_test`)
 podman compose exec app php artisan migrate --seed
-podman compose exec app php artisan module:seed People   # seeds customers/suppliers (ID 1 required by POS)
-podman compose exec app php artisan storage:link
-podman compose exec app php artisan module:list          # nwidart/laravel-modules CLI
-podman compose exec app php artisan test                 # or --filter=ExampleTest
+podman compose exec app php artisan test
+podman compose exec app php artisan migrate:fresh --seed --env=testing
+podman compose exec app php artisan ui:audit-vietnamese --strict
+podman compose exec app php artisan stock:backfill-opening
+podman compose exec app php artisan cashbook:migrate-expenses
+podman compose exec app php artisan debt:recalculate
+podman compose exec app php artisan loyalty:upgrade-groups
 
-# Frontend assets (run on host with Node/npm)
-npm install
+# Frontend tests & production assets (public/build/ is tracked in git)
+npm run test:js                                          # Vitest suite (POS, tokens, offline queue, storefront)
 npm run dev                                              # Vite HMR dev server
-npm run build                                            # Builds into public/build/ (committed to git)
+npm run build                                            # Builds into public/build/ + PWA service worker
 ```
 
-- **Default login**: `super.admin@test.com` / `12345678` (self-registration is disabled via `Auth::routes(['register' => false])`).
+- **Default login**: `super.admin@test.com` / `12345678` (seeded sample roles: `Super Admin`, `Quản lý`, `Thu ngân`, `Thủ kho`; walk-in customer `id = 1` `"Khách lẻ"` seeded idempotently).
+- **Database safety**: **NEVER** run `migrate:fresh`, `db:wipe`, or `RefreshDatabase` against the `nhadom` dev/prod DB. Back up `nhadom` with `mysqldump` before running schema migrations in production.
 
-## Architecture
+## Architecture & Core Services
 
-### Modular Monolith (`nwidart/laravel-modules`)
-Business domains live in `Modules/<Name>/` (namespace `Modules\<Name>\`), enabled via `modules_statuses.json`:
-`Adjustment`, `Currency`, `Expense`, `People`, `Product`, `Purchase`, `PurchasesReturn`, `Quotation`, `Reports`, `Sale`, `SalesReturn`, `Setting`, `Upload`, `User`.
+### Modular Monolith (`Modules/<Name>/`)
+Enabled modules (`modules_statuses.json`):
+`Adjustment` (includes Stocktakes & Write-offs), `Cashbook`, `Currency`, `Expense` (merged into Cashbook), `People` (Customers, Suppliers, Groups, Loyalty, AR/AP Debts, 2-tier 34-province 2025 VN locations), `Product` (Units, Variants, Price Lists, Barcodes, Stock Card), `Purchase`, `PurchasesReturn`, `Quotation`, `Reports` (End-of-Day, Sales 5D, P&L, Inventory XNT, Tax Summary, HKD `LedgerTemplate`), `Sale` (POS, Promotions, Vouchers, Cash Shifts, VietQR & Bank Webhooks, `EInvoiceProvider`, `/shop` Online Orders, `ShippingProvider`), `SalesReturn`, `Setting`, `Upload`, `User` (`PermissionCatalog`, sample roles, Activity Log).
 
-Each module follows a consistent layout:
-- `Entities/` — Eloquent models
-- `Http/Controllers/` & `Http/Requests/` — Controllers and form requests
-- `DataTables/` — Yajra DataTables definitions rendered via `$dataTable->render(...)`
-- `Database/Migrations/` & `Database/Seeders/` (+ `Database/factories/`)
-- `Routes/web.php` — Loaded in the `web` middleware group using string `'Controller@method'` syntax
-- `Resources/views/` — Referenced by lowercase module alias (e.g., `sale::pos.index`)
+### Mandatory Architectural Invariants
+1. **Money (`BIGINT × 100`)**:
+   - Every monetary column in MySQL MUST be `BIGINT` storing integer VND `× 100`.
+   - Check each Eloquent entity's accessors/mutators before reading/writing (`Product` has both `set` `* 100` and `get` `/ 100` mutators on `product_cost`, `product_price`, `product_discount_amount`; transaction entities like `Sale`, `SaleDetails`, `Purchase`, `CashVoucher`, `Shipment` use `/ 100` accessors or explicit cents/VND conversions).
+   - Never trust client-submitted prices, totals, or discounts — always recalculate server-side (`SaleService`, `PricingService`, `PromotionEngine`, `OnlineOrderService`).
+2. **Inventory Single Source of Truth (`Modules\Product\Services\StockService`)**:
+   - **ALL** stock changes MUST go through `StockService::move()` or `StockService::setTo()` inside `DB::transaction()` (which acquires `lockForUpdate()`, enforces `allow_negative_stock`, syncs `ProductVariant` + parent `Product` quantities, records `stock_movements`, and clears POS catalog cache).
+3. **Cash Flow Single Source of Truth (`Modules\Cashbook\Services\CashbookService`)**:
+   - **ALL** real money flows (`Cash`, `Bank Transfer`, `Card`, `E-Wallet`, COD settlements, debt collections/payments, operating expenses, internal transfers) go through `CashbookService` (`PT-` / `PC-` `cash_vouchers` with `SoftDeletes` and `affects_pnl`). Non-cash settlements (`Debt Credit`, `Points`) do **not** create cashbook vouchers.
+4. **Security, Validation & RBAC**:
+   - Every write endpoint requires a `FormRequest` and `abort_if(Gate::denies('<permission>'), 403)`.
+   - Register any new permission in all 3 places: `PermissionsTableSeeder.php`, `Modules/User/Support/PermissionCatalog.php` (Vietnamese label & group), and `SampleRolesSeeder.php`.
+   - Protect cost & profit visibility with `view_cost_and_profit` and `access_profit_loss_report` (`Thu ngân` and `Thủ kho` must never see `product_cost` or profit figures).
+   - Mask external API secrets/tokens in stored JSON payloads via `Modules\Sale\Support\SensitiveDataMasker`, and block editing/deleting `Sale` records that have an `'issued'` `EInvoice`.
+5. **External Provider Adapters**:
+   - Bank webhooks (`BankWebhookProvider`), E-Invoices (`EInvoiceProvider`), HKD Ledgers (`LedgerTemplate`), and Shipping (`ShippingProvider` for GHN/GHTK) use contract interfaces + environment-driven config (`config/services.php`) without hardcoded legal thresholds or committed secrets.
+6. **Frontend, PWA & Localization**:
+   - All UI text must be natural accented Vietnamese (`php artisan ui:audit-vietnamese --strict` must pass with `0` leftover English strings). DataTables use local `/js/datatables-vi.json`.
+   - PWA Service Worker (`vite.config.js`) caches static assets only and **must never cache HTML documents containing CSRF tokens** (`navigateFallback: null`, `NetworkOnly` for navigation).
+   - Always run `npm run test:js` and `npm run build` and commit `public/build/` after modifying Vue/JS/SCSS.
 
-> Ignore per-module `webpack.mix.js` and `package.json` files (unused module scaffolding) and stray `.zip` backups (`app/Http.zip`, `Modules/Sale.zip`, `public/build.zip`, etc.). All frontend bundling goes through the root `vite.config.js`.
-
-### Core Shell (`app/` & `resources/`)
-- `app/Http/Controllers/HomeController.php` — Dashboard metrics, profit/revenue aggregations, and AJAX chart endpoints.
-- `app/Http/Livewire/` & `resources/views/livewire/` — All Livewire 2 components (product search, cart tables for sale/purchase/quotation forms, POS product loader, and reports).
-- `app/Helpers/helpers.php` — Autoloaded global helpers: `settings()`, `format_currency()`, `make_reference_id()`, `array_merge_numeric_values()`.
-
-## Conventions & Critical Gotchas
-
-- **Monetary columns are stored as integers `× 100`**:
-  - Controllers multiply amounts by `100` on write; Eloquent entities divide by `100` in `get*Attribute` accessors.
-  - Note the asymmetry: `Modules\Product\Entities\Product` defines **both** `set*Attribute` (`* 100`) and `get*Attribute` (`/ 100`) mutators for `product_cost` and `product_price`, whereas `Sale`, `SaleDetails`, `Purchase`, etc. define **only** `get*Attribute` (`/ 100`) and expect controllers to multiply by `100` explicitly. Always check the target entity before reading/writing money fields.
-- **Currency & settings cache**:
-  - `settings()` caches the first `Setting` row for 24 hours under cache key `'settings'`; clear it (`Cache::forget('settings')`) when modifying settings.
-  - `format_currency()` formats numbers with `0` decimals and suffixes the symbol (VND style).
-- **POS screen & checkout flow (`/app/pos`)**:
-  - `GET /app/pos` → `PosController@index` → `sale::pos.index` → Livewire `pos.product-list` → mounts Vue 3 `<pos>` (`resources/components/Pos.vue`, mounted by `resources/js/app.js`). Cart state is stored in `localStorage`.
-  - Checkout posts JSON to **`POST /store-sale` → `SaleController@storeSale`** (not `PosController@store`, which is the commented-out Livewire checkout).
-  - **`Customer::findOrFail(1)` requirement**: Both `SaleController@storeSale` and `SaleController@update` hardcode `customer_id = 1` and call `Customer::findOrFail(1)`. `DatabaseSeeder` does **not** seed customers, so ensure at least one customer with `id = 1` exists (e.g., `php artisan module:seed People`). Also note `storeSale` marks sales `Completed`/`Paid` without decrementing `product_quantity`.
-- **Frontend build & globals**:
-  - Vite entrypoints: `resources/sass/app.scss`, `resources/js/app.js`, `resources/js/chart-config.js`.
-  - jQuery, DataTables, and pdfmake are loaded via CDNs in `resources/views/includes/main-js.blade.php` (`$` is a global used directly in `Pos.vue`, not an npm import).
-  - **`public/build/` is tracked in git**: run `npm run build` after any Vue/JS/SCSS change so committed production assets stay in sync.
-- **MySQL 8 `ONLY_FULL_GROUP_BY`**:
-  - `HomeController` uses raw SQL `GROUP BY` queries written for non-strict MariaDB. `config/database.php` defaults `'strict' => env('DB_STRICT', false)` so MySQL 8 runs cleanly. Write new queries to be `ONLY_FULL_GROUP_BY`-compliant regardless.
-- **Snappy PDF (`wkhtmltopdf`)**:
-  - `config/snappy.php` falls back to `'C:\\wkhtmltopdf\\bin\\wkhtmltopdf.exe'` when `WKHTML_PDF_BINARY` is unset. Keep `WKHTML_PDF_BINARY=/var/www/html/vendor/h4cc/wkhtmltopdf-amd64/bin/wkhtmltopdf-amd64` in `.env` on Linux/containers.
-- **Permissions, Carts, Alerts, Media**:
-  - Authorization uses `spatie/laravel-permission` (`abort_if(Gate::denies('<permission>'), 403)` in controllers, `@can` in Blade). Register new permissions in `Modules/User/Database/Seeders/PermissionsTableSeeder.php`.
-  - Non-POS forms store server-side carts via `anayarojo/shoppingcart` (`Cart::instance('sale'|'purchase'|...)`).
-  - Flash notifications use `toast()` (`realrashid/sweet-alert`); product images use `spatie/laravel-medialibrary` (`images` collection) staged through `Modules/Upload` + Dropzone.
-- **Testing caution**:
-  - `phpunit.xml` leaves SQLite `:memory:` commented out, so `php artisan test` connects to the `.env` MySQL database. Do not use `RefreshDatabase` without configuring a separate test database first.
+@docs/nang-cap/00-quy-tac-agent.md

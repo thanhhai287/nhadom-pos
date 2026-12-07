@@ -78,9 +78,12 @@ class ShippingIntegrationTest extends TestCase
     {
         [$province, $ward] = $this->seedSampleLocation();
 
+        static $productSeq = 0;
+        $productSeq++;
+
         $product = Product::factory()->create([
             'product_name' => 'Cà phê Đặc sản Cầu Đất 500g',
-            'product_code' => 'CF-CD-' . random_int(100, 999),
+            'product_code' => sprintf('CF-CD-%05d', $productSeq),
             'product_cost' => 100000,
             'product_price' => $unitPriceVnd,
             'product_quantity' => 50,
