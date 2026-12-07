@@ -17,7 +17,7 @@ class CustomerFactory extends Factory
             'customer_name' => $this->faker->name(),
             'customer_email' => $this->faker->unique()->safeEmail(),
             'customer_phone' => $phone,
-            'phone_normalized' => $phone,
+            'phone_normalized' => static fn (array $attributes) => $attributes['customer_phone'] ?? $phone,
             'city' => 'Thành phố Hồ Chí Minh',
             'country' => 'Việt Nam',
             'address' => $this->faker->streetAddress(),

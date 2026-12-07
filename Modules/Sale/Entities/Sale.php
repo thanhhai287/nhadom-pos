@@ -13,6 +13,13 @@ class Sale extends Model
 
     protected $guarded = [];
 
+    /**
+     * Transient credit limit warning messages produced during POS checkout in 'warn' mode.
+     *
+     * @var array<int, string>
+     */
+    public array $creditWarnings = [];
+
     protected $casts = [
         'bank_confirmed_at' => 'datetime',
     ];

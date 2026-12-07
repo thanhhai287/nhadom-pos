@@ -6,7 +6,24 @@
 |--------------------------------------------------------------------------
 */
 
+// Public Signed Customer Debt Statement with VietQR (no sequential IDs; HMAC-signed + 7-day expiry)
+Route::get('/cong-no/{token}', 'PublicCustomerDebtController@show')
+    ->middleware('signed')
+    ->where('token', '[A-Za-z0-9\-]{20,64}')
+    ->name('public.customer-debt.show');
+
 Route::group(['middleware' => 'auth'], function () {
+    // Debt Management, Aging Report, FIFO Collection/Payment & Reminders (T23)
+    Route::get('/debts', 'DebtController@index')->name('debts.index');
+    Route::get('/debts/customers/{customer}', 'DebtController@showCustomer')->name('debts.customers.show');
+    Route::post('/debts/customers/{customer}/collect', 'DebtController@collectCustomer')->name('debts.customers.collect');
+    Route::post('/debts/customers/{customer}/adjust', 'DebtController@adjustCustomer')->name('debts.customers.adjust');
+    Route::post('/debts/customers/{customer}/reminder', 'DebtController@reminder')->name('debts.customers.reminder');
+
+    Route::get('/debts/suppliers/{supplier}', 'DebtController@showSupplier')->name('debts.suppliers.show');
+    Route::post('/debts/suppliers/{supplier}/pay', 'DebtController@paySupplier')->name('debts.suppliers.pay');
+    Route::post('/debts/suppliers/{supplier}/adjust', 'DebtController@adjustSupplier')->name('debts.suppliers.adjust');
+
     // POS Customer & 2-Level Vietnam Location API
     Route::get('/app/pos/customers', 'PosCustomerController@index')->name('app.pos.customers.index');
     Route::post('/app/pos/customers', 'PosCustomerController@store')->name('app.pos.customers.store');

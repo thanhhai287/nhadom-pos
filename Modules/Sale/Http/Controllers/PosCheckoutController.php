@@ -112,6 +112,8 @@ class PosCheckoutController extends Controller
             'due' => $due,
             'discount_amount' => (int) round($sale->discount_amount),
             'payment_status' => $sale->payment_status,
+            'credit_warning' => !empty($sale->creditWarnings) ? implode(' ', $sale->creditWarnings) : null,
+            'credit_warnings' => $sale->creditWarnings,
             'receipt_url' => route('sales.receipt', ['sale' => $sale->id]),
             'print_url' => route('sales.receipt', ['sale' => $sale->id, 'size' => $defaultSize]),
             'pdf_url' => route('sales.pos.pdf', $sale->id),

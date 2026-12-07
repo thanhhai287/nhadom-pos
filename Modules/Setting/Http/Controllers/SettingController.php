@@ -10,6 +10,7 @@ use Modules\Setting\Entities\Setting;
 use Modules\Setting\Http\Requests\StoreSettingsRequest;
 use Modules\Setting\Http\Requests\StoreSmtpSettingsRequest;
 use Modules\Setting\Http\Requests\UpdateCashbookSettingsRequest;
+use Modules\Setting\Http\Requests\UpdateCreditLimitSettingsRequest;
 use Modules\Setting\Http\Requests\UpdatePosSettingsRequest;
 use Modules\Setting\Http\Requests\UpdateReceiptSettingsRequest;
 use Modules\Setting\Http\Requests\UpdateVietQrSettingsRequest;
@@ -158,6 +159,29 @@ class SettingController extends Controller
         cache()->forget('settings');
 
         toast('Đã cập nhật ánh xạ phương thức thanh toán vào Sổ quỹ!', 'success');
+
+        return redirect()->route('settings.index');
+    }
+
+    public function updateCreditLimit(UpdateCreditLimitSettingsRequest $request)
+    {
+        abort_if(Gate::denies('access_settings') && Gate::denies('manage_credit_limits'), 403);
+
+        $validated = $request->validated();
+
+        Setting::firstOrFail()->update([
+            'default_credit_limit_amount' => isset($validated['default_credit_limit_amount']) && $validated['default_credit_limit_amount'] !== '' && $validated['default_credit_limit_amount'] !== null
+                ? ((int) round((float) $validated['default_credit_limit_amount'])) * 100
+                : null,
+            'default_credit_limit_days' => isset($validated['default_credit_limit_days']) && $validated['default_credit_limit_days'] !== '' && $validated['default_credit_limit_days'] !== null
+                ? (int) $validated['default_credit_limit_days']
+                : null,
+            'default_credit_limit_mode' => $validated['default_credit_limit_mode'],
+        ]);
+
+        cache()->forget('settings');
+
+        toast('Đã cập nhật hạn mức công nợ mặc định của cửa hàng!', 'success');
 
         return redirect()->route('settings.index');
     }

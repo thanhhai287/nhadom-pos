@@ -1130,6 +1130,10 @@ async function submitSale() {
         checkoutError.value = '';
         copyFeedback.value = '';
 
+        if (response && response.credit_warning) {
+            pushToast(response.credit_warning, 'info', 5500);
+        }
+
         completedSale.value = {
             sale_id: response.sale_id,
             reference: response.reference,

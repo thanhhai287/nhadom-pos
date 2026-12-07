@@ -21,7 +21,13 @@ class Setting extends Model
         'receipt_show_phone' => 'boolean',
         'receipt_show_qr' => 'boolean',
         'receipt_auto_print' => 'boolean',
+        'default_credit_limit_days' => 'integer',
     ];
+
+    public function getDefaultCreditLimitAmountAttribute($value): int|float|null
+    {
+        return $value === null ? null : ((int) $value) / 100;
+    }
 
     protected $with = ['currency'];
 

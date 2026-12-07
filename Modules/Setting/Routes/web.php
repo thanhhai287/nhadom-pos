@@ -11,6 +11,8 @@ Route::group(['middleware' => 'auth'], function () {
     Route::patch('/settings/pos', 'SettingController@updatePos')->name('settings.pos.update');
     // Cashbook Payment Account Mapping Settings
     Route::patch('/settings/cashbook', 'SettingController@updateCashbook')->name('settings.cashbook.update');
+    // Default Credit Limit Settings
+    Route::patch('/settings/credit-limit', 'SettingController@updateCreditLimit')->name('settings.credit-limit.update');
     // General Settings
     Route::get('/settings', 'SettingController@index')->name('settings.index');
     Route::patch('/settings', 'SettingController@update')->name('settings.update');

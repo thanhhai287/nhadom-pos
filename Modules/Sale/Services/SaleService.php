@@ -440,6 +440,7 @@ class SaleService
                 $netPaidVnd = $totalTenderedVnd - $changeVnd;
                 $dueVnd = max(0, $totalVnd - $netPaidVnd);
 
+                $creditWarnings = [];
                 if ($dueVnd > 0) {
                     if (Gate::forUser($user)->denies('pos_sell_on_credit')) {
                         throw ValidationException::withMessages([
@@ -459,6 +460,20 @@ class SaleService
                                 'Không thể bán ghi nợ cho Khách lẻ. Vui lòng chọn khách hàng cụ thể hoặc thu đủ số tiền cần thanh toán.',
                             ],
                         ]);
+                    }
+
+                    $customer = Customer::query()->whereKey($customer->id)->lockForUpdate()->firstOrFail();
+                    $creditCheck = app(\Modules\People\Services\DebtService::class)
+                        ->evaluateCreditLimit($customer, $dueVnd, $setting);
+
+                    if ($creditCheck['blocked']) {
+                        throw ValidationException::withMessages([
+                            'credit_limit' => $creditCheck['messages'],
+                        ]);
+                    }
+
+                    if ($creditCheck['violated']) {
+                        $creditWarnings = $creditCheck['messages'];
                     }
                 }
 
@@ -569,7 +584,10 @@ class SaleService
 
                 app(BankReconciliationService::class)->reconcilePreArrivedForSale($sale, (int) $bankTransferPaidVnd);
 
-                return $sale->fresh();
+                $freshSale = $sale->fresh();
+                $freshSale->creditWarnings = $creditWarnings;
+
+                return $freshSale;
             });
         } catch (QueryException $e) {
             if ($clientUuid !== null) {

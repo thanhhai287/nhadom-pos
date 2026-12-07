@@ -2,11 +2,16 @@
 
 namespace Modules\People\Services;
 
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Modules\People\Entities\Customer;
 use Modules\People\Entities\Province;
 use Modules\People\Entities\Ward;
+use Modules\Setting\Entities\Setting;
 
 class CustomerService
 {
@@ -23,7 +28,7 @@ class CustomerService
             $data['ward_code'] ?? null
         );
 
-        $customer = Customer::create([
+        $payload = [
             'customer_name' => trim((string) $data['customer_name']),
             'customer_phone' => $normalizedPhone,
             'phone_normalized' => $normalizedPhone,
@@ -37,7 +42,31 @@ class CustomerService
             'address' => $this->nullableString($data['address'] ?? null),
             'note' => $this->nullableString($data['note'] ?? null),
             'customer_group_id' => !empty($data['customer_group_id']) ? (int) $data['customer_group_id'] : null,
-        ]);
+        ];
+
+        if (array_key_exists('next_reminder_at', $data)) {
+            $payload['next_reminder_at'] = !empty($data['next_reminder_at'])
+                ? Carbon::parse($data['next_reminder_at'])
+                : null;
+        }
+
+        if (Gate::allows('manage_credit_limits')) {
+            if (array_key_exists('credit_limit_amount', $data)) {
+                $payload['credit_limit_amount'] = $data['credit_limit_amount'] !== null && $data['credit_limit_amount'] !== ''
+                    ? ((int) round((float) $data['credit_limit_amount'])) * 100
+                    : null;
+            }
+            if (array_key_exists('credit_limit_days', $data)) {
+                $payload['credit_limit_days'] = $data['credit_limit_days'] !== null && $data['credit_limit_days'] !== ''
+                    ? (int) $data['credit_limit_days']
+                    : null;
+            }
+            if (!empty($data['credit_limit_mode']) && in_array($data['credit_limit_mode'], [Customer::CREDIT_MODE_BLOCK, Customer::CREDIT_MODE_WARN], true)) {
+                $payload['credit_limit_mode'] = $data['credit_limit_mode'];
+            }
+        }
+
+        $customer = Customer::create($payload);
 
         return $customer->load(['province:code,name', 'ward:code,province_code,name']);
     }
@@ -60,7 +89,7 @@ class CustomerService
             $data['ward_code'] ?? null
         );
 
-        $customer->update([
+        $payload = [
             'customer_name' => trim((string) $data['customer_name']),
             'customer_phone' => $storedPhone,
             'phone_normalized' => $normalizedPhone,
@@ -76,7 +105,31 @@ class CustomerService
             'customer_group_id' => array_key_exists('customer_group_id', $data)
                 ? (!empty($data['customer_group_id']) ? (int) $data['customer_group_id'] : null)
                 : $customer->customer_group_id,
-        ]);
+        ];
+
+        if (array_key_exists('next_reminder_at', $data)) {
+            $payload['next_reminder_at'] = !empty($data['next_reminder_at'])
+                ? Carbon::parse($data['next_reminder_at'])
+                : null;
+        }
+
+        if (Gate::allows('manage_credit_limits')) {
+            if (array_key_exists('credit_limit_amount', $data)) {
+                $payload['credit_limit_amount'] = $data['credit_limit_amount'] !== null && $data['credit_limit_amount'] !== ''
+                    ? ((int) round((float) $data['credit_limit_amount'])) * 100
+                    : null;
+            }
+            if (array_key_exists('credit_limit_days', $data)) {
+                $payload['credit_limit_days'] = $data['credit_limit_days'] !== null && $data['credit_limit_days'] !== ''
+                    ? (int) $data['credit_limit_days']
+                    : null;
+            }
+            if (!empty($data['credit_limit_mode']) && in_array($data['credit_limit_mode'], [Customer::CREDIT_MODE_BLOCK, Customer::CREDIT_MODE_WARN], true)) {
+                $payload['credit_limit_mode'] = $data['credit_limit_mode'];
+            }
+        }
+
+        $customer->update($payload);
 
         return $customer->refresh()->load(['province:code,name', 'ward:code,province_code,name']);
     }
@@ -98,14 +151,13 @@ class CustomerService
         ]);
 
         if ($trimmed === '') {
-            return $builder
+            $customers = $builder
                 ->orderByRaw('CASE WHEN id = 1 THEN 0 ELSE 1 END')
                 ->orderByDesc('id')
                 ->limit($limit)
-                ->get()
-                ->map(fn (Customer $customer) => $this->formatForPos($customer))
-                ->values()
-                ->all();
+                ->get();
+
+            return $this->formatCollectionForPos($customers);
         }
 
         $asciiQuery = Str::lower(Str::ascii($trimmed));
@@ -140,13 +192,12 @@ class CustomerService
             );
         }
 
-        return $builder
+        $customers = $builder
             ->orderBy('customer_name')
             ->limit($limit)
-            ->get()
-            ->map(fn (Customer $customer) => $this->formatForPos($customer))
-            ->values()
-            ->all();
+            ->get();
+
+        return $this->formatCollectionForPos($customers);
     }
 
     /**
@@ -154,8 +205,38 @@ class CustomerService
      *
      * @return array<string, mixed>
      */
-    public function formatForPos(Customer $customer): array
-    {
+    public function formatForPos(
+        Customer $customer,
+        ?Setting $setting = null,
+        mixed $preloadedOldestDate = false
+    ): array {
+        $setting = $setting ?? Setting::without(['currency'])->first();
+        $debtService = app(DebtService::class);
+        $policy = (int) $customer->id === 1
+            ? ['limit_amount' => null, 'limit_days' => null, 'mode' => Customer::CREDIT_MODE_BLOCK]
+            : $debtService->resolveEffectiveCreditPolicy($customer, $setting);
+
+        $oldestDate = $preloadedOldestDate;
+        if ($oldestDate === false) {
+            $oldestDate = (int) $customer->id === 1
+                ? null
+                : DB::table('sales')
+                    ->where('customer_id', $customer->id)
+                    ->where('status', '!=', 'Cancelled')
+                    ->where('due_amount', '>', 0)
+                    ->min('date');
+        }
+
+        $hasUnpaidInvoice = !empty($oldestDate);
+        $oldestDebtDays = 0;
+        if ($hasUnpaidInvoice) {
+            $invDay = Carbon::parse($oldestDate)->startOfDay();
+            $today = now()->startOfDay();
+            $oldestDebtDays = $invDay->greaterThan($today) ? 0 : (int) $invDay->diffInDays($today);
+        }
+
+        $isOverdue = $policy['limit_days'] !== null && $hasUnpaidInvoice && $oldestDebtDays > $policy['limit_days'];
+
         return [
             'id' => (int) $customer->id,
             'customer_name' => (string) $customer->customer_name,
@@ -173,7 +254,46 @@ class CustomerService
             'note' => $customer->note,
             'customer_group_id' => $customer->customer_group_id ? (int) $customer->customer_group_id : null,
             'customer_group_name' => $customer->relationLoaded('group') ? $customer->group?->name : null,
+            'debt_amount' => (int) round($customer->debt_amount ?? 0),
+            'credit_limit_amount' => $policy['limit_amount'],
+            'credit_limit_days' => $policy['limit_days'],
+            'credit_limit_mode' => $policy['mode'],
+            'has_unpaid_invoice' => $hasUnpaidInvoice,
+            'oldest_debt_days' => $oldestDebtDays,
+            'is_overdue' => $isOverdue,
         ];
+    }
+
+    /**
+     * @param Collection<int, Customer> $customers
+     * @return array<int, array<string, mixed>>
+     */
+    private function formatCollectionForPos(Collection $customers): array
+    {
+        if ($customers->isEmpty()) {
+            return [];
+        }
+
+        $setting = Setting::without(['currency'])->first();
+        $realIds = $customers->pluck('id')->filter(fn ($id) => (int) $id > 1)->all();
+        $oldestDatesByCustomer = !empty($realIds)
+            ? DB::table('sales')
+                ->whereIn('customer_id', $realIds)
+                ->where('status', '!=', 'Cancelled')
+                ->where('due_amount', '>', 0)
+                ->select('customer_id', DB::raw('MIN(date) as oldest_date'))
+                ->groupBy('customer_id')
+                ->pluck('oldest_date', 'customer_id')
+            : collect();
+
+        return $customers
+            ->map(fn (Customer $customer) => $this->formatForPos(
+                $customer,
+                $setting,
+                $oldestDatesByCustomer->get($customer->id, null)
+            ))
+            ->values()
+            ->all();
     }
 
     public function ensureUniquePhone(string $normalizedPhone, ?int $ignoreId = null): void

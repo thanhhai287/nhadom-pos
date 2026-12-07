@@ -107,6 +107,10 @@ class ActivityLogController extends Controller
             'kind' => 'Loại phiếu',
             'cash_account_id' => 'Mã quỹ',
             'void_reason' => 'Lý do hủy',
+            'debt_amount' => 'Công nợ',
+            'credit_limit_amount' => 'Hạn mức nợ',
+            'credit_limit_days' => 'Hạn mức ngày nợ',
+            'credit_limit_mode' => 'Chế độ hạn mức nợ',
             'note' => 'Ghi chú',
             'name' => 'Tên',
             'email' => 'Email',
@@ -133,6 +137,8 @@ class ActivityLogController extends Controller
             'tax_amount',
             'discount_amount',
             'amount',
+            'debt_amount',
+            'credit_limit_amount',
         ];
     }
 

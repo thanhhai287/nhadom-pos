@@ -28,6 +28,10 @@ class UpdateCustomerRequest extends FormRequest
             'address' => ['nullable', 'string', 'max:500'],
             'note' => ['nullable', 'string', 'max:1000'],
             'customer_group_id' => ['nullable', 'integer', 'exists:customer_groups,id'],
+            'credit_limit_amount' => ['nullable', 'numeric', 'min:0'],
+            'credit_limit_days' => ['nullable', 'integer', 'min:0'],
+            'credit_limit_mode' => ['nullable', 'string', Rule::in(['block', 'warn'])],
+            'next_reminder_at' => ['nullable', 'date'],
         ];
     }
 

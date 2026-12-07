@@ -118,6 +118,40 @@
                                     </div>
                                 </div>
                             </div>
+
+                            @can('manage_credit_limits')
+                                <hr>
+                                <h6 class="font-weight-bold mb-3">Hạn mức công nợ &amp; Lịch nhắc nợ</h6>
+                                <div class="form-row">
+                                    <div class="col-lg-3">
+                                        <div class="form-group">
+                                            <label for="credit_limit_amount">Hạn mức nợ tối đa (₫)</label>
+                                            <input id="credit_limit_amount" type="number" min="0" step="1" class="form-control" name="credit_limit_amount" placeholder="Để trống = theo mặc định cửa hàng" value="{{ old('credit_limit_amount') }}">
+                                        </div>
+                                    </div>
+                                    <div class="col-lg-3">
+                                        <div class="form-group">
+                                            <label for="credit_limit_days">Số ngày nợ tối đa (ngày)</label>
+                                            <input id="credit_limit_days" type="number" min="0" step="1" class="form-control" name="credit_limit_days" placeholder="Để trống = theo mặc định cửa hàng" value="{{ old('credit_limit_days') }}">
+                                        </div>
+                                    </div>
+                                    <div class="col-lg-3">
+                                        <div class="form-group">
+                                            <label for="credit_limit_mode">Chế độ kiểm soát hạn mức</label>
+                                            <select id="credit_limit_mode" name="credit_limit_mode" class="form-control">
+                                                <option value="block" {{ old('credit_limit_mode', 'block') === 'block' ? 'selected' : '' }}>Chặn bán ghi nợ khi vượt hạn mức</option>
+                                                <option value="warn" {{ old('credit_limit_mode') === 'warn' ? 'selected' : '' }}>Chỉ cảnh báo thu ngân</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                    <div class="col-lg-3">
+                                        <div class="form-group">
+                                            <label for="next_reminder_at">Lịch nhắc nợ tiếp theo</label>
+                                            <input id="next_reminder_at" type="datetime-local" class="form-control" name="next_reminder_at" value="{{ old('next_reminder_at') }}">
+                                        </div>
+                                    </div>
+                                </div>
+                            @endcan
                         </div>
                     </div>
                 </div>

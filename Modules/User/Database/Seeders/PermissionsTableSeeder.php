@@ -74,6 +74,11 @@ class PermissionsTableSeeder extends Seeder
             'create_cash_vouchers',
             'void_cash_vouchers',
             'manage_cash_accounts',
+            //Debts & Credit Limits (T23)
+            'access_debts',
+            'collect_customer_debt',
+            'pay_supplier_debt',
+            'manage_credit_limits',
             //Customers
             'access_customers',
             'create_customers',

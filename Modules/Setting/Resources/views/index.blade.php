@@ -379,6 +379,71 @@
             </div>
 
             <div class="col-lg-12">
+                <div class="card">
+                    <div class="card-header bg-danger text-white">
+                        <h5 class="mb-0">Hạn mức công nợ khách hàng mặc định</h5>
+                    </div>
+                    <div class="card-body">
+                        <form action="{{ route('settings.credit-limit.update') }}" method="POST">
+                            @csrf
+                            @method('patch')
+                            <p class="text-muted mb-3">
+                                Áp dụng cho khách hàng chưa có cấu hình hạn mức riêng. Để trống số tiền hoặc số ngày nếu không giới hạn tiêu chí đó.
+                            </p>
+                            <div class="form-row">
+                                <div class="col-lg-4">
+                                    <div class="form-group">
+                                        <label for="default_credit_limit_amount" class="font-weight-bold">Hạn mức nợ tối đa theo số tiền (₫)</label>
+                                        <input
+                                            type="number"
+                                            min="0"
+                                            step="1"
+                                            class="form-control"
+                                            id="default_credit_limit_amount"
+                                            name="default_credit_limit_amount"
+                                            placeholder="VD: 5000000 (Để trống = không giới hạn)"
+                                            value="{{ $settings->default_credit_limit_amount !== null ? (int) round($settings->default_credit_limit_amount) : '' }}"
+                                        >
+                                    </div>
+                                </div>
+                                <div class="col-lg-4">
+                                    <div class="form-group">
+                                        <label for="default_credit_limit_days" class="font-weight-bold">Hạn mức nợ theo số ngày quá hạn (ngày)</label>
+                                        <input
+                                            type="number"
+                                            min="0"
+                                            step="1"
+                                            class="form-control"
+                                            id="default_credit_limit_days"
+                                            name="default_credit_limit_days"
+                                            placeholder="VD: 30 (Để trống = không giới hạn)"
+                                            value="{{ $settings->default_credit_limit_days }}"
+                                        >
+                                    </div>
+                                </div>
+                                <div class="col-lg-4">
+                                    <div class="form-group">
+                                        <label for="default_credit_limit_mode" class="font-weight-bold">Chế độ xử lý khi vượt hạn mức</label>
+                                        @php($defaultCreditMode = $settings->default_credit_limit_mode ?: 'block')
+                                        <select name="default_credit_limit_mode" id="default_credit_limit_mode" class="form-control">
+                                            <option value="block" {{ $defaultCreditMode === 'block' ? 'selected' : '' }}>Chặn bán ghi nợ (Block)</option>
+                                            <option value="warn" {{ $defaultCreditMode === 'warn' ? 'selected' : '' }}>Cảnh báo thu ngân trên POS (Warn)</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="form-group mb-0">
+                                <button type="submit" class="btn btn-danger font-weight-bold">
+                                    <i class="bi bi-shield-exclamation"></i> Lưu hạn mức công nợ mặc định
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-12">
                 @if (session()->has('settings_smtp_message'))
                     <div class="alert alert-warning alert-dismissible fade show" role="alert">
                         <div class="alert-body">

@@ -233,6 +233,14 @@
     </li>
 @endcanany
 
+@can('access_debts')
+    <li class="c-sidebar-nav-item">
+        <a class="c-sidebar-nav-link {{ request()->routeIs('debts.*') ? 'c-active' : '' }}" href="{{ route('debts.index') }}">
+            <i class="c-sidebar-nav-icon bi bi-journal-check" style="line-height: 1;"></i> Công nợ
+        </a>
+    </li>
+@endcan
+
 @canany(['access_customers', 'access_suppliers'])
     <li class="c-sidebar-nav-item c-sidebar-nav-dropdown {{ request()->routeIs('customers.*') || request()->routeIs('customer-groups.*') || request()->routeIs('suppliers.*') ? 'c-show' : '' }}">
         <a class="c-sidebar-nav-link c-sidebar-nav-dropdown-toggle" href="#">

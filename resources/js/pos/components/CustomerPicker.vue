@@ -28,6 +28,25 @@
             </button>
         </div>
 
+        <div
+            v-if="isCustomCustomer && (selectedDebtAmount > 0 || isSelectedCustomerOverLimit)"
+            class="pos-customer-picker__debt"
+            :class="isSelectedCustomerOverLimit ? (selectedCreditMode === 'block' ? 'is-danger' : 'is-warning') : ''"
+        >
+            <span>
+                Công nợ: <strong>{{ formatPrice(selectedDebtAmount) }}</strong>
+                <template v-if="selectedCreditLimitAmount !== null">
+                    / Hạn mức: {{ formatPrice(selectedCreditLimitAmount) }}
+                </template>
+            </span>
+            <span v-if="selectedIsOverdue" class="pos-customer-picker__debt-tag">
+                Quá hạn {{ selectedOldestDebtDays }} ngày
+            </span>
+            <span v-else-if="isSelectedAmountOverLimit" class="pos-customer-picker__debt-tag">
+                Vượt hạn mức
+            </span>
+        </div>
+
         <div class="pos-customer-picker__search-row">
             <div class="pos-customer-picker__field">
                 <i class="bi bi-search pos-customer-picker__icon" aria-hidden="true"></i>
@@ -89,6 +108,9 @@
                         <span v-if="entry.full_address" class="pos-customer-dropdown__addr">
                             {{ entry.full_address }}
                         </span>
+                        <span v-if="Number(entry.debt_amount) > 0" class="pos-customer-dropdown__debt">
+                            Đang nợ: {{ formatPrice(Number(entry.debt_amount)) }}
+                        </span>
                     </div>
                     <span v-if="entry.customer_phone" class="pos-customer-dropdown__phone">
                         {{ entry.customer_phone }}
@@ -111,6 +133,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { searchPosCustomers } from '../api';
+import { formatPrice } from '../composables/useMoney';
 import { DEFAULT_WALK_IN_CUSTOMER } from '../composables/useOrderTabs';
 
 const props = defineProps({
@@ -139,6 +162,33 @@ let searchToken = 0;
 
 const selectedCustomer = computed(() => props.customer || DEFAULT_WALK_IN_CUSTOMER);
 const isCustomCustomer = computed(() => Number(selectedCustomer.value?.id || 1) !== 1);
+const selectedDebtAmount = computed(() => Math.max(0, Math.round(Number(selectedCustomer.value?.debt_amount) || 0)));
+const selectedCreditLimitAmount = computed(() => {
+    const raw = selectedCustomer.value?.credit_limit_amount;
+    return raw !== null && raw !== undefined && raw !== '' ? Math.round(Number(raw)) : null;
+});
+const selectedCreditMode = computed(() =>
+    selectedCustomer.value?.credit_limit_mode === 'warn' ? 'warn' : 'block'
+);
+const selectedOldestDebtDays = computed(() =>
+    Math.max(0, Math.round(Number(selectedCustomer.value?.oldest_debt_days) || 0))
+);
+const selectedIsOverdue = computed(() => {
+    if (selectedCustomer.value?.is_overdue) {
+        return true;
+    }
+    const maxDays = selectedCustomer.value?.credit_limit_days;
+    if (maxDays === null || maxDays === undefined || maxDays === '') {
+        return false;
+    }
+    return selectedDebtAmount.value > 0 && selectedOldestDebtDays.value > Number(maxDays);
+});
+const isSelectedAmountOverLimit = computed(
+    () => selectedCreditLimitAmount.value !== null && selectedDebtAmount.value > selectedCreditLimitAmount.value
+);
+const isSelectedCustomerOverLimit = computed(
+    () => selectedIsOverdue.value || isSelectedAmountOverLimit.value
+);
 
 async function runSearch(term) {
     const currentToken = ++searchToken;

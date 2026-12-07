@@ -28,6 +28,66 @@ class PeopleServiceProvider extends ServiceProvider
         $this->registerConfig();
         $this->registerViews();
         $this->loadMigrationsFrom(module_path($this->moduleName, 'Database/Migrations'));
+        $this->commands([
+            \Modules\People\Console\RecalculateDebtCommand::class,
+        ]);
+
+        $this->registerDebtSyncHooks();
+    }
+
+    protected function registerDebtSyncHooks(): void
+    {
+        \Modules\Sale\Entities\Sale::saved(static function (\Modules\Sale\Entities\Sale $sale): void {
+            $debtService = app(\Modules\People\Services\DebtService::class);
+            if ($sale->customer_id) {
+                $debtService->syncCustomerDebt((int) $sale->customer_id);
+            }
+            $origCustomerId = $sale->getOriginal('customer_id');
+            if ($origCustomerId && (int) $origCustomerId !== (int) $sale->customer_id) {
+                $debtService->syncCustomerDebt((int) $origCustomerId);
+            }
+        });
+
+        \Modules\Sale\Entities\Sale::deleted(static function (\Modules\Sale\Entities\Sale $sale): void {
+            if ($sale->customer_id) {
+                app(\Modules\People\Services\DebtService::class)->syncCustomerDebt((int) $sale->customer_id);
+            }
+        });
+
+        \Modules\Purchase\Entities\Purchase::saved(static function (\Modules\Purchase\Entities\Purchase $purchase): void {
+            $debtService = app(\Modules\People\Services\DebtService::class);
+            if ($purchase->supplier_id) {
+                $debtService->syncSupplierDebt((int) $purchase->supplier_id);
+            }
+            $origSupplierId = $purchase->getOriginal('supplier_id');
+            if ($origSupplierId && (int) $origSupplierId !== (int) $purchase->supplier_id) {
+                $debtService->syncSupplierDebt((int) $origSupplierId);
+            }
+        });
+
+        \Modules\Purchase\Entities\Purchase::deleted(static function (\Modules\Purchase\Entities\Purchase $purchase): void {
+            if ($purchase->supplier_id) {
+                app(\Modules\People\Services\DebtService::class)->syncSupplierDebt((int) $purchase->supplier_id);
+            }
+        });
+
+        \Modules\People\Entities\DebtAdjustment::saved(static function (\Modules\People\Entities\DebtAdjustment $adj): void {
+            $debtService = app(\Modules\People\Services\DebtService::class);
+            if ($adj->adjustable_type === \Modules\People\Entities\Customer::class) {
+                $debtService->syncCustomerDebt((int) $adj->adjustable_id);
+            } elseif ($adj->adjustable_type === \Modules\People\Entities\Supplier::class) {
+                $debtService->syncSupplierDebt((int) $adj->adjustable_id);
+            }
+        });
+
+        \Modules\People\Entities\DebtAdjustment::deleted(static function (\Modules\People\Entities\DebtAdjustment $adj): void {
+            $debtService = app(\Modules\People\Services\DebtService::class);
+            if ($adj->adjustable_type === \Modules\People\Entities\Customer::class) {
+                $debtService->syncCustomerDebt((int) $adj->adjustable_id);
+            } elseif ($adj->adjustable_type === \Modules\People\Entities\Supplier::class) {
+                $debtService->syncSupplierDebt((int) $adj->adjustable_id);
+            }
+        });
     }
 
     /**

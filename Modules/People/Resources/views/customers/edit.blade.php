@@ -123,6 +123,51 @@
                                     </div>
                                 </div>
                             </div>
+
+                            @if((int) $customer->id !== 1)
+                                <hr>
+                                <div class="d-flex justify-content-between align-items-center flex-wrap mb-3">
+                                    <h6 class="font-weight-bold mb-0">Công nợ hiện tại: <span class="{{ $customer->debt_amount > 0 ? 'text-danger' : 'text-success' }}">{{ format_currency($customer->debt_amount) }}</span></h6>
+                                    @can('access_debts')
+                                        <a href="{{ route('debts.customers.show', $customer->id) }}" class="btn btn-sm btn-outline-primary">
+                                            <i class="bi bi-journal-check"></i> Xem chi tiết công nợ &amp; Thu nợ
+                                        </a>
+                                    @endcan
+                                </div>
+
+                                @can('manage_credit_limits')
+                                    <div class="form-row">
+                                        <div class="col-lg-3">
+                                            <div class="form-group">
+                                                <label for="credit_limit_amount">Hạn mức nợ tối đa (₫)</label>
+                                                <input id="credit_limit_amount" type="number" min="0" step="1" class="form-control" name="credit_limit_amount" placeholder="Để trống = theo mặc định cửa hàng" value="{{ old('credit_limit_amount', $customer->credit_limit_amount !== null ? (int) round($customer->credit_limit_amount) : '') }}">
+                                            </div>
+                                        </div>
+                                        <div class="col-lg-3">
+                                            <div class="form-group">
+                                                <label for="credit_limit_days">Số ngày nợ tối đa (ngày)</label>
+                                                <input id="credit_limit_days" type="number" min="0" step="1" class="form-control" name="credit_limit_days" placeholder="Để trống = theo mặc định cửa hàng" value="{{ old('credit_limit_days', $customer->credit_limit_days) }}">
+                                            </div>
+                                        </div>
+                                        <div class="col-lg-3">
+                                            <div class="form-group">
+                                                <label for="credit_limit_mode">Chế độ kiểm soát hạn mức</label>
+                                                @php($selectedMode = old('credit_limit_mode', $customer->credit_limit_mode ?: 'block'))
+                                                <select id="credit_limit_mode" name="credit_limit_mode" class="form-control">
+                                                    <option value="block" {{ $selectedMode === 'block' ? 'selected' : '' }}>Chặn bán ghi nợ khi vượt hạn mức</option>
+                                                    <option value="warn" {{ $selectedMode === 'warn' ? 'selected' : '' }}>Chỉ cảnh báo thu ngân</option>
+                                                </select>
+                                            </div>
+                                        </div>
+                                        <div class="col-lg-3">
+                                            <div class="form-group">
+                                                <label for="next_reminder_at">Lịch nhắc nợ tiếp theo</label>
+                                                <input id="next_reminder_at" type="datetime-local" class="form-control" name="next_reminder_at" value="{{ old('next_reminder_at', optional($customer->next_reminder_at)->format('Y-m-d\TH:i')) }}">
+                                            </div>
+                                        </div>
+                                    </div>
+                                @endcan
+                            @endif
                         </div>
                     </div>
                 </div>

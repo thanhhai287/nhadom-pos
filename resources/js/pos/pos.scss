@@ -171,6 +171,61 @@
     border: 1px solid rgba(217, 48, 37, 0.25);
 }
 
+.pos-alert--warning {
+    background: #fff8e6;
+    color: #8a5300;
+    border: 1px solid #f5c26b;
+}
+
+.pos-credit-limit-alert {
+    margin-top: 0.75rem;
+    justify-content: flex-start;
+    align-items: flex-start;
+}
+
+.pos-credit-option__meta {
+    margin-top: 0.35rem;
+    padding-left: 1.65rem;
+    font-size: 0.82rem;
+    color: var(--pos-text-muted);
+}
+
+.pos-customer-picker__debt {
+    margin-top: 0.35rem;
+    padding: 0.35rem 0.6rem;
+    border-radius: var(--pos-radius-sm);
+    background: #f8f9fa;
+    border: 1px solid var(--pos-border);
+    font-size: 0.8rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.pos-customer-picker__debt.is-warning {
+    background: #fff8e6;
+    border-color: #f5c26b;
+    color: #8a5300;
+}
+
+.pos-customer-picker__debt.is-danger {
+    background: var(--pos-danger-soft);
+    border-color: rgba(217, 48, 37, 0.3);
+    color: var(--pos-danger);
+}
+
+.pos-customer-picker__debt-tag {
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.pos-customer-dropdown__debt {
+    font-size: 0.78rem;
+    color: var(--pos-danger);
+    font-weight: 600;
+}
+
 .pos-alert--info {
     background: var(--pos-info-bg);
     color: var(--pos-info-text);

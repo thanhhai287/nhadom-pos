@@ -188,20 +188,53 @@
                     </button>
                 </div>
 
-                <div
-                    v-if="canSellOnCredit && isRealCustomer && shortfallAmount > 0 && !hasNonCashOverflow"
-                    class="pos-credit-option"
-                >
-                    <label class="pos-credit-option__label">
-                        <input
-                            type="checkbox"
-                            class="pos-credit-option__checkbox"
-                            :checked="sellOnCredit"
-                            @change="emit('update:sellOnCredit', $event.target.checked)"
+                <template v-if="canSellOnCredit && isRealCustomer && shortfallAmount > 0 && !hasNonCashOverflow">
+                    <div
+                        v-if="isCreditLimitBlocked"
+                        class="pos-alert pos-alert--danger pos-credit-limit-alert is-blocked"
+                        role="alert"
+                    >
+                        <i class="bi bi-slash-circle-fill" aria-hidden="true"></i>
+                        <span>
+                            <strong>Chặn bán ghi nợ:</strong> {{ creditLimitMessage }}
+                        </span>
+                    </div>
+
+                    <template v-else>
+                        <div
+                            v-if="isCreditLimitWarned"
+                            class="pos-alert pos-alert--warning pos-credit-limit-alert is-warn"
+                            role="alert"
                         >
-                        <span>Ghi nợ phần còn thiếu (<strong>{{ formatPrice(shortfallAmount) }}</strong>)</span>
-                    </label>
-                </div>
+                            <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
+                            <span>
+                                <strong>Cảnh báo hạn mức nợ:</strong> {{ creditLimitMessage }}
+                            </span>
+                        </div>
+
+                        <div class="pos-credit-option">
+                            <label class="pos-credit-option__label">
+                                <input
+                                    type="checkbox"
+                                    class="pos-credit-option__checkbox"
+                                    :checked="sellOnCredit"
+                                    @change="emit('update:sellOnCredit', $event.target.checked)"
+                                >
+                                <span>Ghi nợ phần còn thiếu (<strong>{{ formatPrice(shortfallAmount) }}</strong>)</span>
+                            </label>
+                            <div
+                                v-if="currentCustomerDebt > 0 || effectiveCreditLimitAmount !== null"
+                                class="pos-credit-option__meta"
+                            >
+                                Nợ hiện tại: {{ formatPrice(currentCustomerDebt) }} &rarr; Sau đơn này:
+                                <strong>{{ formatPrice(projectedCustomerDebt) }}</strong>
+                                <template v-if="effectiveCreditLimitAmount !== null">
+                                    (Hạn mức: {{ formatPrice(effectiveCreditLimitAmount) }})
+                                </template>
+                            </div>
+                        </div>
+                    </template>
+                </template>
                 <div
                     v-else-if="canSellOnCredit && !isRealCustomer && shortfallAmount > 0 && !hasNonCashOverflow"
                     class="pos-credit-hint"
@@ -397,12 +430,74 @@ const customerName = computed(() => props.customer?.customer_name || 'Khách l�
 const customerPhone = computed(() => props.customer?.customer_phone || '');
 const isRealCustomer = computed(() => Boolean(props.customer && Number(props.customer.id) > 1));
 
+const currentCustomerDebt = computed(() => Math.max(0, Math.round(Number(props.customer?.debt_amount) || 0)));
+const projectedCustomerDebt = computed(() => currentCustomerDebt.value + shortfallAmount.value);
+
+const effectiveCreditLimitAmount = computed(() => {
+    const raw = props.customer?.credit_limit_amount;
+    return raw !== null && raw !== undefined && raw !== '' ? Math.round(Number(raw)) : null;
+});
+
+const effectiveCreditLimitDays = computed(() => {
+    const raw = props.customer?.credit_limit_days;
+    return raw !== null && raw !== undefined && raw !== '' ? Math.round(Number(raw)) : null;
+});
+
+const effectiveCreditLimitMode = computed(() =>
+    props.customer?.credit_limit_mode === 'warn' ? 'warn' : 'block'
+);
+
+const creditLimitViolations = computed(() => {
+    if (!isRealCustomer.value || shortfallAmount.value <= 0) {
+        return [];
+    }
+
+    const reasons = [];
+    if (
+        effectiveCreditLimitAmount.value !== null &&
+        projectedCustomerDebt.value > effectiveCreditLimitAmount.value
+    ) {
+        reasons.push(
+            `Tổng công nợ sau đơn hàng (${formatPrice(projectedCustomerDebt.value)}) vượt hạn mức nợ tối đa (${formatPrice(effectiveCreditLimitAmount.value)}).`
+        );
+    }
+
+    const oldestDays = Math.max(0, Math.round(Number(props.customer?.oldest_debt_days) || 0));
+    const hasUnpaidInvoice = Boolean(
+        props.customer?.has_unpaid_invoice ?? (currentCustomerDebt.value > 0 && oldestDays > 0)
+    );
+    const isOverdueByDays =
+        Boolean(props.customer?.is_overdue) ||
+        (effectiveCreditLimitDays.value !== null &&
+            hasUnpaidInvoice &&
+            oldestDays > effectiveCreditLimitDays.value);
+
+    if (isOverdueByDays) {
+        reasons.push(
+            `Khách hàng đang có hóa đơn nợ quá hạn ${oldestDays} ngày${effectiveCreditLimitDays.value !== null ? ` (vượt giới hạn ${effectiveCreditLimitDays.value} ngày)` : ''}.`
+        );
+    }
+
+    return reasons;
+});
+
+const creditLimitMessage = computed(() => creditLimitViolations.value.join(' '));
+const isCreditLimitBlocked = computed(
+    () => creditLimitViolations.value.length > 0 && effectiveCreditLimitMode.value === 'block'
+);
+const isCreditLimitWarned = computed(
+    () => creditLimitViolations.value.length > 0 && effectiveCreditLimitMode.value === 'warn'
+);
+
 const canConfirmCheckout = computed(() => {
     if (hasNonCashOverflow.value) {
         return false;
     }
     if (shortfallAmount.value === 0) {
         return true;
+    }
+    if (isCreditLimitBlocked.value) {
+        return false;
     }
     return props.canSellOnCredit && isRealCustomer.value && props.sellOnCredit;
 });
