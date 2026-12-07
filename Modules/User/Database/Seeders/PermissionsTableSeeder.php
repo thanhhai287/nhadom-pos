@@ -140,6 +140,8 @@ class PermissionsTableSeeder extends Seeder
             'access_purchase_return_payments',
             //Reports
             'access_reports',
+            'access_inventory_report',
+            'access_profit_loss_report',
             //Currencies
             'access_currencies',
             'create_currencies',

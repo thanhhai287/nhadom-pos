@@ -2,44 +2,226 @@
 
 namespace Modules\Reports\Http\Controllers;
 
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Schema;
+use Maatwebsite\Excel\Facades\Excel;
+use Modules\Product\Entities\Category;
+use Modules\Reports\Exports\EndOfDayReportExport;
+use Modules\Reports\Exports\InventoryMovementReportExport;
+use Modules\Reports\Exports\ProfitLossReportExport;
+use Modules\Reports\Exports\SalesReportExport;
+use Modules\Reports\Services\ReportService;
+use Modules\Sale\Entities\CashShift;
 
 class ReportsController extends Controller
 {
-
-    public function profitLossReport() {
-        abort_if(Gate::denies('access_reports'), 403);
-
-        return view('reports::profit-loss.index');
+    public function __construct(
+        private readonly ReportService $reportService
+    ) {
     }
 
-    public function paymentsReport() {
+    public function endOfDay(Request $request)
+    {
         abort_if(Gate::denies('access_reports'), 403);
 
-        return view('reports::payments.index');
+        $report = $this->reportService->endOfDayReport($request->only([
+            'date',
+            'start_date',
+            'end_date',
+            'user_id',
+            'cash_shift_id',
+        ]));
+
+        $users = User::query()->orderBy('name')->get(['id', 'name']);
+        $shifts = Schema::hasTable('cash_shifts')
+            ? CashShift::with('user:id,name')
+                ->orderByDesc('opened_at')
+                ->orderByDesc('id')
+                ->limit(100)
+                ->get()
+            : collect();
+
+        $paperSize = strtolower((string) $request->query('paper', 'a4')) === 'k80' ? 'k80' : 'a4';
+
+        return view('reports::end-of-day.index', [
+            'report' => $report,
+            'users' => $users,
+            'shifts' => $shifts,
+            'paperSize' => $paperSize,
+        ]);
     }
 
-    public function salesReport() {
+    public function exportEndOfDay(Request $request)
+    {
         abort_if(Gate::denies('access_reports'), 403);
 
-        return view('reports::sales.index');
+        $report = $this->reportService->endOfDayReport($request->only([
+            'date',
+            'start_date',
+            'end_date',
+            'user_id',
+            'cash_shift_id',
+        ]));
+
+        $filename = sprintf(
+            'bao-cao-cuoi-ngay_%s_%s.xlsx',
+            $report['filters']['start_date'],
+            $report['filters']['end_date']
+        );
+
+        return Excel::download(new EndOfDayReportExport($report), $filename);
     }
 
-    public function purchasesReport() {
+    public function sales(Request $request)
+    {
+        abort_if(Gate::denies('access_reports'), 403);
+
+        $report = $this->reportService->salesReport($request->only([
+            'start_date',
+            'end_date',
+            'group_by',
+            'interval',
+        ]));
+
+        return view('reports::sales.index', [
+            'report' => $report,
+            'groupByOptions' => ReportService::SALES_GROUP_BY_OPTIONS,
+        ]);
+    }
+
+    public function exportSales(Request $request)
+    {
+        abort_if(Gate::denies('access_reports'), 403);
+
+        $report = $this->reportService->salesReport($request->only([
+            'start_date',
+            'end_date',
+            'group_by',
+            'interval',
+        ]));
+
+        $filename = sprintf(
+            'bao-cao-ban-hang_%s_%s_%s.xlsx',
+            $report['filters']['group_by'],
+            $report['filters']['start_date'],
+            $report['filters']['end_date']
+        );
+
+        return Excel::download(new SalesReportExport($report), $filename);
+    }
+
+    public function profitLoss(Request $request)
+    {
+        abort_if(Gate::denies('access_profit_loss_report') || Gate::denies('view_cost_and_profit'), 403);
+
+        $report = $this->reportService->profitLossReport($request->only([
+            'start_date',
+            'end_date',
+        ]));
+
+        return view('reports::profit-loss.index', [
+            'report' => $report,
+        ]);
+    }
+
+    public function exportProfitLoss(Request $request)
+    {
+        abort_if(Gate::denies('access_profit_loss_report') || Gate::denies('view_cost_and_profit'), 403);
+
+        $report = $this->reportService->profitLossReport($request->only([
+            'start_date',
+            'end_date',
+        ]));
+
+        $filename = sprintf(
+            'bao-cao-lai-lo_%s_%s.xlsx',
+            $report['filters']['start_date'],
+            $report['filters']['end_date']
+        );
+
+        return Excel::download(new ProfitLossReportExport($report), $filename);
+    }
+
+    public function inventoryMovement(Request $request)
+    {
+        abort_if(!Gate::any(['access_reports', 'access_inventory_report']), 403);
+
+        $canViewCost = Gate::allows('view_cost_and_profit');
+        $report = $this->reportService->inventoryMovementReport(
+            $request->only(['start_date', 'end_date', 'category_id', 'q']),
+            $canViewCost
+        );
+
+        $categories = Schema::hasTable('categories')
+            ? Category::query()->orderBy('category_name')->get(['id', 'category_name'])
+            : collect();
+
+        return view('reports::inventory-movement.index', [
+            'report' => $report,
+            'categories' => $categories,
+            'canViewCost' => $canViewCost,
+        ]);
+    }
+
+    public function exportInventoryMovement(Request $request)
+    {
+        abort_if(!Gate::any(['access_reports', 'access_inventory_report']), 403);
+
+        $canViewCost = Gate::allows('view_cost_and_profit');
+        $report = $this->reportService->inventoryMovementReport(
+            $request->only(['start_date', 'end_date', 'category_id', 'q']),
+            $canViewCost
+        );
+
+        $filename = sprintf(
+            'bao-cao-xuat-nhap-ton_%s_%s.xlsx',
+            $report['filters']['start_date'],
+            $report['filters']['end_date']
+        );
+
+        return Excel::download(new InventoryMovementReportExport($report), $filename);
+    }
+
+    public function profitLossReport(Request $request)
+    {
+        abort_if(Gate::denies('access_profit_loss_report') || Gate::denies('view_cost_and_profit'), 403);
+
+        return redirect()->route('reports.profit-loss', $request->query());
+    }
+
+    public function paymentsReport(Request $request)
+    {
+        abort_if(Gate::denies('access_reports'), 403);
+
+        return redirect()->route('reports.end-of-day', $request->query());
+    }
+
+    public function salesReport(Request $request)
+    {
+        abort_if(Gate::denies('access_reports'), 403);
+
+        return redirect()->route('reports.sales', $request->query());
+    }
+
+    public function purchasesReport()
+    {
         abort_if(Gate::denies('access_reports'), 403);
 
         return view('reports::purchases.index');
     }
 
-    public function salesReturnReport() {
+    public function salesReturnReport()
+    {
         abort_if(Gate::denies('access_reports'), 403);
 
         return view('reports::sales-return.index');
     }
 
-    public function purchasesReturnReport() {
+    public function purchasesReturnReport()
+    {
         abort_if(Gate::denies('access_reports'), 403);
 
         return view('reports::purchases-return.index');

@@ -1,16 +1,18 @@
 @extends('layouts.app')
 
-@section('title', 'Payments Report')
+@section('title', 'Báo cáo thanh toán')
 
 @section('breadcrumb')
     <ol class="breadcrumb border-0 m-0">
-        <li class="breadcrumb-item"><a href="{{ route('home') }}">Home</a></li>
-        <li class="breadcrumb-item active">Payments Report</li>
+        <li class="breadcrumb-item"><a href="{{ route('home') }}">Trang chủ</a></li>
+        <li class="breadcrumb-item active">Báo cáo thanh toán</li>
     </ol>
 @endsection
 
 @section('content')
     <div class="container-fluid">
+        @include('reports::partials.nav')
+        <h5 class="font-weight-bold mb-3">Báo cáo thanh toán</h5>
         <livewire:reports.payments-report/>
     </div>
 @endsection

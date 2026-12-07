@@ -174,7 +174,7 @@
 @can('access_sales')
     <li class="c-sidebar-nav-item c-sidebar-nav-dropdown {{ request()->routeIs('sales.*') || request()->routeIs('sale-payments*') ? 'c-show' : '' }}">
         <a class="c-sidebar-nav-link {{ request()->routeIs('sales.index') ? 'c-active' : '' }}" href="{{ route('sales.index') }}">
-            <i class="c-sidebar-nav-icon bi bi-journals" style="line-height: 1;"></i> Báo cáo
+            <i class="c-sidebar-nav-icon bi bi-journals" style="line-height: 1;"></i> Đơn bán hàng
         </a>
     </li>
 @endcan
@@ -294,45 +294,41 @@
     </li>
 @endcanany
 
-{{--@can('access_reports')--}}
-{{--    <li class="c-sidebar-nav-item c-sidebar-nav-dropdown {{ request()->routeIs('*-report.index') ? 'c-show' : '' }}">--}}
-{{--        <a class="c-sidebar-nav-link c-sidebar-nav-dropdown-toggle" href="#">--}}
-{{--            <i class="c-sidebar-nav-icon bi bi-graph-up" style="line-height: 1;"></i> Reports--}}
-{{--        </a>--}}
-{{--        <ul class="c-sidebar-nav-dropdown-items">--}}
-{{--            <li class="c-sidebar-nav-item">--}}
-{{--                <a class="c-sidebar-nav-link {{ request()->routeIs('profit-loss-report.index') ? 'c-active' : '' }}" href="{{ route('profit-loss-report.index') }}">--}}
-{{--                    <i class="c-sidebar-nav-icon bi bi-clipboard-data" style="line-height: 1;"></i> Profit / Loss Report--}}
-{{--                </a>--}}
-{{--            </li>--}}
-{{--            <li class="c-sidebar-nav-item">--}}
-{{--                <a class="c-sidebar-nav-link {{ request()->routeIs('payments-report.index') ? 'c-active' : '' }}" href="{{ route('payments-report.index') }}">--}}
-{{--                    <i class="c-sidebar-nav-icon bi bi-clipboard-data" style="line-height: 1;"></i> Payments Report--}}
-{{--                </a>--}}
-{{--            </li>--}}
-{{--            <li class="c-sidebar-nav-item">--}}
-{{--                <a class="c-sidebar-nav-link {{ request()->routeIs('sales-report.index') ? 'c-active' : '' }}" href="{{ route('sales-report.index') }}">--}}
-{{--                    <i class="c-sidebar-nav-icon bi bi-clipboard-data" style="line-height: 1;"></i> Sales Report--}}
-{{--                </a>--}}
-{{--            </li>--}}
-{{--            <li class="c-sidebar-nav-item">--}}
-{{--                <a class="c-sidebar-nav-link {{ request()->routeIs('purchases-report.index') ? 'c-active' : '' }}" href="{{ route('purchases-report.index') }}">--}}
-{{--                    <i class="c-sidebar-nav-icon bi bi-clipboard-data" style="line-height: 1;"></i> Purchases Report--}}
-{{--                </a>--}}
-{{--            </li>--}}
-{{--            <li class="c-sidebar-nav-item">--}}
-{{--                <a class="c-sidebar-nav-link {{ request()->routeIs('sales-return-report.index') ? 'c-active' : '' }}" href="{{ route('sales-return-report.index') }}">--}}
-{{--                    <i class="c-sidebar-nav-icon bi bi-clipboard-data" style="line-height: 1;"></i> Sales Return Report--}}
-{{--                </a>--}}
-{{--            </li>--}}
-{{--            <li class="c-sidebar-nav-item">--}}
-{{--                <a class="c-sidebar-nav-link {{ request()->routeIs('purchases-return-report.index') ? 'c-active' : '' }}" href="{{ route('purchases-return-report.index') }}">--}}
-{{--                    <i class="c-sidebar-nav-icon bi bi-clipboard-data" style="line-height: 1;"></i> Purchases Return Report--}}
-{{--                </a>--}}
-{{--            </li>--}}
-{{--        </ul>--}}
-{{--    </li>--}}
-{{--@endcan--}}
+@canany(['access_reports', 'access_inventory_report', 'access_profit_loss_report'])
+    <li class="c-sidebar-nav-item c-sidebar-nav-dropdown {{ request()->routeIs('reports.*') || request()->routeIs('*-report.index') ? 'c-show' : '' }}">
+        <a class="c-sidebar-nav-link c-sidebar-nav-dropdown-toggle" href="#">
+            <i class="c-sidebar-nav-icon bi bi-graph-up" style="line-height: 1;"></i> Báo cáo
+        </a>
+        <ul class="c-sidebar-nav-dropdown-items">
+            @can('access_reports')
+                <li class="c-sidebar-nav-item">
+                    <a class="c-sidebar-nav-link {{ request()->routeIs('reports.end-of-day*') ? 'c-active' : '' }}" href="{{ route('reports.end-of-day') }}">
+                        <i class="c-sidebar-nav-icon bi bi-calendar-check" style="line-height: 1;"></i> Báo cáo cuối ngày
+                    </a>
+                </li>
+                <li class="c-sidebar-nav-item">
+                    <a class="c-sidebar-nav-link {{ request()->routeIs('reports.sales*') ? 'c-active' : '' }}" href="{{ route('reports.sales') }}">
+                        <i class="c-sidebar-nav-icon bi bi-bar-chart-line" style="line-height: 1;"></i> Báo cáo bán hàng
+                    </a>
+                </li>
+            @endcan
+            @if(auth()->user()->can('access_profit_loss_report') && auth()->user()->can('view_cost_and_profit'))
+                <li class="c-sidebar-nav-item">
+                    <a class="c-sidebar-nav-link {{ request()->routeIs('reports.profit-loss*') ? 'c-active' : '' }}" href="{{ route('reports.profit-loss') }}">
+                        <i class="c-sidebar-nav-icon bi bi-pie-chart" style="line-height: 1;"></i> Báo cáo lãi lỗ
+                    </a>
+                </li>
+            @endif
+            @canany(['access_reports', 'access_inventory_report'])
+                <li class="c-sidebar-nav-item">
+                    <a class="c-sidebar-nav-link {{ request()->routeIs('reports.inventory-movement*') ? 'c-active' : '' }}" href="{{ route('reports.inventory-movement') }}">
+                        <i class="c-sidebar-nav-icon bi bi-boxes" style="line-height: 1;"></i> Báo cáo xuất nhập tồn
+                    </a>
+                </li>
+            @endcanany
+        </ul>
+    </li>
+@endcanany
 
 @can('access_user_management')
     <li class="c-sidebar-nav-item c-sidebar-nav-dropdown {{ request()->routeIs('roles*') ? 'c-show' : '' }}">

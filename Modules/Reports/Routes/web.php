@@ -1,33 +1,40 @@
 <?php
 
-/*
-|--------------------------------------------------------------------------
-| Web Routes
-|--------------------------------------------------------------------------
-|
-| Here is where you can register web routes for your application. These
-| routes are loaded by the RouteServiceProvider within a group which
-| contains the "web" middleware group. Now create something great!
-|
-*/
+use Illuminate\Support\Facades\Route;
 
 Route::group(['middleware' => 'auth'], function () {
-    //Profit Loss Report
+    // 4 Core Reports (T28)
+    Route::get('/reports/end-of-day', 'ReportsController@endOfDay')
+        ->name('reports.end-of-day');
+    Route::get('/reports/end-of-day/export', 'ReportsController@exportEndOfDay')
+        ->name('reports.end-of-day.export');
+
+    Route::get('/reports/sales', 'ReportsController@sales')
+        ->name('reports.sales');
+    Route::get('/reports/sales/export', 'ReportsController@exportSales')
+        ->name('reports.sales.export');
+
+    Route::get('/reports/profit-loss', 'ReportsController@profitLoss')
+        ->name('reports.profit-loss');
+    Route::get('/reports/profit-loss/export', 'ReportsController@exportProfitLoss')
+        ->name('reports.profit-loss.export');
+
+    Route::get('/reports/inventory-movement', 'ReportsController@inventoryMovement')
+        ->name('reports.inventory-movement');
+    Route::get('/reports/inventory-movement/export', 'ReportsController@exportInventoryMovement')
+        ->name('reports.inventory-movement.export');
+
+    // Legacy Report Routes (Gate-checked & redirected / Vietnameseized)
     Route::get('/profit-loss-report', 'ReportsController@profitLossReport')
         ->name('profit-loss-report.index');
-    //Payments Report
     Route::get('/payments-report', 'ReportsController@paymentsReport')
         ->name('payments-report.index');
-    //Sales Report
     Route::get('/sales-report', 'ReportsController@salesReport')
         ->name('sales-report.index');
-    //Purchases Report
     Route::get('/purchases-report', 'ReportsController@purchasesReport')
         ->name('purchases-report.index');
-    //Sales Return Report
     Route::get('/sales-return-report', 'ReportsController@salesReturnReport')
         ->name('sales-return-report.index');
-    //Purchases Return Report
     Route::get('/purchases-return-report', 'ReportsController@purchasesReturnReport')
         ->name('purchases-return-report.index');
 });
