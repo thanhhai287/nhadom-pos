@@ -86,6 +86,10 @@
                         </div>
                     </div>
                 </div>
+
+                <div class="mt-3">
+                    @includeIf('sale::shipments._sale-panel', ['sale' => $sale, 'customer' => $customer ?? null])
+                </div>
             </div>
         </div>
     </div>

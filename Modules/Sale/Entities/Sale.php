@@ -133,6 +133,16 @@ class Sale extends Model
             ->latestOfMany();
     }
 
+    public function shipments() {
+        return $this->hasMany(Shipment::class, 'sale_id', 'id')
+            ->orderByDesc('id');
+    }
+
+    public function latestShipment() {
+        return $this->hasOne(Shipment::class, 'sale_id', 'id')
+            ->latestOfMany();
+    }
+
     public function hasIssuedEInvoice(): bool
     {
         if (!\Illuminate\Support\Facades\Schema::hasTable('e_invoices')) {

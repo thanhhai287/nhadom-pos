@@ -51,6 +51,17 @@ class SaleServiceProvider extends ServiceProvider
             \Modules\Sale\Contracts\EInvoiceProvider::class,
             \Modules\Sale\Services\EInvoice\ConfigurableHttpEInvoiceAdapter::class
         );
+
+        $this->app->bind(
+            \Modules\Sale\Contracts\ShippingProvider::class,
+            static function ($app): \Modules\Sale\Contracts\ShippingProvider {
+                $default = strtolower(trim((string) config('services.shipping.default', 'ghn')));
+
+                return $default === \Modules\Sale\Entities\Shipment::PROVIDER_GHTK
+                    ? $app->make(\Modules\Sale\Services\Shipping\GhtkShippingAdapter::class)
+                    : $app->make(\Modules\Sale\Services\Shipping\GhnShippingAdapter::class);
+            }
+        );
     }
 
     /**

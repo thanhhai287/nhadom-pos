@@ -785,9 +785,17 @@ class DashboardService
                 ? (int) $settingAttrs['default_credit_limit_amount']
                 : null;
 
+            $hasChannelCol = Schema::hasTable('sales') && Schema::hasColumn('sales', 'channel');
             $oldestUnpaidByCustomer = Schema::hasTable('sales')
                 ? DB::table('sales')
                     ->where('status', '!=', 'Cancelled')
+                    ->when($hasChannelCol, static function ($q): void {
+                        $q->where(static function ($sub): void {
+                            $sub->whereNull('channel')
+                                ->orWhere('channel', '!=', 'online')
+                                ->orWhere('status', '!=', 'Pending');
+                        });
+                    })
                     ->where('due_amount', '>', 0)
                     ->whereNotNull('customer_id')
                     ->where('customer_id', '!=', 1)
@@ -875,8 +883,16 @@ class DashboardService
         $unpaidOrdersCount = 0;
         $unpaidOrdersAmountVnd = 0;
         if (Schema::hasTable('sales')) {
+            $hasSalesChannel = Schema::hasColumn('sales', 'channel');
             $unpaidRow = DB::table('sales')
                 ->where('status', '!=', 'Cancelled')
+                ->when($hasSalesChannel, static function ($q): void {
+                    $q->where(static function ($sub): void {
+                        $sub->whereNull('channel')
+                            ->orWhere('channel', '!=', 'online')
+                            ->orWhere('status', '!=', 'Pending');
+                    });
+                })
                 ->where('due_amount', '>', 0)
                 ->selectRaw('COUNT(*) as cnt, COALESCE(SUM(due_amount), 0) as due_cents')
                 ->first();

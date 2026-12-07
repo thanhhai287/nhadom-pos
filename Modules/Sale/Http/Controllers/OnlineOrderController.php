@@ -86,7 +86,8 @@ class OnlineOrderController extends Controller
 
         $relations = ['saleDetails', 'salePayments', 'shippingProvince', 'shippingWard', 'user'];
         if (Schema::hasTable('shipments') && method_exists(Sale::class, 'shipments')) {
-            $relations[] = 'shipments';
+            $relations[] = 'shipments.cashVoucher';
+            $relations[] = 'shipments.feeVoucher';
         }
         $sale->load($relations);
 

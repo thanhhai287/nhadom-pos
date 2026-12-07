@@ -4,8 +4,8 @@
     </a>
 </li>
 
-@canany(['create_pos_sales', 'access_sales', 'access_online_orders', 'access_sale_returns', 'create_sale_returns', 'manage_cash_shifts', 'view_all_cash_shifts', 'access_promotions', 'access_vouchers', 'access_einvoices'])
-    <li class="c-sidebar-nav-item c-sidebar-nav-dropdown {{ request()->routeIs('app.pos.*') || request()->routeIs('sales.*') || request()->routeIs('online-orders.*') || request()->routeIs('sale-payments*') || request()->routeIs('sale-returns.*') || request()->routeIs('sale-return-payments.*') || request()->routeIs('cash-shifts.*') || request()->routeIs('promotions.*') || request()->routeIs('vouchers.*') || request()->routeIs('einvoices.*') ? 'c-show' : '' }}">
+@canany(['create_pos_sales', 'access_sales', 'access_online_orders', 'access_shipments', 'access_sale_returns', 'create_sale_returns', 'manage_cash_shifts', 'view_all_cash_shifts', 'access_promotions', 'access_vouchers', 'access_einvoices'])
+    <li class="c-sidebar-nav-item c-sidebar-nav-dropdown {{ request()->routeIs('app.pos.*') || request()->routeIs('sales.*') || request()->routeIs('online-orders.*') || request()->routeIs('shipments.*') || request()->routeIs('sale-payments*') || request()->routeIs('sale-returns.*') || request()->routeIs('sale-return-payments.*') || request()->routeIs('cash-shifts.*') || request()->routeIs('promotions.*') || request()->routeIs('vouchers.*') || request()->routeIs('einvoices.*') ? 'c-show' : '' }}">
         <a class="c-sidebar-nav-link c-sidebar-nav-dropdown-toggle" href="#">
             <i class="c-sidebar-nav-icon bi bi-cart-check" style="line-height: 1;"></i> Bán hàng
             @if(($pendingOnlineOrdersCount ?? 0) > 0)
@@ -34,6 +34,13 @@
                 <li class="c-sidebar-nav-item">
                     <a class="c-sidebar-nav-link {{ request()->routeIs('sales.*') ? 'c-active' : '' }}" href="{{ route('sales.index') }}">
                         <i class="c-sidebar-nav-icon bi bi-receipt" style="line-height: 1;"></i> Đơn bán hàng
+                    </a>
+                </li>
+            @endcan
+            @can('access_shipments')
+                <li class="c-sidebar-nav-item">
+                    <a class="c-sidebar-nav-link {{ request()->routeIs('shipments.*') ? 'c-active' : '' }}" href="{{ route('shipments.index') }}">
+                        <i class="c-sidebar-nav-icon bi bi-truck" style="line-height: 1;"></i> Vận đơn giao hàng
                     </a>
                 </li>
             @endcan

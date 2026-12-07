@@ -114,6 +114,7 @@ class MoneyBigIntAndSchemaTest extends TestCase
             'purchase_return_payments' => ['amount'],
             'quotations' => ['tax_amount', 'discount_amount', 'shipping_amount', 'total_amount'],
             'quotation_details' => ['price', 'unit_price', 'sub_total', 'product_discount_amount', 'product_tax_amount'],
+            'shipments' => ['shipping_fee', 'cod_amount'],
         ];
 
         $database = DB::connection()->getDatabaseName();

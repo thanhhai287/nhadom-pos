@@ -61,4 +61,30 @@ return [
         'timeout' => (int) env('EINVOICE_TIMEOUT', 15),
     ],
 
+    'shipping' => [
+        'default' => env('SHIPPING_DEFAULT_PROVIDER', 'ghn'),
+        'ghn' => [
+            'base_url' => env('GHN_BASE_URL', 'https://dev-online-gateway.ghn.vn'),
+            'token' => env('GHN_TOKEN'),
+            'shop_id' => env('GHN_SHOP_ID'),
+            'from_district_id' => env('GHN_FROM_DISTRICT_ID'),
+            'from_ward_code' => env('GHN_FROM_WARD_CODE'),
+            'service_type_id' => (int) env('GHN_SERVICE_TYPE_ID', 2),
+            'webhook_secret' => env('GHN_WEBHOOK_SECRET'),
+            'timeout' => (int) env('GHN_TIMEOUT', 15),
+        ],
+        'ghtk' => [
+            'base_url' => env('GHTK_BASE_URL', 'https://services.giaohangtietkiem.vn'),
+            'token' => env('GHTK_TOKEN'),
+            'pick_province' => env('GHTK_PICK_PROVINCE'),
+            'pick_district' => env('GHTK_PICK_DISTRICT'),
+            'pick_ward' => env('GHTK_PICK_WARD'),
+            'pick_address' => env('GHTK_PICK_ADDRESS'),
+            'pick_name' => env('GHTK_PICK_NAME'),
+            'pick_tel' => env('GHTK_PICK_TEL'),
+            'webhook_secret' => env('GHTK_WEBHOOK_SECRET'),
+            'timeout' => (int) env('GHTK_TIMEOUT', 15),
+        ],
+    ],
+
 ];

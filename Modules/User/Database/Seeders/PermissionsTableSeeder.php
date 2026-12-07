@@ -115,6 +115,9 @@ class PermissionsTableSeeder extends Seeder
             //Online Orders (T37)
             'access_online_orders',
             'manage_online_orders',
+            //Shipments & COD Reconciliation (T38)
+            'access_shipments',
+            'manage_shipments',
             //Cash Shifts
             'manage_cash_shifts',
             'view_all_cash_shifts',

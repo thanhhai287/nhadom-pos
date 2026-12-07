@@ -52,9 +52,8 @@ class DebtService
         }
 
         $dueSalesCents = Schema::hasTable('sales')
-            ? (int) DB::table('sales')
+            ? (int) $this->applyDebtEligibleSalesFilter(DB::table('sales'))
                 ->where('customer_id', $customerId)
-                ->where('status', '!=', 'Cancelled')
                 ->sum('due_amount')
             : 0;
 
@@ -136,8 +135,7 @@ class DebtService
             $tokensBackfilled++;
         }
 
-        $salesDueByCustomer = DB::table('sales')
-            ->where('status', '!=', 'Cancelled')
+        $salesDueByCustomer = $this->applyDebtEligibleSalesFilter(DB::table('sales'))
             ->whereNotNull('customer_id')
             ->select('customer_id', DB::raw('COALESCE(SUM(due_amount), 0) as due_cents'))
             ->groupBy('customer_id')
@@ -269,9 +267,8 @@ class DebtService
         $projectedDebtVnd = $currentDebtVnd + max(0, $additionalDueVnd);
         $policy = $this->resolveEffectiveCreditPolicy($customer, $setting);
 
-        $oldestSale = Sale::query()
+        $oldestSale = $this->applyDebtEligibleSalesFilter(Sale::query())
             ->where('customer_id', $customer->id)
-            ->where('status', '!=', 'Cancelled')
             ->where('due_amount', '>', 0)
             ->orderBy('date', 'asc')
             ->orderBy('id', 'asc')
@@ -372,9 +369,8 @@ class DebtService
                 ? trim((string) $data['note'])
                 : null;
 
-            $unpaidSales = Sale::query()
+            $unpaidSales = $this->applyDebtEligibleSalesFilter(Sale::query())
                 ->where('customer_id', $customer->id)
-                ->where('status', '!=', 'Cancelled')
                 ->where('due_amount', '>', 0)
                 ->orderBy('date', 'asc')
                 ->orderBy('id', 'asc')
@@ -823,9 +819,8 @@ class DebtService
 
         $customerIds = $customers->pluck('id')->all();
 
-        $sales = DB::table('sales')
+        $sales = $this->applyDebtEligibleSalesFilter(DB::table('sales'))
             ->whereIn('customer_id', $customerIds)
-            ->where('status', '!=', 'Cancelled')
             ->where('due_amount', '>', 0)
             ->select('id', 'customer_id', 'reference', 'date', 'due_amount')
             ->orderBy('date', 'asc')
@@ -1100,5 +1095,27 @@ class DebtService
             'total_debt' => $b0_30 + $b31_60 + $bOver60,
             'oldest_days' => $oldestDays,
         ];
+    }
+
+    /**
+     * Exclude Cancelled sales and unconfirmed online orders (channel = 'online' & status = 'Pending') from debt calculations.
+     *
+     * @template TQuery of \Illuminate\Database\Query\Builder|\Illuminate\Database\Eloquent\Builder
+     * @param TQuery $query
+     * @return TQuery
+     */
+    private function applyDebtEligibleSalesFilter($query)
+    {
+        $query->where('status', '!=', 'Cancelled');
+
+        if (Schema::hasColumn('sales', 'channel')) {
+            $query->where(static function ($sub): void {
+                $sub->whereNull('channel')
+                    ->orWhere('channel', '!=', Sale::CHANNEL_ONLINE)
+                    ->orWhere('status', '!=', Sale::STATUS_PENDING);
+            });
+        }
+
+        return $query;
     }
 }

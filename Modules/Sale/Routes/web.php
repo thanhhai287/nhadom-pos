@@ -13,6 +13,11 @@ Route::post('/webhooks/bank/{provider}', 'BankWebhookController@handle')
     ->middleware('throttle:60,1')
     ->name('webhooks.bank.handle');
 
+// Public signed shipping carrier webhook endpoint (T38: GHN / GHTK, exempt from auth and CSRF, rate-limited)
+Route::post('/webhooks/shipping/{provider}', 'ShippingWebhookController@handle')
+    ->middleware('throttle:60,1')
+    ->name('webhooks.shipping.handle');
+
 // Lightweight CSRF refresh endpoint for POS offline sync (returns 401 JSON when session expired)
 Route::get('/app/pos/csrf-token', 'PosController@csrfToken')
     ->name('app.pos.csrf-token');
@@ -65,6 +70,16 @@ Route::group(['middleware' => 'auth'], function () {
     Route::post('/online-orders/{sale}/confirm', 'OnlineOrderController@confirm')->name('online-orders.confirm');
     Route::post('/online-orders/{sale}/cancel', 'OnlineOrderController@cancel')->name('online-orders.cancel');
     Route::post('/online-orders/{sale}/complete', 'OnlineOrderController@complete')->name('online-orders.complete');
+
+    // Shipments, Carrier Labels & COD Reconciliation (T38)
+    Route::get('/shipments', 'ShipmentController@index')->name('shipments.index');
+    Route::post('/shipments/quote', 'ShipmentController@quote')->name('shipments.quote');
+    Route::post('/sales/{sale}/shipments/quote', 'ShipmentController@quote')->name('sales.shipments.quote');
+    Route::post('/sales/{sale}/shipments', 'ShipmentController@store')->name('sales.shipments.store');
+    Route::post('/shipments/{shipment}/sync', 'ShipmentController@sync')->name('shipments.sync');
+    Route::post('/shipments/{shipment}/cancel', 'ShipmentController@cancel')->name('shipments.cancel');
+    Route::get('/shipments/{shipment}/label', 'ShipmentController@label')->name('shipments.label');
+    Route::post('/shipments/{shipment}/reconcile-cod', 'ShipmentController@reconcileCod')->name('shipments.reconcile-cod');
 
     // Cash Shifts Management & Handover Slips
     Route::get('/cash-shifts', 'CashShiftController@index')->name('cash-shifts.index');

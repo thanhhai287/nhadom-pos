@@ -142,6 +142,13 @@ class SaleController extends Controller
     public function show(Sale $sale) {
         abort_if(Gate::denies('access_sales'), 403);
 
+        $relations = ['saleDetails', 'shippingProvince', 'shippingWard'];
+        if (\Illuminate\Support\Facades\Schema::hasTable('shipments')) {
+            $relations[] = 'shipments.cashVoucher';
+            $relations[] = 'shipments.feeVoucher';
+        }
+        $sale->load($relations);
+
         $customer = Customer::findOrFail($sale->customer_id);
 
         return view('sale::show', compact('sale', 'customer'));

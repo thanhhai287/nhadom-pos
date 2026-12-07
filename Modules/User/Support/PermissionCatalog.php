@@ -53,6 +53,8 @@ class PermissionCatalog
                     'manage_einvoices' => 'Phát hành & hủy hóa đơn điện tử',
                     'access_online_orders' => 'Xem danh sách đơn đặt hàng trực tuyến',
                     'manage_online_orders' => 'Xác nhận, hoàn thành & hủy đơn đặt hàng trực tuyến',
+                    'access_shipments' => 'Xem danh sách vận đơn & in nhãn giao hàng',
+                    'manage_shipments' => 'Tạo vận đơn, đồng bộ, hủy & đối soát thu hộ COD',
                     'access_quotations' => 'Xem danh sách báo giá',
                     'create_quotations' => 'Tạo báo giá',
                     'show_quotations' => 'Xem chi tiết báo giá',

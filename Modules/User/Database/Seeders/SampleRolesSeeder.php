@@ -33,9 +33,12 @@ class SampleRolesSeeder extends Seeder
             'pos_discount',
             'pos_sell_on_credit',
             'manage_cash_shifts',
-            // Orders & Sales Returns
+            // Orders, Online Orders, Shipments & Sales Returns
             'access_sales',
             'show_sales',
+            'access_online_orders',
+            'manage_online_orders',
+            'access_shipments',
             'access_sale_returns',
             'create_sale_returns',
             'show_sale_returns',
