@@ -3,6 +3,7 @@
 namespace Modules\Product\Exports;
 
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Gate;
 use Maatwebsite\Excel\Concerns\FromQuery;
 use Maatwebsite\Excel\Concerns\ShouldAutoSize;
 use Maatwebsite\Excel\Concerns\WithHeadings;
@@ -11,12 +12,16 @@ use Modules\Product\Entities\Product;
 
 class ProductsExport implements FromQuery, WithHeadings, WithMapping, ShouldAutoSize
 {
+    private readonly bool $canViewCost;
+
     /**
      * @param array<string, mixed> $filters
      */
     public function __construct(
-        private readonly array $filters = []
+        private readonly array $filters = [],
+        ?bool $canViewCost = null
     ) {
+        $this->canViewCost = $canViewCost ?? (auth()->check() ? Gate::allows('view_cost_and_profit') : true);
     }
 
     public function query(): Builder
@@ -62,18 +67,24 @@ class ProductsExport implements FromQuery, WithHeadings, WithMapping, ShouldAuto
 
     public function headings(): array
     {
-        return [
+        $headings = [
             'Mã sản phẩm',
             'Mã vạch',
             'Tên sản phẩm',
             'Danh mục',
             'Đơn vị tính',
-            'Giá vốn',
-            'Giá bán',
-            'Tồn kho',
-            'Cảnh báo tồn',
-            'Ghi chú',
         ];
+
+        if ($this->canViewCost) {
+            $headings[] = 'Giá vốn';
+        }
+
+        $headings[] = 'Giá bán';
+        $headings[] = 'Tồn kho';
+        $headings[] = 'Cảnh báo tồn';
+        $headings[] = 'Ghi chú';
+
+        return $headings;
     }
 
     /**
@@ -81,17 +92,23 @@ class ProductsExport implements FromQuery, WithHeadings, WithMapping, ShouldAuto
      */
     public function map($product): array
     {
-        return [
+        $row = [
             (string) ($product->product_code ?? ''),
             (string) ($product->product_barcode ?? ''),
             (string) $product->product_name,
             (string) ($product->category?->category_name ?? ''),
             (string) ($product->product_unit ?? 'Cái'),
-            (int) round($product->product_cost),
-            (int) round($product->product_price),
-            (int) $product->product_quantity,
-            (int) ($product->product_stock_alert ?? 0),
-            (string) ($product->product_note ?? ''),
         ];
+
+        if ($this->canViewCost) {
+            $row[] = (int) round($product->product_cost);
+        }
+
+        $row[] = (int) round($product->product_price);
+        $row[] = (int) $product->product_quantity;
+        $row[] = (int) ($product->product_stock_alert ?? 0);
+        $row[] = (string) ($product->product_note ?? '');
+
+        return $row;
     }
 }

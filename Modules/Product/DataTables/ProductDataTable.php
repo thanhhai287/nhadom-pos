@@ -2,6 +2,7 @@
 
 namespace Modules\Product\DataTables;
 
+use Illuminate\Support\Facades\Gate;
 use Modules\Product\Entities\Product;
 use Yajra\DataTables\Html\Button;
 use Yajra\DataTables\Html\Column;
@@ -14,7 +15,7 @@ class ProductDataTable extends DataTable
 
     public function dataTable($query)
     {
-        return datatables()
+        $table = datatables()
             ->eloquent($query)->with('category')
             ->addColumn('action', function ($data) {
                 return view('product::products.partials.actions', compact('data'));
@@ -25,9 +26,6 @@ class ProductDataTable extends DataTable
             })
             ->addColumn('product_price', function ($data) {
                 return format_currency($data->product_price);
-            })
-            ->addColumn('product_cost', function ($data) {
-                return format_currency($data->product_cost);
             })
             ->addColumn('product_stock', function ($data) {
                 $stockText = e($data->formatted_stock);
@@ -45,6 +43,16 @@ class ProductDataTable extends DataTable
                 return '<a href="' . $url . '" class="font-weight-bold" title="Xem thẻ kho">' . $stockText . '</a>' . $badge;
             })
             ->rawColumns(['product_image', 'product_stock']);
+
+        if (Gate::allows('view_cost_and_profit')) {
+            $table->addColumn('product_cost', function ($data) {
+                return format_currency($data->product_cost);
+            });
+        } else {
+            $table->removeColumn('product_cost');
+        }
+
+        return $table;
     }
 
     public function query(Product $model)
@@ -76,7 +84,7 @@ class ProductDataTable extends DataTable
 
     protected function getColumns()
     {
-        return [
+        $columns = [
             Column::computed('product_image')
                 ->title('Ảnh')
                 ->className('text-center align-middle'),
@@ -86,29 +94,34 @@ class ProductDataTable extends DataTable
                 ->className('text-center align-middle'),
 
             Column::computed('product_price')
-                ->title('Giá')
+                ->title('Giá bán')
                 ->className('text-center align-middle'),
-            Column::computed('product_cost')
-                ->title('Giá vốn')
-                ->className('text-center align-middle'),
-
-            Column::computed('product_stock')
-                ->title('Tồn kho')
-                ->className('text-center align-middle'),
-
-            Column::make('category.category_name')
-                ->title('Phân loại')
-                ->className('text-center align-middle'),
-
-            Column::computed('action')
-                ->title('')
-                ->exportable(false)
-                ->printable(false)
-                ->className('text-center align-middle'),
-
-            Column::make('created_at')
-                ->visible(false)
         ];
+
+        if (Gate::allows('view_cost_and_profit')) {
+            $columns[] = Column::computed('product_cost')
+                ->title('Giá vốn')
+                ->className('text-center align-middle');
+        }
+
+        $columns[] = Column::computed('product_stock')
+            ->title('Tồn kho')
+            ->className('text-center align-middle');
+
+        $columns[] = Column::make('category.category_name')
+            ->title('Phân loại')
+            ->className('text-center align-middle');
+
+        $columns[] = Column::computed('action')
+            ->title('')
+            ->exportable(false)
+            ->printable(false)
+            ->className('text-center align-middle');
+
+        $columns[] = Column::make('created_at')
+            ->visible(false);
+
+        return $columns;
     }
 
     /**

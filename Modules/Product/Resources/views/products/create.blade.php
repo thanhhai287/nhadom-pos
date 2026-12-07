@@ -59,13 +59,15 @@
                             </div>
 
                             <div class="form-row">
-                                <div class="col-md-6">
-                                    <div class="form-group">
-                                        <label for="product_cost">Giá vốn <span class="text-danger">*</span></label>
-                                        <input id="product_cost" type="text" class="form-control" name="product_cost" required value="{{ old('product_cost') }}">
+                                @can('view_cost_and_profit')
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label for="product_cost">Giá vốn <span class="text-danger">*</span></label>
+                                            <input id="product_cost" type="text" class="form-control" name="product_cost" required value="{{ old('product_cost') }}">
+                                        </div>
                                     </div>
-                                </div>
-                                <div class="col-md-6">
+                                @endcan
+                                <div class="@can('view_cost_and_profit') col-md-6 @else col-md-12 @endcan">
                                     <div class="form-group">
                                         <label for="product_price">Giá bán <span class="text-danger">*</span></label>
                                         <input id="product_price" type="text" class="form-control" name="product_price" required value="{{ old('product_price') }}">

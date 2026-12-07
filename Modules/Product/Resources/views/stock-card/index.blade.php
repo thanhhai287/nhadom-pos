@@ -54,7 +54,9 @@
                                 <th class="text-right">Nhập</th>
                                 <th class="text-right">Xuất</th>
                                 <th class="text-right">Tồn sau GD</th>
-                                <th class="text-right">Giá vốn</th>
+                                @can('view_cost_and_profit')
+                                    <th class="text-right">Giá vốn</th>
+                                @endcan
                                 <th>Ghi chú / Người thực hiện</th>
                             </tr>
                         </thead>
@@ -85,7 +87,9 @@
                                         {{ $movement->quantity < 0 ? number_format($movement->quantity) : '—' }}
                                     </td>
                                     <td class="text-right font-weight-bold">{{ number_format($movement->quantity_after) }}</td>
-                                    <td class="text-right">{{ format_currency($movement->unit_cost) }}</td>
+                                    @can('view_cost_and_profit')
+                                        <td class="text-right">{{ format_currency($movement->unit_cost) }}</td>
+                                    @endcan
                                     <td>
                                         <div>{{ $movement->note ?: '—' }}</div>
                                         @if($movement->user)
@@ -95,7 +99,7 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="9" class="text-center text-muted py-4">Chưa có lịch sử biến động tồn kho.</td>
+                                    <td colspan="@can('view_cost_and_profit') 9 @else 8 @endcan" class="text-center text-muted py-4">Chưa có lịch sử biến động tồn kho.</td>
                                 </tr>
                             @endforelse
                         </tbody>

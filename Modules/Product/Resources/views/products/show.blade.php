@@ -41,23 +41,25 @@
                                     <td>{{ $product->product_barcode ?? '—' }}</td>
                                 </tr>
                                 <tr>
-                                    <th>Barcode Symbology</th>
-                                    <td>{{ $product->product_barcode_symbology }}</td>
+                                    <th>Chuẩn mã vạch</th>
+                                    <td>{{ $product->product_barcode_symbology ?: '—' }}</td>
                                 </tr>
                                 <tr>
-                                    <th>Name</th>
+                                    <th>Tên sản phẩm</th>
                                     <td>{{ $product->product_name }}</td>
                                 </tr>
                                 <tr>
-                                    <th>Category</th>
+                                    <th>Danh mục</th>
                                     <td>{{ $product->category->category_name }}</td>
                                 </tr>
+                                @can('view_cost_and_profit')
+                                    <tr>
+                                        <th>Giá vốn</th>
+                                        <td>{{ format_currency($product->product_cost) }}</td>
+                                    </tr>
+                                @endcan
                                 <tr>
-                                    <th>Cost</th>
-                                    <td>{{ format_currency($product->product_cost) }}</td>
-                                </tr>
-                                <tr>
-                                    <th>Price</th>
+                                    <th>Giá bán</th>
                                     <td>{{ format_currency($product->product_price) }}</td>
                                 </tr>
                                 <tr>
@@ -101,7 +103,9 @@
                                                         <th>Biến thể</th>
                                                         <th>SKU</th>
                                                         <th>Barcode</th>
-                                                        <th class="text-right">Giá vốn</th>
+                                                        @can('view_cost_and_profit')
+                                                            <th class="text-right">Giá vốn</th>
+                                                        @endcan
                                                         <th class="text-right">Giá bán</th>
                                                         <th class="text-right">Tồn kho</th>
                                                     </tr>
@@ -117,7 +121,9 @@
                                                             </td>
                                                             <td>{{ $vItem->sku }}</td>
                                                             <td>{{ $vItem->barcode ?? '—' }}</td>
-                                                            <td class="text-right">{{ format_currency($vItem->cost) }}</td>
+                                                            @can('view_cost_and_profit')
+                                                                <td class="text-right">{{ format_currency($vItem->cost) }}</td>
+                                                            @endcan
                                                             <td class="text-right">{{ format_currency($vItem->price) }}</td>
                                                             <td class="text-right font-weight-bold">{{ number_format((int) $vItem->quantity) }}</td>
                                                         </tr>
@@ -129,35 +135,21 @@
                                 </tr>
                                 @endif
                                 <tr>
-                                    <th>Stock Worth</th>
+                                    <th>Giá trị tồn kho</th>
                                     <td>
-                                        COST:: {{ format_currency($product->product_cost * $product->product_quantity) }} /
-                                        PRICE:: {{ format_currency($product->product_price * $product->product_quantity) }}
+                                        @can('view_cost_and_profit')
+                                            Theo giá vốn: <strong>{{ format_currency($product->product_cost * $product->product_quantity) }}</strong> ·
+                                        @endcan
+                                        Theo giá bán: <strong>{{ format_currency($product->product_price * $product->product_quantity) }}</strong>
                                     </td>
                                 </tr>
                                 <tr>
-                                    <th>Alert Quantity</th>
+                                    <th>Mức cảnh báo tồn</th>
                                     <td>{{ $product->product_stock_alert }}</td>
                                 </tr>
                                 <tr>
-                                    <th>Tax (%)</th>
-                                    <td>{{ $product->product_order_tax ?? 'N/A' }}</td>
-                                </tr>
-                                <tr>
-                                    <th>Tax Type</th>
-                                    <td>
-                                        @if($product->product_tax_type == 1)
-                                            Exclusive
-                                        @elseif($product->product_tax_type == 2)
-                                            Inclusive
-                                        @else
-                                            N/A
-                                        @endif
-                                    </td>
-                                </tr>
-                                <tr>
-                                    <th>Note</th>
-                                    <td>{{ $product->product_note ?? 'N/A' }}</td>
+                                    <th>Ghi chú</th>
+                                    <td>{{ $product->product_note ?? '—' }}</td>
                                 </tr>
                             </table>
                         </div>

@@ -153,16 +153,18 @@
                         </div>
                     </div>
                 </div>
-                <div class="col-md-3 mb-2 mb-md-0">
-                    <label class="small mb-1">Giá vốn đồng loạt (₫)</label>
-                    <div class="input-group input-group-sm">
-                        <input type="number" min="0" id="bulk-variant-cost" class="form-control" placeholder="Giá vốn...">
-                        <div class="input-group-append">
-                            <button type="button" id="btn-bulk-apply-cost" class="btn btn-outline-primary">Áp vốn</button>
+                @can('view_cost_and_profit')
+                    <div class="col-md-3 mb-2 mb-md-0">
+                        <label class="small mb-1">Giá vốn đồng loạt (₫)</label>
+                        <div class="input-group input-group-sm">
+                            <input type="number" min="0" id="bulk-variant-cost" class="form-control" placeholder="Giá vốn...">
+                            <div class="input-group-append">
+                                <button type="button" id="btn-bulk-apply-cost" class="btn btn-outline-primary">Áp vốn</button>
+                            </div>
                         </div>
                     </div>
-                </div>
-                <div class="col-md-3">
+                @endcan
+                <div class="@can('view_cost_and_profit') col-md-3 @else col-md-6 @endcan">
                     <label class="small mb-1">Giá bán đồng loạt (₫)</label>
                     <div class="input-group input-group-sm">
                         <input type="number" min="0" id="bulk-variant-price" class="form-control" placeholder="Giá bán...">
@@ -181,7 +183,9 @@
                         <th style="min-width: 150px;">Tổ hợp biến thể</th>
                         <th style="min-width: 150px;">Mã SKU <span class="text-danger">*</span></th>
                         <th style="min-width: 150px;">Mã vạch (Barcode)</th>
-                        <th style="width: 130px;">Giá vốn (₫)</th>
+                        @can('view_cost_and_profit')
+                            <th style="width: 130px;">Giá vốn (₫)</th>
+                        @endcan
                         <th style="width: 130px;">Giá bán (₫)</th>
                         <th style="width: 110px;">Tồn kho</th>
                         <th class="text-center" style="width: 85px;">Đang bán</th>
@@ -204,9 +208,11 @@
                             <td class="align-middle">
                                 <input type="text" class="form-control form-control-sm js-variant-barcode" name="variants[{{ $vIdx }}][barcode]" value="{{ $vRow['barcode'] }}" placeholder="Tùy chọn">
                             </td>
-                            <td class="align-middle">
-                                <input type="number" min="0" step="1" class="form-control form-control-sm js-variant-cost" name="variants[{{ $vIdx }}][cost]" required value="{{ $vRow['cost'] }}">
-                            </td>
+                            @can('view_cost_and_profit')
+                                <td class="align-middle">
+                                    <input type="number" min="0" step="1" class="form-control form-control-sm js-variant-cost" name="variants[{{ $vIdx }}][cost]" required value="{{ $vRow['cost'] }}">
+                                </td>
+                            @endcan
                             <td class="align-middle">
                                 <input type="number" min="0" step="1" class="form-control form-control-sm js-variant-price" name="variants[{{ $vIdx }}][price]" required value="{{ $vRow['price'] }}">
                             </td>
@@ -233,6 +239,7 @@
 @push('page_scripts')
 <script>
     (function () {
+        var canViewCost = @json(auth()->check() && auth()->user()->can('view_cost_and_profit'));
         var nextAttrIdx = {{ count($initialAttributes) }};
         var nextVarIdx = {{ count($initialVariants) }};
 
@@ -372,6 +379,12 @@
                     ? '<input type="hidden" name="variants[' + rowIdx + '][id]" value="' + prev.id + '">'
                     : '';
 
+                var costCell = canViewCost
+                    ? ('<td class="align-middle">' +
+                        '<input type="number" min="0" step="1" class="form-control form-control-sm js-variant-cost" name="variants[' + rowIdx + '][cost]" required value="' + cost + '">' +
+                    '</td>')
+                    : '';
+
                 var tr = '<tr class="js-variant-row" data-variant-slug="' + suffix + '">' +
                     '<td class="align-middle">' +
                         idField +
@@ -384,9 +397,7 @@
                     '<td class="align-middle">' +
                         '<input type="text" class="form-control form-control-sm js-variant-barcode" name="variants[' + rowIdx + '][barcode]" value="' + $('<div>').text(barcode).html() + '" placeholder="Tùy chọn">' +
                     '</td>' +
-                    '<td class="align-middle">' +
-                        '<input type="number" min="0" step="1" class="form-control form-control-sm js-variant-cost" name="variants[' + rowIdx + '][cost]" required value="' + cost + '">' +
-                    '</td>' +
+                    costCell +
                     '<td class="align-middle">' +
                         '<input type="number" min="0" step="1" class="form-control form-control-sm js-variant-price" name="variants[' + rowIdx + '][price]" required value="' + price + '">' +
                     '</td>' +

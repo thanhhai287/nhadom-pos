@@ -93,6 +93,9 @@ class ProductController extends Controller
         if (!isset($payload['product_unit']) || trim((string) $payload['product_unit']) === '') {
             $payload['product_unit'] = 'Cái';
         }
+        if (Gate::denies('view_cost_and_profit')) {
+            $payload['product_cost'] = 0;
+        }
 
         $product = DB::transaction(function () use (
             $payload,
@@ -215,6 +218,9 @@ class ProductController extends Controller
         }
         if ($productUpdate['product_discount_percentage'] > 0 && $productUpdate['product_discount_amount'] > 0) {
             $productUpdate['product_discount_amount'] = 0;
+        }
+        if (Gate::denies('view_cost_and_profit')) {
+            unset($productUpdate['product_cost']);
         }
 
         DB::transaction(function () use (

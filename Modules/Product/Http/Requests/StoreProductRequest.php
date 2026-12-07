@@ -20,7 +20,9 @@ class StoreProductRequest extends FormRequest
             'product_barcode_symbology' => ['nullable', 'string', 'max:255'],
             'product_unit' => ['nullable', 'string', 'max:255'],
             'product_quantity' => ['nullable', 'integer', 'min:0'],
-            'product_cost' => ['required', 'numeric', 'min:0'],
+            'product_cost' => Gate::allows('view_cost_and_profit')
+                ? ['required', 'numeric', 'min:0']
+                : ['nullable', 'numeric', 'min:0'],
             'product_price' => ['required', 'numeric', 'min:0'],
             'product_stock_alert' => ['nullable', 'integer', 'min:0'],
             'product_order_tax' => ['nullable', 'integer', 'min:0', 'max:100'],
@@ -48,7 +50,9 @@ class StoreProductRequest extends FormRequest
             'variants.*.variant_label' => ['required', 'string', 'max:255'],
             'variants.*.attributes' => ['nullable'],
             'variants.*.price' => ['required', 'numeric', 'min:0'],
-            'variants.*.cost' => ['required', 'numeric', 'min:0'],
+            'variants.*.cost' => Gate::allows('view_cost_and_profit')
+                ? ['required', 'numeric', 'min:0']
+                : ['nullable', 'numeric', 'min:0'],
             'variants.*.quantity' => ['nullable', 'integer', 'min:0'],
             'variants.*.is_active' => ['nullable', 'boolean'],
         ];

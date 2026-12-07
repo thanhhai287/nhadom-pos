@@ -23,7 +23,9 @@
                 </h4>
                 <div class="text-muted small">
                     Đơn vị cơ bản: <strong>{{ $product->product_unit ?: 'Cái' }}</strong>
-                    · Giá vốn hiện tại: <strong>{{ format_currency($product->product_cost) }}</strong>
+                    @can('view_cost_and_profit')
+                        · Giá vốn hiện tại: <strong>{{ format_currency($product->product_cost) }}</strong>
+                    @endcan
                     · Giá bán: <strong>{{ format_currency($product->product_price) }}</strong>
                 </div>
             </div>
@@ -177,7 +179,9 @@
                                 <th class="text-right">Nhập</th>
                                 <th class="text-right">Xuất</th>
                                 <th class="text-right">Tồn sau GD</th>
-                                <th class="text-right">Giá vốn</th>
+                                @can('view_cost_and_profit')
+                                    <th class="text-right">Giá vốn</th>
+                                @endcan
                                 <th>Ghi chú / Người thực hiện</th>
                             </tr>
                         </thead>
@@ -226,9 +230,11 @@
                                         <strong>{{ number_format($movement->quantity_after) }}</strong>
                                         <div class="small text-muted">Trước: {{ number_format($movement->quantity_before) }}</div>
                                     </td>
-                                    <td class="text-right align-middle text-nowrap">
-                                        {{ format_currency($movement->unit_cost) }}
-                                    </td>
+                                    @can('view_cost_and_profit')
+                                        <td class="text-right align-middle text-nowrap">
+                                            {{ format_currency($movement->unit_cost) }}
+                                        </td>
+                                    @endcan
                                     <td class="align-middle">
                                         <div>{{ $movement->note ?: '—' }}</div>
                                         @if($movement->user)
@@ -238,7 +244,7 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="8" class="text-center text-muted py-4">
+                                    <td colspan="@can('view_cost_and_profit') 8 @else 7 @endcan" class="text-center text-muted py-4">
                                         Không có bản ghi thẻ kho nào phù hợp với điều kiện lọc.
                                     </td>
                                 </tr>

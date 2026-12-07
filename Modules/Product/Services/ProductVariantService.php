@@ -255,8 +255,12 @@ class ProductVariantService
                 $attrMap = [];
             }
 
+            $canEditCost = \Illuminate\Support\Facades\Gate::allows('view_cost_and_profit');
+            $hasExplicitCost = $canEditCost && array_key_exists('cost', $row) && $row['cost'] !== null && $row['cost'] !== '';
             $priceVnd = max(0, (int) round((float) ($row['price'] ?? $product->product_price)));
-            $costVnd = max(0, (int) round((float) ($row['cost'] ?? $product->product_cost)));
+            $costVnd = $hasExplicitCost
+                ? max(0, (int) round((float) $row['cost']))
+                : max(0, (int) round((float) $product->product_cost));
             $hasQuantityInput = array_key_exists('quantity', $row) && $row['quantity'] !== null && $row['quantity'] !== '';
             $targetQty = $hasQuantityInput ? max(0, (int) $row['quantity']) : null;
             $isActive = array_key_exists('is_active', $row) ? (bool) $row['is_active'] : true;
@@ -276,6 +280,9 @@ class ProductVariantService
             }
 
             if ($existing !== null) {
+                if (!$hasExplicitCost) {
+                    $costVnd = max(0, (int) round((float) $existing->cost));
+                }
                 $existing->update([
                     'sku' => $sku,
                     'barcode' => $barcode,
