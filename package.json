@@ -2,17 +2,21 @@
     "private": true,
     "scripts": {
         "dev": "vite",
-        "build": "vite build"
+        "build": "vite build",
+        "test:js": "vitest run"
     },
     "devDependencies": {
         "@coreui/coreui": "^3.2.2",
         "@coreui/icons": "^1.0.1",
+        "@vue/test-utils": "^2.6.0",
         "axios": "^0.21.4",
         "bootstrap": "^4.1.0",
+        "jsdom": "^25.0.1",
         "laravel-vite-plugin": "^1.0.1",
         "popper.js": "^1.12",
         "sass": "^1.66.1",
-        "vite": "^5.1.4"
+        "vite": "^5.1.4",
+        "vitest": "^2.1.9"
     },
     "dependencies": {
         "@vitejs/plugin-vue": "^5.0.4",

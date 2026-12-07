@@ -1,11 +1,8 @@
 {
   "resources/js/app.js": {
-    "file": "assets/app-DGodip8B.js",
+    "file": "assets/app-BCYpb-jf.js",
     "src": "resources/js/app.js",
-    "isEntry": true,
-    "css": [
-      "assets/app-CDM5MBGU.css"
-    ]
+    "isEntry": true
   },
   "resources/js/chart-config.js": {
     "file": "assets/chart-config-B7OP8I3L.js",
@@ -13,7 +10,7 @@
     "isEntry": true
   },
   "resources/sass/app.scss": {
-    "file": "assets/app-B7NGjG6d.css",
+    "file": "assets/app-BaPRdPXm.css",
     "src": "resources/sass/app.scss",
     "isEntry": true
   }

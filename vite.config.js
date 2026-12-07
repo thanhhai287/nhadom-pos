@@ -1,6 +1,6 @@
 import { defineConfig } from 'vite';
 import laravel from 'laravel-vite-plugin';
-import vue from '@vitejs/plugin-vue'
+import vue from '@vitejs/plugin-vue';
 
 export default defineConfig({
     plugins: [
@@ -16,9 +16,9 @@ export default defineConfig({
             vue: 'vue/dist/vue.esm-bundler.js',
         },
     },
-    // server: {
-    //     hmr: {
-    //         host: 'localhost',
-    //     },
-    // },
+    test: {
+        environment: 'jsdom',
+        globals: true,
+        include: ['resources/js/**/*.test.js', 'tests/js/**/*.test.js'],
+    },
 });
