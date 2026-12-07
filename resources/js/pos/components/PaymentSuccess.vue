@@ -1,10 +1,20 @@
 <template>
-    <div v-if="sale" class="pos-modal-backdrop" role="dialog" aria-modal="true" aria-label="Thanh toán thành công">
+    <div
+        v-if="sale"
+        class="pos-modal-backdrop"
+        role="dialog"
+        aria-modal="true"
+        :aria-label="sale.is_offline ? 'Đã lưu đơn ngoại tuyến' : 'Thanh toán thành công'"
+    >
         <div class="pos-modal-drawer pos-payment-success">
             <header class="pos-modal-drawer__header">
                 <h2 class="pos-modal-drawer__title">
-                    <i class="bi bi-check-circle-fill" aria-hidden="true"></i>
-                    <span>Thanh toán thành công</span>
+                    <i
+                        class="bi"
+                        :class="sale.is_offline ? 'bi-cloud-check-fill' : 'bi-check-circle-fill'"
+                        aria-hidden="true"
+                    ></i>
+                    <span>{{ sale.is_offline ? 'Đã lưu đơn ngoại tuyến' : 'Thanh toán thành công' }}</span>
                 </h2>
             </header>
 
@@ -13,9 +23,16 @@
                     <div class="pos-payment-success__icon">
                         <i class="bi bi-check2-circle" aria-hidden="true"></i>
                     </div>
-                    <h3 class="pos-payment-success__heading">Đã lưu đơn hàng</h3>
+                    <h3 class="pos-payment-success__heading">
+                        {{ sale.is_offline ? 'Đã lưu đơn ngoại tuyến' : 'Đã lưu đơn hàng' }}
+                    </h3>
                     <p class="pos-payment-success__hint">
-                        Nhấn phím <strong>Enter</strong> để bắt đầu đơn mới
+                        <template v-if="sale.is_offline">
+                            Đơn hàng sẽ tự động đồng bộ khi có mạng. Nhấn phím <strong>Enter</strong> để bắt đầu đơn mới
+                        </template>
+                        <template v-else>
+                            Nhấn phím <strong>Enter</strong> để bắt đầu đơn mới
+                        </template>
                     </p>
                 </div>
 
@@ -85,7 +102,9 @@
                     @click="emit('print', selectedSize)"
                 >
                     <i class="bi bi-printer" aria-hidden="true"></i>
-                    <span>In hóa đơn ({{ selectedSize.toUpperCase() }})</span>
+                    <span>
+                        {{ sale.is_offline ? `In phiếu tạm (${selectedSize.toUpperCase()})` : `In hóa đơn (${selectedSize.toUpperCase()})` }}
+                    </span>
                 </button>
                 <button
                     type="button"

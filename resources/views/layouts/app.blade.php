@@ -6,9 +6,12 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta content="Nha Dom POS" name="author">
     <meta content="width=device-width, initial-scale=1" name="viewport">
+    <meta name="theme-color" content="#0e873f">
 
-    <!-- Favicon -->
+    <!-- Favicon & PWA Manifest -->
     <link rel="icon" href="{{ asset('images/favicon.png') }}">
+    <link rel="apple-touch-icon" href="{{ asset('images/pwa/apple-touch-icon.png') }}">
+    <link rel="manifest" href="{{ route('pwa.manifest', [], false) }}">
 
     @include('includes.main-css')
 </head>

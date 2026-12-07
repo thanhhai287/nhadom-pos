@@ -15,6 +15,16 @@
             </header>
 
             <div class="pos-modal-drawer__body">
+                <div
+                    v-if="isOffline"
+                    class="pos-alert pos-alert--warning pos-offline-cash-only-alert"
+                    role="alert"
+                    data-testid="pos-offline-cash-only-notice"
+                >
+                    <i class="bi bi-wifi-off" aria-hidden="true"></i>
+                    <span>Đang ngoại tuyến: chỉ hỗ trợ thanh toán Tiền mặt</span>
+                </div>
+
                 <div v-if="error" class="pos-alert pos-alert--danger" role="alert">
                     <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
                     <span>{{ error }}</span>
@@ -130,6 +140,7 @@
                             <span>Tiền mặt</span>
                         </button>
                         <button
+                            v-if="!isOffline"
                             type="button"
                             class="pos-btn pos-payment-methods__option"
                             :class="{ 'is-active': paymentMethod === 'Bank Transfer' }"
@@ -145,7 +156,7 @@
                         <div class="pos-multi-payments__header">
                             <span class="pos-multi-payments__title">Phương thức thanh toán</span>
                             <button
-                                v-if="payments.length < 5"
+                                v-if="!isOffline && payments.length < 5"
                                 type="button"
                                 class="pos-btn pos-btn--outline-accent pos-multi-payments__add-btn"
                                 @click="emit('add-payment')"
@@ -164,6 +175,7 @@
                                 <select
                                     class="pos-input pos-multi-payments__method-select"
                                     :value="row.method"
+                                    :disabled="isOffline"
                                     :aria-label="`Phương thức dòng ${idx + 1}`"
                                     @change="handleRowMethodChange(row, $event.target.value)"
                                 >
@@ -227,7 +239,7 @@
                 </template>
 
                 <VietQrBox
-                    v-if="bankTransferAmount > 0 && vietqrConfig"
+                    v-if="!isOffline && bankTransferAmount > 0 && vietqrConfig"
                     :config="vietqrConfig"
                     :amount="bankTransferAmount"
                     :payment-ref="paymentRef"
@@ -255,7 +267,7 @@
                     </button>
                 </div>
 
-                <template v-if="canSellOnCredit && isRealCustomer && shortfallAmount > 0 && !hasNonCashOverflow">
+                <template v-if="!isOffline && canSellOnCredit && isRealCustomer && shortfallAmount > 0 && !hasNonCashOverflow">
                     <div
                         v-if="isCreditLimitBlocked"
                         class="pos-alert pos-alert--danger pos-credit-limit-alert is-blocked"
@@ -303,7 +315,7 @@
                     </template>
                 </template>
                 <div
-                    v-else-if="canSellOnCredit && !isRealCustomer && shortfallAmount > 0 && !hasNonCashOverflow"
+                    v-else-if="!isOffline && canSellOnCredit && !isRealCustomer && shortfallAmount > 0 && !hasNonCashOverflow"
                     class="pos-credit-hint"
                 >
                     <i class="bi bi-info-circle" aria-hidden="true"></i>
@@ -524,6 +536,10 @@ const props = defineProps({
         type: Boolean,
         default: false,
     },
+    isOffline: {
+        type: Boolean,
+        default: false,
+    },
     error: {
         type: String,
         default: '',
@@ -671,6 +687,9 @@ const pointsPaymentAmount = computed(() =>
 const pointsRedeemedCount = computed(() => Math.floor(pointsPaymentAmount.value / pointValue.value));
 
 const paymentMethodOptions = computed(() => {
+    if (props.isOffline) {
+        return [{ value: 'cash', label: 'Tiền mặt' }];
+    }
     const hasExistingPointsRow = normalizedRows.value.some((row) => row.method === 'points');
     if ((isRealCustomer.value && loyaltyEnabled.value && customerPoints.value > 0) || hasExistingPointsRow) {
         return [...basePaymentMethodOptions, { value: 'points', label: 'Điểm tích lũy' }];
@@ -790,6 +809,12 @@ const isCreditLimitWarned = computed(
 );
 
 const canConfirmCheckout = computed(() => {
+    if (props.isOffline) {
+        if (nonCashAmount.value > 0 || shortfallAmount.value > 0 || hasInvalidBuyerTaxCode.value) {
+            return false;
+        }
+        return true;
+    }
     if (hasNonCashOverflow.value || hasPointsInvalid.value || hasInvalidBuyerTaxCode.value) {
         return false;
     }

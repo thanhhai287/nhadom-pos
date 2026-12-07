@@ -39,3 +39,14 @@ if (mountElement) {
     app.component('pos-app', PosApp);
     app.mount(mountElement);
 }
+
+if (
+    typeof window !== 'undefined' &&
+    typeof navigator !== 'undefined' &&
+    'serviceWorker' in navigator &&
+    import.meta.env?.PROD
+) {
+    window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/build/sw.js').catch(() => {});
+    });
+}

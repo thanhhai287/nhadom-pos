@@ -9,6 +9,30 @@ export function getCsrfToken() {
     return meta ? meta.getAttribute('content') || '' : '';
 }
 
+export function setCsrfToken(token) {
+    if (typeof document === 'undefined' || typeof token !== 'string') {
+        return '';
+    }
+
+    const trimmed = token.trim();
+    if (!trimmed) {
+        return '';
+    }
+
+    let meta = document.querySelector('meta[name="csrf-token"]');
+    if (!meta && document.head) {
+        meta = document.createElement('meta');
+        meta.setAttribute('name', 'csrf-token');
+        document.head.appendChild(meta);
+    }
+
+    if (meta) {
+        meta.setAttribute('content', trimmed);
+    }
+
+    return trimmed;
+}
+
 export const posHttp = axios.create({
     withCredentials: true,
     headers: {
@@ -141,6 +165,18 @@ export async function validatePosVoucher(payload, url = '/app/pos/vouchers/valid
 export async function submitPosCheckout(payload, url = '/app/pos/checkout') {
     const response = await posHttp.post(url, payload);
     return response.data;
+}
+
+export async function fetchPosCsrfToken(url = '/app/pos/csrf-token') {
+    const response = await posHttp.get(url, {
+        headers: {
+            'Cache-Control': 'no-cache',
+            Pragma: 'no-cache',
+        },
+    });
+    return response.data && typeof response.data.csrf_token === 'string'
+        ? response.data.csrf_token
+        : '';
 }
 
 export async function searchPosCustomers(query = '', url = '/app/pos/customers') {

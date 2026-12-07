@@ -4,6 +4,7 @@ namespace Modules\Sale\Http\Controllers;
 
 use Gloudemans\Shoppingcart\Facades\Cart;
 use Illuminate\Contracts\Support\Renderable;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\DB;
@@ -71,6 +72,27 @@ class PosController extends Controller
             'shiftConfig',
             'loyaltyConfig'
         ));
+    }
+
+    public function csrfToken(Request $request): JsonResponse
+    {
+        if (!auth()->check()) {
+            return response()->json([
+                'message' => 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại để tiếp tục đồng bộ.',
+            ], 401, [
+                'Cache-Control' => 'no-store, no-cache, must-revalidate, max-age=0',
+                'Pragma' => 'no-cache',
+            ]);
+        }
+
+        abort_if(Gate::denies('create_pos_sales'), 403);
+
+        return response()->json([
+            'csrf_token' => csrf_token(),
+        ], 200, [
+            'Cache-Control' => 'no-store, no-cache, must-revalidate, max-age=0',
+            'Pragma' => 'no-cache',
+        ]);
     }
 
 

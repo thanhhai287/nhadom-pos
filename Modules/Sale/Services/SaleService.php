@@ -38,12 +38,20 @@ class SaleService
         'points' => 'Points',
     ];
 
+    private ?int $lastComputedTotalVnd = null;
+
+    public function getLastComputedTotalVnd(): ?int
+    {
+        return $this->lastComputedTotalVnd;
+    }
+
     /**
      * Execute a POS checkout safely inside a database transaction with row locking.
      * All monetary inputs/calculations use whole VND integers and write × 100 to DB.
      */
     public function checkout(array $data, User $user): Sale
     {
+        $this->lastComputedTotalVnd = null;
         $clientUuid = $data['client_uuid'] ?? null;
 
         if ($clientUuid !== null) {
@@ -707,6 +715,7 @@ class SaleService
                     : $baseOrderDiscountPercentage;
 
                 $totalVnd = max(0, $itemsSubtotalVnd - $orderDiscountVnd);
+                $this->lastComputedTotalVnd = $totalVnd;
 
                 $paymentEntries = $this->normalizePayments($data);
                 $nonCashTotalVnd = 0;
@@ -803,6 +812,19 @@ class SaleService
 
                 $creditWarnings = [];
                 if ($dueVnd > 0) {
+                    if (!empty($data['is_offline_sync'])) {
+                        throw ValidationException::withMessages([
+                            'paid_amount' => [
+                                sprintf(
+                                    'Giá sản phẩm đã tăng khi đồng bộ ngoại tuyến: tổng cần thu %s ₫ nhưng tiền mặt khách đưa lúc bán là %s ₫ (thiếu %s ₫). Vui lòng xác nhận hoặc điều chỉnh đơn.',
+                                    number_format($totalVnd, 0, ',', '.'),
+                                    number_format($totalTenderedVnd, 0, ',', '.'),
+                                    number_format($dueVnd, 0, ',', '.')
+                                ),
+                            ],
+                        ]);
+                    }
+
                     if (Gate::forUser($user)->denies('pos_sell_on_credit')) {
                         throw ValidationException::withMessages([
                             'paid_amount' => [

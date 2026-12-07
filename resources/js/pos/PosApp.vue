@@ -29,6 +29,35 @@
             @close-tab="handleRequestCloseTab"
         >
             <template #actions>
+                <span
+                    v-if="isOffline"
+                    class="pos-offline-pill"
+                    data-testid="pos-offline-indicator"
+                    title="Thiết bị đang mất kết nối mạng — chế độ bán ngoại tuyến"
+                >
+                    <i class="bi bi-wifi-off" aria-hidden="true"></i>
+                    <span>Đang ngoại tuyến</span>
+                </span>
+                <button
+                    v-if="pendingOfflineCount > 0 || priceDiscrepancyAlerts.length > 0 || offlineSessionExpired"
+                    type="button"
+                    class="pos-btn pos-shift-pill pos-offline-queue-pill"
+                    :class="{
+                        'is-syncing': isSyncingOffline,
+                        'is-attention': offlineNeedsAttentionCount > 0 || offlineSessionExpired,
+                    }"
+                    data-testid="pos-offline-queue-badge"
+                    @click="isShowOfflineQueueModal = true"
+                >
+                    <i
+                        class="bi"
+                        :class="isSyncingOffline ? 'bi-arrow-repeat' : 'bi-cloud-arrow-up-fill'"
+                        aria-hidden="true"
+                    ></i>
+                    <span v-if="pendingOfflineCount > 0">{{ pendingOfflineCount }} đơn chờ đồng bộ</span>
+                    <span v-else-if="offlineSessionExpired">Cần đăng nhập đồng bộ</span>
+                    <span v-else>Lệch giá ({{ priceDiscrepancyAlerts.length }})</span>
+                </button>
                 <a
                     v-if="canCreateSaleReturns"
                     href="/sale-returns/create"
@@ -59,6 +88,63 @@
             <button type="button" class="pos-btn pos-btn--primary pos-shift-required-banner__btn" @click="openShiftModal">
                 Mở ca ngay
             </button>
+        </div>
+
+        <div
+            v-if="offlineSessionExpired && offlineSessionExpiredMessage"
+            class="pos-offline-banner pos-offline-banner--danger"
+            role="alert"
+            data-testid="pos-offline-session-banner"
+        >
+            <div class="pos-offline-banner__text">
+                <i class="bi bi-shield-lock-fill" aria-hidden="true"></i>
+                <span>{{ offlineSessionExpiredMessage }}</span>
+            </div>
+            <div class="pos-offline-banner__actions">
+                <a href="/login" target="_blank" rel="noopener" class="pos-btn pos-btn--primary">
+                    Đăng nhập lại
+                </a>
+                <button
+                    type="button"
+                    class="pos-btn pos-btn--secondary"
+                    @click="isShowOfflineQueueModal = true"
+                >
+                    Xem hàng đợi ({{ pendingOfflineCount }})
+                </button>
+            </div>
+        </div>
+
+        <div
+            v-if="priceDiscrepancyAlerts.length > 0"
+            class="pos-offline-banner pos-offline-banner--warning"
+            role="status"
+            data-testid="pos-offline-price-banner"
+        >
+            <div class="pos-offline-banner__text">
+                <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
+                <span>
+                    Đơn <strong>{{ priceDiscrepancyAlerts[0].reference }}</strong> có thay đổi giá khi đồng bộ:
+                    tạm tính {{ formatPrice(priceDiscrepancyAlerts[0].client_expected_total) }}
+                    &rarr; thực tế {{ formatPrice(priceDiscrepancyAlerts[0].actual_total) }}
+                    ({{ priceDiscrepancyAlerts[0].price_delta > 0 ? '+' : '' }}{{ formatPrice(priceDiscrepancyAlerts[0].price_delta) }}).
+                </span>
+            </div>
+            <div class="pos-offline-banner__actions">
+                <button
+                    type="button"
+                    class="pos-btn pos-btn--secondary"
+                    @click="isShowOfflineQueueModal = true"
+                >
+                    Chi tiết
+                </button>
+                <button
+                    type="button"
+                    class="pos-btn pos-btn--outline-accent"
+                    @click="dismissPriceAlert(priceDiscrepancyAlerts[0].id)"
+                >
+                    Đã biết
+                </button>
+            </div>
         </div>
 
         <div class="pos-workspace">
@@ -197,6 +283,7 @@
             :is-polling-webhook="isPollingWebhook"
             :webhook-confirmed="webhookConfirmed"
             :is-submitting="isSubmitting"
+            :is-offline="isOffline"
             :error="checkoutError"
             :einvoice-buyer="einvoiceBuyer"
             @close="closeCheckout"
@@ -264,6 +351,21 @@
             :product="variantPickerProduct"
             @close="variantPickerProduct = null"
             @select="handleVariantPicked"
+        />
+
+        <OfflineQueueModal
+            :open="isShowOfflineQueueModal"
+            :is-offline="isOffline"
+            :is-syncing="isSyncingOffline"
+            :orders="queuedOfflineOrders"
+            :price-alerts="priceDiscrepancyAlerts"
+            :session-expired="offlineSessionExpired"
+            :session-expired-message="offlineSessionExpiredMessage"
+            @close="isShowOfflineQueueModal = false"
+            @sync-now="handleSyncOfflineNow"
+            @confirm-adjusted="handleConfirmAdjustedOfflineOrder"
+            @discard-order="handleDiscardOfflineOrder"
+            @dismiss-price-alert="dismissPriceAlert"
         />
 
         <iframe
@@ -352,6 +454,7 @@ import ProductSearch from './components/ProductSearch.vue';
 import QuickCreateCustomerModal from './components/QuickCreateCustomerModal.vue';
 import ShortcutHelpModal from './components/ShortcutHelpModal.vue';
 import VariantPickerModal from './components/VariantPickerModal.vue';
+import OfflineQueueModal from './components/OfflineQueueModal.vue';
 import { useUsbScanner } from './composables/useBarcodeScanner';
 import { useMedia } from './composables/useMedia';
 import { buildQuickCashSuggestions, formatPrice } from './composables/useMoney';
@@ -362,6 +465,16 @@ import {
 } from './composables/useProductSearch';
 import { playBeep, vibrateSuccess } from './composables/useSound';
 import { makePaymentRefFromUuid } from './composables/useVietQr';
+import {
+    loadCatalogFromIndexedDb,
+    saveCatalogToIndexedDb,
+    updateCachedProductsStock,
+} from './offline/posDb';
+import {
+    OFFLINE_CASH_ONLY_MESSAGE,
+    useOfflineQueue,
+    validateOfflineCheckout,
+} from './offline/useOfflineQueue';
 
 const props = defineProps({
     products_url: {
@@ -396,6 +509,10 @@ const props = defineProps({
         type: String,
         default: '',
     },
+    csrf_token_url: {
+        type: String,
+        default: '',
+    },
     productsUrl: {
         type: String,
         default: '',
@@ -425,6 +542,10 @@ const props = defineProps({
         default: '',
     },
     saleStore: {
+        type: String,
+        default: '',
+    },
+    csrfTokenUrl: {
         type: String,
         default: '',
     },
@@ -486,6 +607,9 @@ const resolvedProvincesUrl = computed(
     () => props.provincesUrl || props.provinces_url || '/app/pos/locations/provinces'
 );
 const resolvedCheckoutUrl = computed(() => props.saleStore || props.sale_store || '/app/pos/checkout');
+const resolvedCsrfTokenUrl = computed(
+    () => props.csrfTokenUrl || props.csrf_token_url || '/app/pos/csrf-token'
+);
 const resolvedPaymentStatusBaseUrl = computed(
     () => props.paymentStatusBaseUrl || props.payment_status_base_url || '/app/pos/payment-status'
 );
@@ -589,6 +713,7 @@ const isShowCheckout = ref(false);
 const isShowCameraScanner = ref(false);
 const isShowShortcutHelp = ref(false);
 const isShowQuickCustomerModal = ref(false);
+const isShowOfflineQueueModal = ref(false);
 const quickCustomerSeedQuery = ref('');
 const variantPickerProduct = ref(null);
 const cameraScanStatus = ref(null);
@@ -623,6 +748,54 @@ const bankTransferPaymentTotal = computed(() =>
 
 const toasts = ref([]);
 let nextToastId = 1;
+
+const {
+    isOffline,
+    queuedOrders: queuedOfflineOrders,
+    pendingCount: pendingOfflineCount,
+    needsAttentionCount: offlineNeedsAttentionCount,
+    isSyncing: isSyncingOffline,
+    sessionExpired: offlineSessionExpired,
+    sessionExpiredMessage: offlineSessionExpiredMessage,
+    priceDiscrepancyAlerts,
+    refreshQueue: refreshOfflineQueue,
+    queueOfflineSale,
+    syncOfflineOrders,
+    confirmAdjustedTotalAndSync,
+    discardQueuedOrder,
+    dismissPriceAlert,
+    setOnlineState,
+    attachNetworkListeners,
+} = useOfflineQueue({
+    checkoutUrl: () => resolvedCheckoutUrl.value,
+    csrfTokenUrl: () => resolvedCsrfTokenUrl.value,
+    onOrderSynced: (order, response) => {
+        pushToast(
+            `Đã đồng bộ đơn ngoại tuyến ${order.temp_reference} → ${response?.reference || 'thành công'}.`,
+            'info',
+            4500
+        );
+    },
+    onPriceChanged: (alertEntry) => {
+        const sign = alertEntry.price_delta > 0 ? '+' : '';
+        pushToast(
+            `Đơn ${alertEntry.reference} thay đổi giá khi đồng bộ: ${sign}${formatPrice(alertEntry.price_delta)}.`,
+            'error',
+            6500
+        );
+    },
+    onOrderNeedsAttention: (order, errorMsg) => {
+        pushToast(
+            `Đơn ngoại tuyến ${order.temp_reference} cần xác nhận: ${errorMsg}`,
+            'error',
+            6500
+        );
+    },
+    onSessionExpired: (msg) => {
+        pushToast(msg, 'error', 7000);
+    },
+});
+let detachNetworkListeners = null;
 
 const searchRef = ref(null);
 const customerInputRef = ref(null);
@@ -734,9 +907,40 @@ function handleCustomerCreated(created) {
     pushToast(`Đã thêm và chọn khách hàng "${created.customer_name}".`, 'info');
 }
 
+async function applyCachedCatalogFallback(announce = false) {
+    try {
+        const cached = await loadCatalogFromIndexedDb();
+        if (cached.hasCachedCatalog) {
+            allProducts.value = cached.products;
+            categoriesList.value = cached.categories;
+            setCatalogProductsForPromotions(cached.products);
+            setPriceLists(cached.priceLists);
+            setPromotions(cached.promotions);
+            catalogError.value = '';
+            if (announce) {
+                pushToast('Đang ngoại tuyến: đã nạp danh mục sản phẩm lưu trên thiết bị.', 'info', 4500);
+            }
+            return true;
+        }
+    } catch (err) {
+        // Ignore IndexedDB read failures and fall through to standard catalogError
+    }
+    return false;
+}
+
 async function loadCatalog() {
     isLoadingCatalog.value = true;
     catalogError.value = '';
+
+    if (isOffline.value) {
+        const loadedOffline = await applyCachedCatalogFallback(true);
+        if (!loadedOffline) {
+            catalogError.value =
+                'Thiết bị đang ngoại tuyến và chưa có danh mục lưu trữ trên máy. Vui lòng kết nối mạng để tải lần đầu.';
+        }
+        isLoadingCatalog.value = false;
+        return;
+    }
 
     try {
         const [products, categories, activePriceLists, activePromotions] = await Promise.all([
@@ -750,8 +954,18 @@ async function loadCatalog() {
         setCatalogProductsForPromotions(products);
         setPriceLists(activePriceLists);
         setPromotions(activePromotions);
+
+        saveCatalogToIndexedDb({
+            products,
+            categories,
+            priceLists: activePriceLists,
+            promotions: activePromotions,
+        }).catch(() => {});
     } catch (error) {
-        catalogError.value = 'Không thể tải danh sách sản phẩm. Vui lòng kiểm tra kết nối mạng và thử lại.';
+        const usedFallback = await applyCachedCatalogFallback(true);
+        if (!usedFallback) {
+            catalogError.value = 'Không thể tải danh sách sản phẩm. Vui lòng kiểm tra kết nối mạng và thử lại.';
+        }
     } finally {
         isLoadingCatalog.value = false;
     }
@@ -840,6 +1054,10 @@ function handleUpdateNote({ item, note }) {
 async function handleApplyVoucher(rawCode) {
     const clean = String(rawCode || '').trim();
     if (!clean || isApplyingVoucher.value) {
+        return;
+    }
+    if (isOffline.value) {
+        voucherError.value = 'Đang ngoại tuyến: không thể kiểm tra mã giảm giá mới.';
         return;
     }
 
@@ -948,6 +1166,7 @@ useUsbScanner(handleUsbScanned, {
         !pendingCloseTab.value &&
         !isShowQuickCustomerModal.value &&
         !isShowShiftModal.value &&
+        !isShowOfflineQueueModal.value &&
         !variantPickerProduct.value,
 });
 
@@ -1056,7 +1275,7 @@ function resetPaymentRowsToTotal() {
 }
 
 function handleAddPaymentRow() {
-    if (paymentRows.value.length >= 5) {
+    if (isOffline.value || paymentRows.value.length >= 5) {
         return;
     }
 
@@ -1097,6 +1316,11 @@ function handleAddPaymentRow() {
 function handleUpdatePaymentRow({ id, method, amount }) {
     const target = paymentRows.value.find((row) => row.id === id);
     if (!target) {
+        return;
+    }
+    if (isOffline.value && method && method !== 'cash') {
+        checkoutError.value = OFFLINE_CASH_ONLY_MESSAGE;
+        target.method = 'cash';
         return;
     }
     target.method = method || 'cash';
@@ -1164,6 +1388,29 @@ function startWebhookPollingIfApplicable() {
 }
 
 watch(
+    isOffline,
+    (offlineNow) => {
+        if (offlineNow) {
+            stopWebhookPolling();
+            sellOnCredit.value = false;
+            const hasNonCash = paymentRows.value.some((row) => row.method !== 'cash');
+            if (hasNonCash || paymentRows.value.length > 1) {
+                const currentCash = paymentRows.value
+                    .filter((row) => row.method === 'cash')
+                    .reduce((sum, row) => sum + Math.max(0, Math.round(Number(row.amount) || 0)), 0);
+                paymentRows.value = [
+                    {
+                        id: nextPaymentRowId++,
+                        method: 'cash',
+                        amount: Math.max(currentCash, totalPrice.value),
+                    },
+                ];
+            }
+        }
+    }
+);
+
+watch(
     [isShowCheckout, bankTransferPaymentTotal, currentPaymentRef],
     () => {
         if (!isShowCheckout.value) {
@@ -1229,6 +1476,17 @@ async function submitSale() {
     const customerIdPayload = customer.value && customer.value.id ? Number(customer.value.id) : 1;
     const isRealCustomer = customerIdPayload > 1;
 
+    if (isOffline.value) {
+        const offlineValidation = validateOfflineCheckout({
+            payments: paymentRows.value,
+            shortfall,
+        });
+        if (!offlineValidation.valid) {
+            checkoutError.value = offlineValidation.message;
+            return;
+        }
+    }
+
     if (shortfall > 0 && !(canSellOnCredit.value && isRealCustomer && sellOnCredit.value)) {
         return;
     }
@@ -1255,6 +1513,7 @@ async function submitSale() {
             method: row.method,
             amount: Math.max(0, Math.round(Number(row.amount) || 0)),
         })),
+        client_expected_total: totalPrice.value,
         client_uuid: clientUuid,
     };
 
@@ -1280,36 +1539,7 @@ async function submitSale() {
         payload.buyer_email = einvoiceBuyer.value.email.trim();
     }
 
-    try {
-        const response = await submitPosCheckout(payload, resolvedCheckoutUrl.value);
-
-        isShowCheckout.value = false;
-        checkoutError.value = '';
-        copyFeedback.value = '';
-
-        if (response && response.credit_warning) {
-            pushToast(response.credit_warning, 'info', 5500);
-        }
-
-        completedSale.value = {
-            sale_id: response.sale_id,
-            reference: response.reference,
-            total: response.total,
-            paid: response.paid ?? cashTotal + nonCashTotal,
-            change: response.change ?? change,
-            due: response.due ?? shortfall,
-            points_earned: response.points_earned ?? 0,
-            points_redeemed: response.points_redeemed ?? 0,
-            points_redeemed_amount: response.points_redeemed_amount ?? 0,
-            customer_points: response.customer_points ?? 0,
-            payment_status: response.payment_status || 'Paid',
-            receipt_url: response.receipt_url || `/sales/${response.sale_id}/receipt`,
-            print_url: response.print_url,
-            customer_name: customerNameSnapshot,
-            items: itemsSnapshot,
-            quantity: quantitySnapshot,
-        };
-
+    const deductLocalCatalogStock = () => {
         for (const sold of itemsSnapshot) {
             const found = allProducts.value.find((product) => product.id === sold.id);
             if (found && typeof found.quantity === 'number') {
@@ -1340,10 +1570,10 @@ async function submitSale() {
             }
         }
 
-        fetchPosPromotions(resolvedPromotionsUrl.value)
-            .then((latestPromos) => setPromotions(latestPromos))
-            .catch(() => {});
+        updateCachedProductsStock(allProducts.value).catch(() => {});
+    };
 
+    const finalizeLocalCheckoutUi = () => {
         clearTabAfterCheckout(checkoutTabId);
         voucherError.value = '';
         einvoiceBuyer.value = {
@@ -1352,6 +1582,101 @@ async function submitSale() {
             company_address: '',
             email: '',
         };
+    };
+
+    const completeAsOfflineQueuedSale = async () => {
+        const queuedRecord = await queueOfflineSale({
+            payload,
+            summary: {
+                total: totalPrice.value,
+                customer_name: customerNameSnapshot,
+                quantity: quantitySnapshot,
+                items: itemsSnapshot,
+            },
+        });
+
+        isShowCheckout.value = false;
+        checkoutError.value = '';
+        copyFeedback.value = '';
+
+        completedSale.value = {
+            is_offline: true,
+            sale_id: null,
+            reference: queuedRecord.temp_reference,
+            total: queuedRecord.client_expected_total,
+            paid: cashTotal,
+            change,
+            due: 0,
+            points_earned: 0,
+            points_redeemed: 0,
+            points_redeemed_amount: 0,
+            customer_points: 0,
+            payment_status: 'Paid',
+            receipt_url: '',
+            print_url: '',
+            customer_name: customerNameSnapshot,
+            items: itemsSnapshot,
+            quantity: quantitySnapshot,
+        };
+
+        deductLocalCatalogStock();
+        finalizeLocalCheckoutUi();
+
+        if (isAutoPrintEnabled.value) {
+            printReceipt(resolvedPaperSize.value);
+        }
+    };
+
+    if (isOffline.value) {
+        try {
+            await completeAsOfflineQueuedSale();
+        } catch (offlineErr) {
+            checkoutError.value =
+                offlineErr?.message || 'Không thể lưu đơn ngoại tuyến vào thiết bị. Vui lòng thử lại.';
+        } finally {
+            isSubmitting.value = false;
+        }
+        return;
+    }
+
+    try {
+        const response = await submitPosCheckout(payload, resolvedCheckoutUrl.value);
+
+        isShowCheckout.value = false;
+        checkoutError.value = '';
+        copyFeedback.value = '';
+
+        if (response && response.credit_warning) {
+            pushToast(response.credit_warning, 'info', 5500);
+        }
+
+        completedSale.value = {
+            is_offline: false,
+            sale_id: response.sale_id,
+            reference: response.reference,
+            total: response.total,
+            paid: response.paid ?? cashTotal + nonCashTotal,
+            change: response.change ?? change,
+            due: response.due ?? shortfall,
+            points_earned: response.points_earned ?? 0,
+            points_redeemed: response.points_redeemed ?? 0,
+            points_redeemed_amount: response.points_redeemed_amount ?? 0,
+            customer_points: response.customer_points ?? 0,
+            payment_status: response.payment_status || 'Paid',
+            receipt_url: response.receipt_url || `/sales/${response.sale_id}/receipt`,
+            print_url: response.print_url,
+            customer_name: customerNameSnapshot,
+            items: itemsSnapshot,
+            quantity: quantitySnapshot,
+        };
+
+        deductLocalCatalogStock();
+
+        fetchPosPromotions(resolvedPromotionsUrl.value)
+            .then((latestPromos) => setPromotions(latestPromos))
+            .catch(() => {});
+
+        finalizeLocalCheckoutUi();
 
         if (currentShift.value) {
             refreshShiftState();
@@ -1361,6 +1686,22 @@ async function submitSale() {
             printReceipt(resolvedPaperSize.value);
         }
     } catch (error) {
+        const isNetworkDrop = !error || !error.response || error.response.status === 0;
+        if (isNetworkDrop) {
+            setOnlineState(false);
+            if (nonCashTotal === 0 && shortfall === 0) {
+                try {
+                    await completeAsOfflineQueuedSale();
+                    pushToast('Mất kết nối máy chủ: đã lưu đơn ngoại tuyến vào hàng đợi đồng bộ.', 'info', 5000);
+                    return;
+                } catch (queueErr) {
+                    checkoutError.value = queueErr?.message || extractApiError(error);
+                    return;
+                }
+            }
+            checkoutError.value = OFFLINE_CASH_ONLY_MESSAGE;
+            return;
+        }
         checkoutError.value = extractApiError(error);
     } finally {
         isSubmitting.value = false;
@@ -1385,9 +1726,90 @@ function buildReceiptPrintUrl(sale, paperSize) {
     return `${baseUrl}${separator}size=${encodeURIComponent(validSize)}&autoprint=1&_t=${Date.now()}`;
 }
 
+function escapeHtml(value) {
+    return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+function buildOfflineTempReceiptHtml(sale, paperSize) {
+    const validSize = ['k57', 'k80', 'a4'].includes(String(paperSize || '').toLowerCase())
+        ? String(paperSize).toLowerCase()
+        : 'k80';
+    const widthCss = validSize === 'k57' ? '57mm' : validSize === 'a4' ? '190mm' : '80mm';
+    const printedAt = new Intl.DateTimeFormat('vi-VN', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+    }).format(new Date());
+
+    const rowsHtml = (Array.isArray(sale.items) ? sale.items : [])
+        .map((item) => {
+            const name = escapeHtml(item.product_name || '');
+            const variant = item.variant_label ? ` (${escapeHtml(item.variant_label)})` : '';
+            const qty = Number(item.quantity) || 1;
+            const unit = item.unit_name ? ` ${escapeHtml(item.unit_name)}` : '';
+            const unitPrice = formatPrice(Number(item.product_price) || 0);
+            const lineTotal = formatPrice((Number(item.product_price) || 0) * qty);
+            return `<tr>
+                <td style="padding:4px 0;">
+                    <div><strong>${name}${variant}</strong></div>
+                    <div style="font-size:12px;color:#475569;">${qty}${unit} x ${escapeHtml(unitPrice)}</div>
+                </td>
+                <td style="padding:4px 0;text-align:right;vertical-align:top;font-weight:600;">${escapeHtml(lineTotal)}</td>
+            </tr>`;
+        })
+        .join('');
+
+    return `<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<title>Phiếu tạm ngoại tuyến ${escapeHtml(sale.reference)}</title>
+<style>
+@page { margin: 4mm; }
+body { font-family: sans-serif; width: ${widthCss}; margin: 0 auto; color: #0f172a; font-size: 13px; }
+table { width: 100%; border-collapse: collapse; }
+.divider { border-top: 1px dashed #64748b; margin: 8px 0; }
+</style>
+</head>
+<body onload="window.print()">
+<div style="text-align:center;">
+    <strong style="font-size:15px;">PHIẾU TẠM TÍNH (NGOẠI TUYẾN)</strong>
+    <div>Mã tạm: ${escapeHtml(sale.reference)}</div>
+    <div>Ngày giờ: ${escapeHtml(printedAt)}</div>
+    <div>Khách hàng: ${escapeHtml(sale.customer_name || 'Khách lẻ')}</div>
+</div>
+<div class="divider"></div>
+<table>${rowsHtml}</table>
+<div class="divider"></div>
+<table>
+    <tr><td><strong>Tổng cộng</strong></td><td style="text-align:right;"><strong>${escapeHtml(formatPrice(sale.total))}</strong></td></tr>
+    <tr><td>Tiền mặt khách đưa</td><td style="text-align:right;">${escapeHtml(formatPrice(sale.paid))}</td></tr>
+    <tr><td>Tiền thừa trả khách</td><td style="text-align:right;"><strong>${escapeHtml(formatPrice(sale.change))}</strong></td></tr>
+</table>
+<div class="divider"></div>
+<div style="text-align:center;font-size:12px;">Đơn hàng đang chờ đồng bộ lên máy chủ khi có mạng.<br>Xin cảm ơn Quý khách!</div>
+</body>
+</html>`;
+}
+
 function printReceipt(paperSize = resolvedPaperSize.value) {
     if (!completedSale.value) {
         return;
+    }
+
+    if (completedSale.value.is_offline) {
+        const html = buildOfflineTempReceiptHtml(completedSale.value, paperSize);
+        if (printIframeRef.value) {
+            printIframeRef.value.srcdoc = html;
+            return;
+        }
     }
 
     const targetUrl = buildReceiptPrintUrl(completedSale.value, paperSize);
@@ -1396,11 +1818,24 @@ function printReceipt(paperSize = resolvedPaperSize.value) {
     }
 
     if (printIframeRef.value) {
+        printIframeRef.value.removeAttribute('srcdoc');
         printIframeRef.value.src = targetUrl;
         return;
     }
 
     window.open(targetUrl, '_blank', 'noopener');
+}
+
+async function handleSyncOfflineNow() {
+    await syncOfflineOrders();
+}
+
+async function handleConfirmAdjustedOfflineOrder(clientUuid) {
+    await confirmAdjustedTotalAndSync(clientUuid);
+}
+
+async function handleDiscardOfflineOrder(clientUuid) {
+    await discardQueuedOrder(clientUuid);
 }
 
 function startNewOrder() {
@@ -1527,6 +1962,11 @@ function handleGlobalKeydown(event) {
             cancelCloseTab();
             return;
         }
+        if (isShowOfflineQueueModal.value) {
+            event.preventDefault();
+            isShowOfflineQueueModal.value = false;
+            return;
+        }
         if (isShowQuickCustomerModal.value) {
             event.preventDefault();
             isShowQuickCustomerModal.value = false;
@@ -1575,7 +2015,8 @@ function handleGlobalKeydown(event) {
         isShowCameraScanner.value ||
         isShowShortcutHelp.value ||
         pendingCloseTab.value ||
-        isShowQuickCustomerModal.value
+        isShowQuickCustomerModal.value ||
+        isShowOfflineQueueModal.value
     ) {
         return;
     }
@@ -1598,14 +2039,23 @@ function handleGlobalKeydown(event) {
     }
 }
 
-onMounted(() => {
+onMounted(async () => {
     sanitizeDiscountsForUnauthorizedUser();
+    detachNetworkListeners = attachNetworkListeners();
+    await refreshOfflineQueue();
     loadCatalog();
+    if (!isOffline.value && pendingOfflineCount.value > 0) {
+        syncOfflineOrders();
+    }
     window.addEventListener('keydown', handleGlobalKeydown);
 });
 
 onBeforeUnmount(() => {
     stopWebhookPolling();
+    if (typeof detachNetworkListeners === 'function') {
+        detachNetworkListeners();
+        detachNetworkListeners = null;
+    }
     window.removeEventListener('keydown', handleGlobalKeydown);
 });
 </script>

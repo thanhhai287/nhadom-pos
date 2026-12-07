@@ -5,6 +5,10 @@ Route::post('/webhooks/bank/{provider}', 'BankWebhookController@handle')
     ->middleware('throttle:60,1')
     ->name('webhooks.bank.handle');
 
+// Lightweight CSRF refresh endpoint for POS offline sync (returns 401 JSON when session expired)
+Route::get('/app/pos/csrf-token', 'PosController@csrfToken')
+    ->name('app.pos.csrf-token');
+
 Route::group(['middleware' => 'auth'], function () {
 
     //POS

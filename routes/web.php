@@ -8,6 +8,9 @@ use Illuminate\Support\Facades\Route;
 |--------------------------------------------------------------------------
 */
 
+Route::get('/manifest.webmanifest', 'PwaManifestController@show')
+    ->name('pwa.manifest');
+
 Route::get('/', function () {
     return view('auth.login');
 })->middleware('guest');

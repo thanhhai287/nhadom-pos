@@ -59,6 +59,8 @@ class PosCheckoutRequest extends FormRequest
             'note' => ['nullable', 'string', 'max:1000'],
             'payment_method' => ['nullable', 'string', Rule::in(self::ALLOWED_PAYMENT_METHODS)],
             'paid_amount' => ['nullable', 'integer', 'min:0'],
+            'client_expected_total' => ['nullable', 'integer', 'min:0'],
+            'is_offline_sync' => ['nullable', 'boolean'],
             'client_uuid' => ['required', 'uuid'],
         ];
     }

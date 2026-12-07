@@ -8,6 +8,7 @@ use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Modules\Sale\Entities\Sale;
 use Modules\Sale\Http\Requests\PosCheckoutRequest;
 use Modules\Sale\Services\SaleService;
@@ -24,9 +25,33 @@ class PosCheckoutController extends Controller
         abort_if(Gate::denies('create_pos_sales'), 403);
 
         $validated = $request->validated();
-        $sale = $this->saleService->checkout($validated, $request->user());
+        $clientExpectedTotal = array_key_exists('client_expected_total', $validated) && $validated['client_expected_total'] !== null
+            ? (int) $validated['client_expected_total']
+            : null;
 
-        return $this->formatResponse($sale);
+        try {
+            $sale = $this->saleService->checkout($validated, $request->user());
+        } catch (ValidationException $e) {
+            $computedTotal = $this->saleService->getLastComputedTotalVnd();
+            if ($clientExpectedTotal !== null && $computedTotal !== null && $computedTotal !== $clientExpectedTotal) {
+                $errors = $e->errors();
+                $firstMessage = collect($errors)->flatten()->first()
+                    ?: 'Giá sản phẩm đã thay đổi khi đồng bộ đơn ngoại tuyến. Vui lòng kiểm tra và xác nhận lại.';
+
+                return response()->json([
+                    'message' => $firstMessage,
+                    'errors' => $errors,
+                    'price_changed' => true,
+                    'client_expected_total' => $clientExpectedTotal,
+                    'server_total' => $computedTotal,
+                    'price_delta' => $computedTotal - $clientExpectedTotal,
+                ], 422);
+            }
+
+            throw $e;
+        }
+
+        return $this->formatResponse($sale, $clientExpectedTotal);
     }
 
     /**
@@ -100,12 +125,14 @@ class PosCheckoutController extends Controller
         return $this->formatResponse($sale);
     }
 
-    private function formatResponse(Sale $sale): JsonResponse
+    private function formatResponse(Sale $sale, ?int $clientExpectedTotal = null): JsonResponse
     {
         $total = (int) round($sale->total_amount);
         $paid = (int) round($sale->paid_amount);
         $change = (int) round($sale->change_amount);
         $due = (int) round($sale->due_amount);
+        $priceDelta = $clientExpectedTotal !== null ? ($total - $clientExpectedTotal) : 0;
+        $priceChanged = $clientExpectedTotal !== null && $priceDelta !== 0;
 
         $defaultSize = strtolower((string) (settings()->receipt_paper_size ?: 'k80'));
         $customer = ($sale->customer_id && (int) $sale->customer_id !== 1)
@@ -134,6 +161,9 @@ class PosCheckoutController extends Controller
             'paid' => $paid,
             'change' => $change,
             'due' => $due,
+            'price_changed' => $priceChanged,
+            'client_expected_total' => $clientExpectedTotal,
+            'price_delta' => $priceDelta,
             'discount_amount' => (int) round($sale->discount_amount),
             'voucher_code' => $voucherPromo ? ($voucherPromo->meta['code'] ?? null) : null,
             'voucher_discount_amount' => $voucherPromo ? (int) round($voucherPromo->discount_amount) : 0,
