@@ -21,6 +21,8 @@ Route::group(['middleware' => 'auth'], function () {
     Route::match(['put', 'patch'], '/settings/tax-industry-groups/{taxIndustryGroup}', 'TaxIndustryGroupController@update')->name('settings.tax-groups.update');
     Route::patch('/settings/tax-industry-groups/{taxIndustryGroup}/toggle', 'TaxIndustryGroupController@toggle')->name('settings.tax-groups.toggle');
     Route::delete('/settings/tax-industry-groups/{taxIndustryGroup}', 'TaxIndustryGroupController@destroy')->name('settings.tax-groups.destroy');
+    // E-Invoice Issue Mode Settings (T32)
+    Route::patch('/settings/einvoice', 'SettingController@updateEInvoice')->name('settings.einvoice.update');
     // General Settings
     Route::get('/settings', 'SettingController@index')->name('settings.index');
     Route::patch('/settings', 'SettingController@update')->name('settings.update');

@@ -18,6 +18,11 @@
                     <div class="card-header d-flex flex-wrap align-items-center justify-content-between ">
                         <div>
                             Mã đơn: <strong>{{ $sale->reference }}</strong>
+                            @if($sale->hasIssuedEInvoice())
+                                <span class="badge badge-success ml-2">
+                                    <i class="bi bi-lock-fill"></i> Đã phát hành HĐĐT (Khóa sửa / xóa)
+                                </span>
+                            @endif
                         </div>
                         <div class="d-flex align-items-center">
                             @can('create_sale_returns')

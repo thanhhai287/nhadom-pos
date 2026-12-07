@@ -588,6 +588,46 @@
             </div>
         @endif
 
+        @if(!empty($issuedEInvoice))
+            <section class="receipt-qr receipt-einvoice" data-testid="receipt-einvoice-block">
+                <div style="font-weight: 700; margin-bottom: 4px;">TRA CỨU HÓA ĐƠN ĐIỆN TỬ</div>
+                <div class="receipt-qr__meta" style="text-align: left;">
+                    @if(!empty($issuedEInvoice->series) || !empty($issuedEInvoice->number))
+                        <div class="receipt-totals__row">
+                            <span>Ký hiệu / Số HĐĐT:</span>
+                            <strong>{{ trim(($issuedEInvoice->series ? $issuedEInvoice->series . ' - ' : '') . ($issuedEInvoice->number ?? '')) }}</strong>
+                        </div>
+                    @endif
+                    @if(!empty($issuedEInvoice->lookup_code))
+                        <div class="receipt-totals__row">
+                            <span>Mã tra cứu HĐĐT:</span>
+                            <strong data-testid="receipt-einvoice-lookup-code">{{ $issuedEInvoice->lookup_code }}</strong>
+                        </div>
+                    @endif
+                    <div class="receipt-totals__row">
+                        <span>Người mua:</span>
+                        <span>{{ $issuedEInvoice->buyer_name }}</span>
+                    </div>
+                    @if(!empty($issuedEInvoice->buyer_tax_code))
+                        <div class="receipt-totals__row">
+                            <span>MST người mua:</span>
+                            <strong>{{ $issuedEInvoice->buyer_tax_code }}</strong>
+                        </div>
+                    @endif
+                </div>
+                @if(!empty($einvoiceQrSvg))
+                    <div style="margin-top: 6px; display: inline-block;" data-testid="receipt-einvoice-qr">
+                        {!! $einvoiceQrSvg !!}
+                    </div>
+                @endif
+                @if(!empty($issuedEInvoice->lookup_url))
+                    <div class="receipt-qr__meta" style="word-break: break-all;">
+                        Tra cứu tại: {{ $issuedEInvoice->lookup_url }}
+                    </div>
+                @endif
+            </section>
+        @endif
+
         @if(!empty($qrImageUrl))
             <section class="receipt-qr">
                 <img

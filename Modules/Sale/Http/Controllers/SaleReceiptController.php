@@ -5,6 +5,8 @@ namespace Modules\Sale\Http\Controllers;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Schema;
+use Milon\Barcode\Facades\DNS2DFacade;
 use Modules\People\Entities\Customer;
 use Modules\Sale\Entities\Sale;
 
@@ -91,6 +93,26 @@ class SaleReceiptController extends Controller
             ? (int) ($customer->points ?? 0)
             : null;
 
+        $issuedEInvoice = Schema::hasTable('e_invoices')
+            ? $sale->issuedEInvoice()->first()
+            : null;
+
+        $einvoiceQrSvg = null;
+        if ($issuedEInvoice !== null) {
+            $qrTarget = !empty($issuedEInvoice->lookup_url)
+                ? (string) $issuedEInvoice->lookup_url
+                : (!empty($issuedEInvoice->lookup_code) ? (string) $issuedEInvoice->lookup_code : null);
+
+            if ($qrTarget !== null && $qrTarget !== '') {
+                try {
+                    $rawSvg = DNS2DFacade::getBarcodeSVG($qrTarget, 'QRCODE', 3, 3, 'black');
+                    $einvoiceQrSvg = trim(preg_replace('/<\?xml[^>]*\?>/i', '', (string) $rawSvg) ?? (string) $rawSvg);
+                } catch (\Throwable) {
+                    $einvoiceQrSvg = null;
+                }
+            }
+        }
+
         return view('sale::receipt', [
             'sale' => $sale,
             'customer' => $customer,
@@ -113,6 +135,8 @@ class SaleReceiptController extends Controller
             'qrImageUrl' => $qrImageUrl,
             'qrAmountVnd' => $qrAmountVnd,
             'qrAddInfo' => sanitize_vietqr_add_info($qrAddInfo),
+            'issuedEInvoice' => $issuedEInvoice,
+            'einvoiceQrSvg' => $einvoiceQrSvg,
         ]);
     }
 }

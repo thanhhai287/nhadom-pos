@@ -15,6 +15,21 @@ class PosCheckoutRequest extends FormRequest
         return Gate::allows('create_pos_sales');
     }
 
+    protected function prepareForValidation(): void
+    {
+        $cleanFields = [];
+        foreach (['buyer_tax_code', 'buyer_company_name', 'buyer_company_address', 'buyer_email'] as $field) {
+            if ($this->has($field)) {
+                $val = $this->input($field);
+                $trimmed = is_string($val) ? trim($val) : $val;
+                $cleanFields[$field] = ($trimmed === '') ? null : $trimmed;
+            }
+        }
+        if (!empty($cleanFields)) {
+            $this->merge($cleanFields);
+        }
+    }
+
     public function rules(): array
     {
         return [
@@ -37,6 +52,10 @@ class PosCheckoutRequest extends FormRequest
             'payments.*.method' => ['required', 'string', Rule::in(self::ALLOWED_PAYMENT_METHODS)],
             'payments.*.amount' => ['required', 'integer', 'min:0'],
             'customer_id' => ['nullable', 'integer', 'exists:customers,id'],
+            'buyer_tax_code' => ['nullable', 'string', 'regex:/\A\d{10}(?:-\d{3})?\z/'],
+            'buyer_company_name' => ['nullable', 'string', 'max:255'],
+            'buyer_company_address' => ['nullable', 'string', 'max:500'],
+            'buyer_email' => ['nullable', 'email', 'max:255'],
             'note' => ['nullable', 'string', 'max:1000'],
             'payment_method' => ['nullable', 'string', Rule::in(self::ALLOWED_PAYMENT_METHODS)],
             'paid_amount' => ['nullable', 'integer', 'min:0'],
@@ -75,6 +94,8 @@ class PosCheckoutRequest extends FormRequest
             'payments.*.amount.min' => 'Số tiền thanh toán không được nhỏ hơn 0.',
             'payment_method.in' => 'Phương thức thanh toán không hợp lệ.',
             'paid_amount.min' => 'Số tiền thanh toán không được nhỏ hơn 0.',
+            'buyer_tax_code.regex' => 'Mã số thuế xuất hóa đơn phải gồm đúng 10 chữ số hoặc 13 số có gạch ngang (xxxxxxxxxx-xxx).',
+            'buyer_email.email' => 'Email nhận hóa đơn điện tử không đúng định dạng.',
         ];
     }
 }

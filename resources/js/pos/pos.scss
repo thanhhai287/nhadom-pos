@@ -2660,5 +2660,80 @@
     font-weight: 600;
 }
 
+/* Optional E-Invoice Buyer Information (T32) */
+.pos-einvoice-buyer {
+    margin-top: 0.75rem;
+    border: 1px solid var(--pos-border, #e5e7eb);
+    border-radius: var(--pos-radius-md, 8px);
+    background: #f9fafb;
+    overflow: hidden;
+}
+
+.pos-einvoice-buyer__toggle {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.6rem 0.85rem;
+    background: transparent;
+    border: 0;
+    color: #1f2937;
+    font-weight: 600;
+    font-size: 0.88rem;
+}
+
+.pos-einvoice-buyer__toggle-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+}
+
+.pos-einvoice-buyer__badge {
+    font-size: 0.72rem;
+    padding: 0.1rem 0.45rem;
+    border-radius: 999px;
+    background: #dcfce7;
+    color: #166534;
+    font-weight: 700;
+}
+
+.pos-einvoice-buyer__panel {
+    padding: 0.65rem 0.85rem 0.85rem;
+    border-top: 1px solid var(--pos-border, #e5e7eb);
+    background: #ffffff;
+}
+
+.pos-einvoice-buyer__hint {
+    margin: 0 0 0.6rem;
+    font-size: 0.78rem;
+    color: #6b7280;
+}
+
+.pos-einvoice-buyer__grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.6rem;
+}
+
+@media (max-width: 575.98px) {
+    .pos-einvoice-buyer__grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+.pos-einvoice-buyer__field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+}
+
+.pos-einvoice-buyer__field label {
+    margin: 0;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: #374151;
+}
+
+
 
 

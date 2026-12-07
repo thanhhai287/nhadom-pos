@@ -30,6 +30,11 @@
                     <span>{{ pointsValidationMessage }}</span>
                 </div>
 
+                <div v-if="hasInvalidBuyerTaxCode" class="pos-alert pos-alert--danger pos-einvoice-error" role="alert">
+                    <i class="bi bi-exclamation-circle-fill" aria-hidden="true"></i>
+                    <span>Mã số thuế xuất hóa đơn phải gồm đúng 10 chữ số hoặc 13 số có gạch ngang (xxxxxxxxxx-xxx).</span>
+                </div>
+
                 <div class="pos-checkout-summary">
                     <div class="pos-checkout-summary__row">
                         <span>Khách hàng</span>
@@ -304,6 +309,83 @@
                     <i class="bi bi-info-circle" aria-hidden="true"></i>
                     <span>Chọn khách hàng cụ thể (không phải Khách lẻ) để ghi nợ phần còn thiếu.</span>
                 </div>
+
+                <div class="pos-einvoice-buyer">
+                    <button
+                        type="button"
+                        class="pos-btn pos-einvoice-buyer__toggle"
+                        data-testid="pos-einvoice-toggle"
+                        :aria-expanded="isEInvoiceExpanded ? 'true' : 'false'"
+                        @click="toggleEInvoiceSection"
+                    >
+                        <span class="pos-einvoice-buyer__toggle-title">
+                            <i class="bi bi-file-earmark-text" aria-hidden="true"></i>
+                            <span>Thông tin xuất hóa đơn (MST / Tên đơn vị)</span>
+                            <span v-if="hasBuyerInvoiceInput" class="pos-einvoice-buyer__badge">Đã nhập</span>
+                        </span>
+                        <i
+                            class="bi"
+                            :class="isEInvoiceExpanded ? 'bi-chevron-up' : 'bi-chevron-down'"
+                            aria-hidden="true"
+                        ></i>
+                    </button>
+
+                    <div
+                        v-if="isEInvoiceExpanded"
+                        class="pos-einvoice-buyer__panel"
+                        data-testid="pos-einvoice-panel"
+                    >
+                        <p class="pos-einvoice-buyer__hint">
+                            Để trống nếu khách không yêu cầu xuất hóa đơn (mặc định: <strong>Người mua không lấy hóa đơn</strong>).
+                        </p>
+                        <div class="pos-einvoice-buyer__grid">
+                            <div class="pos-einvoice-buyer__field">
+                                <label for="pos-buyer-tax-code">Mã số thuế (MST)</label>
+                                <input
+                                    id="pos-buyer-tax-code"
+                                    type="text"
+                                    class="pos-input"
+                                    placeholder="10 số hoặc xxxxxxxxxx-xxx"
+                                    :value="normalizedBuyer.tax_code"
+                                    @input="updateBuyerField('tax_code', $event.target.value)"
+                                >
+                            </div>
+                            <div class="pos-einvoice-buyer__field">
+                                <label for="pos-buyer-company-name">Tên đơn vị / Người mua</label>
+                                <input
+                                    id="pos-buyer-company-name"
+                                    type="text"
+                                    class="pos-input"
+                                    placeholder="Người mua không lấy hóa đơn"
+                                    :value="normalizedBuyer.company_name"
+                                    @input="updateBuyerField('company_name', $event.target.value)"
+                                >
+                            </div>
+                            <div class="pos-einvoice-buyer__field">
+                                <label for="pos-buyer-company-address">Địa chỉ đơn vị (tùy chọn)</label>
+                                <input
+                                    id="pos-buyer-company-address"
+                                    type="text"
+                                    class="pos-input"
+                                    placeholder="Địa chỉ ghi trên hóa đơn"
+                                    :value="normalizedBuyer.company_address"
+                                    @input="updateBuyerField('company_address', $event.target.value)"
+                                >
+                            </div>
+                            <div class="pos-einvoice-buyer__field">
+                                <label for="pos-buyer-email">Email nhận HĐĐT (tùy chọn)</label>
+                                <input
+                                    id="pos-buyer-email"
+                                    type="email"
+                                    class="pos-input"
+                                    placeholder="ke-toan@congty.vn"
+                                    :value="normalizedBuyer.email"
+                                    @input="updateBuyerField('email', $event.target.value)"
+                                >
+                            </div>
+                        </div>
+                    </div>
+                </div>
             </div>
 
             <footer class="pos-modal-drawer__footer">
@@ -330,7 +412,7 @@
 </template>
 
 <script setup>
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import { formatNumber, formatPrice, parseMoney } from '../composables/useMoney';
 import VietQrBox from './VietQrBox.vue';
 
@@ -446,6 +528,15 @@ const props = defineProps({
         type: String,
         default: '',
     },
+    einvoiceBuyer: {
+        type: Object,
+        default: () => ({
+            tax_code: '',
+            company_name: '',
+            company_address: '',
+            email: '',
+        }),
+    },
 });
 
 const emit = defineEmits([
@@ -458,7 +549,54 @@ const emit = defineEmits([
     'update-payment',
     'remove-payment',
     'update:sellOnCredit',
+    'update:einvoiceBuyer',
 ]);
+
+const manualEInvoiceToggle = ref(null);
+const BUYER_TAX_CODE_REGEX = /^\d{10}(?:-\d{3})?$/;
+
+const normalizedBuyer = computed(() => ({
+    tax_code: String(props.einvoiceBuyer?.tax_code ?? ''),
+    company_name: String(props.einvoiceBuyer?.company_name ?? ''),
+    company_address: String(props.einvoiceBuyer?.company_address ?? ''),
+    email: String(props.einvoiceBuyer?.email ?? ''),
+}));
+
+const hasBuyerInvoiceInput = computed(() => {
+    const b = normalizedBuyer.value;
+    return Boolean(
+        b.tax_code.trim() ||
+        b.company_name.trim() ||
+        b.company_address.trim() ||
+        b.email.trim()
+    );
+});
+
+const isEInvoiceExpanded = computed(() => {
+    if (manualEInvoiceToggle.value !== null) {
+        return manualEInvoiceToggle.value;
+    }
+    return hasBuyerInvoiceInput.value;
+});
+
+const hasInvalidBuyerTaxCode = computed(() => {
+    const raw = normalizedBuyer.value.tax_code.trim();
+    if (raw === '') {
+        return false;
+    }
+    return !BUYER_TAX_CODE_REGEX.test(raw);
+});
+
+function toggleEInvoiceSection() {
+    manualEInvoiceToggle.value = !isEInvoiceExpanded.value;
+}
+
+function updateBuyerField(field, value) {
+    emit('update:einvoiceBuyer', {
+        ...normalizedBuyer.value,
+        [field]: String(value ?? ''),
+    });
+}
 
 const isLegacyMode = computed(() => !Array.isArray(props.payments));
 
@@ -652,7 +790,7 @@ const isCreditLimitWarned = computed(
 );
 
 const canConfirmCheckout = computed(() => {
-    if (hasNonCashOverflow.value || hasPointsInvalid.value) {
+    if (hasNonCashOverflow.value || hasPointsInvalid.value || hasInvalidBuyerTaxCode.value) {
         return false;
     }
     if (shortfallAmount.value === 0) {

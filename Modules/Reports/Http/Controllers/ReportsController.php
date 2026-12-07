@@ -307,6 +307,8 @@ class ReportsController extends Controller
             $payload['filters']['end_date']
         );
 
+        putenv('XDG_CACHE_HOME=/tmp');
+
         $pdf = SnappyPdf::loadView('reports::hkd-ledger.print', [
             'ledger' => $payload,
             'isPdf' => true,

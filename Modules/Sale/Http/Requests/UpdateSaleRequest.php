@@ -3,15 +3,36 @@
 namespace Modules\Sale\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Support\Facades\Gate;
+use Modules\Sale\Entities\Sale;
 
 class UpdateSaleRequest extends FormRequest
 {
-    /**
-     * Get the validation rules that apply to the request.
-     *
-     * @return array
-     */
+    protected function prepareForValidation(): void
+    {
+        if (!Gate::allows('edit_sales')) {
+            return;
+        }
+
+        $routeSale = $this->route('sale');
+        $saleModel = $routeSale instanceof Sale
+            ? $routeSale
+            : ($routeSale ? Sale::query()->find((int) $routeSale) : null);
+
+        if ($saleModel !== null && $saleModel->hasIssuedEInvoice()) {
+            $msg = 'Đơn bán hàng đã phát hành hóa đơn điện tử nên không thể chỉnh sửa.';
+            throw new HttpResponseException(
+                response()->json([
+                    'message' => $msg,
+                    'errors' => [
+                        'e_invoice' => [$msg],
+                    ],
+                ], 422)
+            );
+        }
+    }
+
     public function rules()
     {
         return [
@@ -24,15 +45,10 @@ class UpdateSaleRequest extends FormRequest
             'paid_amount' => 'required|numeric:',
             'status' => 'required|string|max:255',
             'payment_method' => 'required|string|max:255',
-            'note' => 'nullable|string|max:1000'
+            'note' => 'nullable|string|max:1000',
         ];
     }
 
-    /**
-     * Determine if the user is authorized to make this request.
-     *
-     * @return bool
-     */
     public function authorize()
     {
         return Gate::allows('edit_sales');

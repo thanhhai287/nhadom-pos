@@ -796,6 +796,54 @@
             </div>
 
             <div class="col-lg-12">
+                @php($einvoiceConfigured = trim((string) config('services.einvoice.base_url', '')) !== '' && trim((string) config('services.einvoice.api_key', '')) !== '')
+                @php($currentEInvoiceMode = $settings->einvoice_issue_mode ?: 'manual')
+                <div class="card" id="einvoice-settings-card">
+                    <div class="card-header bg-info text-white d-flex flex-wrap justify-content-between align-items-center">
+                        <h5 class="mb-0">Hóa đơn điện tử (HĐĐT)</h5>
+                        <span class="badge badge-{{ $einvoiceConfigured ? 'success' : 'warning text-dark' }}">
+                            {{ $einvoiceConfigured ? 'Đã kết nối cấu hình nhà cung cấp HĐĐT' : 'Chưa cấu hình tài khoản nhà cung cấp HĐĐT' }}
+                        </span>
+                    </div>
+                    <div class="card-body">
+                        <form action="{{ route('settings.einvoice.update') }}" method="POST">
+                            @csrf
+                            @method('patch')
+                            <p class="text-muted mb-3">
+                                Khóa xác thực (<code>EINVOICE_BASE_URL</code>, <code>EINVOICE_API_KEY</code>, <code>EINVOICE_SECRET</code>, <code>EINVOICE_TEMPLATE_CODE</code>, <code>EINVOICE_SERIES</code>) được bảo mật trong biến môi trường máy chủ. Người mua mặc định khi không nhập thông tin là <strong>"Người mua không lấy hóa đơn"</strong>.
+                            </p>
+
+                            <div class="form-row">
+                                <div class="col-lg-6">
+                                    <div class="form-group">
+                                        <label for="einvoice_issue_mode" class="font-weight-bold">Chế độ phát hành hóa đơn điện tử</label>
+                                        <select name="einvoice_issue_mode" id="einvoice_issue_mode" class="form-control">
+                                            @foreach(\Modules\Sale\Services\EInvoiceService::ISSUE_MODES as $modeKey => $modeLabel)
+                                                <option value="{{ $modeKey }}" {{ $currentEInvoiceMode === $modeKey ? 'selected' : '' }}>
+                                                    {{ $modeLabel }}
+                                                </option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="form-group mb-0">
+                                <button type="submit" class="btn btn-info text-white font-weight-bold">
+                                    <i class="bi bi-file-earmark-check"></i> Lưu chế độ HĐĐT
+                                </button>
+                                @can('access_einvoices')
+                                    <a href="{{ route('einvoices.index') }}" class="btn btn-outline-primary ml-2">
+                                        <i class="bi bi-receipt-cutoff"></i> Quản lý &amp; phát hành HĐĐT cuối ngày
+                                    </a>
+                                @endcan
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-12">
                 @if (session()->has('settings_smtp_message'))
                     <div class="alert alert-warning alert-dismissible fade show" role="alert">
                         <div class="alert-body">

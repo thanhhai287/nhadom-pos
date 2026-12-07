@@ -13,6 +13,7 @@ use Modules\Setting\Http\Requests\StoreSettingsRequest;
 use Modules\Setting\Http\Requests\StoreSmtpSettingsRequest;
 use Modules\Setting\Http\Requests\UpdateCashbookSettingsRequest;
 use Modules\Setting\Http\Requests\UpdateCreditLimitSettingsRequest;
+use Modules\Setting\Http\Requests\UpdateEInvoiceSettingsRequest;
 use Modules\Setting\Http\Requests\UpdateLoyaltySettingsRequest;
 use Modules\Setting\Http\Requests\UpdatePosSettingsRequest;
 use Modules\Setting\Http\Requests\UpdateReceiptSettingsRequest;
@@ -224,6 +225,23 @@ class SettingController extends Controller
         $taxSettingService->updateTaxSettings($request->validated());
 
         toast('Đã cập nhật thông tin thuế và ngưỡng cảnh báo doanh thu!', 'success');
+
+        return redirect()->route('settings.index');
+    }
+
+    public function updateEInvoice(UpdateEInvoiceSettingsRequest $request)
+    {
+        abort_if(Gate::denies('access_settings'), 403);
+
+        $validated = $request->validated();
+
+        Setting::firstOrFail()->update([
+            'einvoice_issue_mode' => (string) $validated['einvoice_issue_mode'],
+        ]);
+
+        cache()->forget('settings');
+
+        toast('Đã cập nhật chế độ phát hành hóa đơn điện tử!', 'success');
 
         return redirect()->route('settings.index');
     }

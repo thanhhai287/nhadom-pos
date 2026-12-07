@@ -122,6 +122,9 @@ class PosCheckoutController extends Controller
         ])->values()->all();
 
         $voucherPromo = $sale->salePromotions->firstWhere('type', 'voucher');
+        $issuedEInvoice = \Illuminate\Support\Facades\Schema::hasTable('e_invoices')
+            ? $sale->issuedEInvoice()->first()
+            : null;
 
         return response()->json([
             'sale_id' => $sale->id,
@@ -140,6 +143,16 @@ class PosCheckoutController extends Controller
             'points_redeemed_amount' => (int) round($sale->points_redeemed_amount ?? 0),
             'customer_points' => $customer ? (int) ($customer->points ?? 0) : 0,
             'payment_status' => $sale->payment_status,
+            'buyer_tax_code' => $sale->buyer_tax_code ?? null,
+            'buyer_company_name' => $sale->buyer_company_name ?? null,
+            'einvoice' => $issuedEInvoice ? [
+                'id' => $issuedEInvoice->id,
+                'status' => $issuedEInvoice->status,
+                'series' => $issuedEInvoice->series,
+                'number' => $issuedEInvoice->number,
+                'lookup_code' => $issuedEInvoice->lookup_code,
+                'lookup_url' => $issuedEInvoice->lookup_url,
+            ] : null,
             'credit_warning' => !empty($sale->creditWarnings) ? implode(' ', $sale->creditWarnings) : null,
             'credit_warnings' => $sale->creditWarnings,
             'receipt_url' => route('sales.receipt', ['sale' => $sale->id]),

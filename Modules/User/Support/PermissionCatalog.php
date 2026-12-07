@@ -49,6 +49,8 @@ class PermissionCatalog
                     'manage_promotions' => 'Tạo / sửa chương trình khuyến mãi',
                     'access_vouchers' => 'Xem mã giảm giá (Voucher)',
                     'manage_vouchers' => 'Tạo / phát hành mã giảm giá (Voucher)',
+                    'access_einvoices' => 'Xem danh sách & tra cứu hóa đơn điện tử',
+                    'manage_einvoices' => 'Phát hành & hủy hóa đơn điện tử',
                     'access_quotations' => 'Xem danh sách báo giá',
                     'create_quotations' => 'Tạo báo giá',
                     'show_quotations' => 'Xem chi tiết báo giá',

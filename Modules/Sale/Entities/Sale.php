@@ -58,12 +58,50 @@ class Sale extends Model
         return $this->hasMany(VoucherUsage::class, 'sale_id', 'id');
     }
 
+    public function eInvoices() {
+        return $this->hasMany(EInvoice::class, 'sale_id', 'id');
+    }
+
+    public function issuedEInvoice() {
+        return $this->hasOne(EInvoice::class, 'sale_id', 'id')
+            ->where('status', EInvoice::STATUS_ISSUED)
+            ->latestOfMany();
+    }
+
+    public function latestEInvoice() {
+        return $this->hasOne(EInvoice::class, 'sale_id', 'id')
+            ->latestOfMany();
+    }
+
+    public function hasIssuedEInvoice(): bool
+    {
+        if (!\Illuminate\Support\Facades\Schema::hasTable('e_invoices')) {
+            return false;
+        }
+
+        if ($this->relationLoaded('issuedEInvoice')) {
+            return $this->issuedEInvoice !== null;
+        }
+
+        if ($this->relationLoaded('eInvoices')) {
+            return $this->eInvoices->contains('status', EInvoice::STATUS_ISSUED);
+        }
+
+        return $this->eInvoices()->where('status', EInvoice::STATUS_ISSUED)->exists();
+    }
+
     public static function boot() {
         parent::boot();
 
         static::creating(function ($model) {
             $number = Sale::max('id') + 1;
             $model->reference = make_reference_id('SL', $number);
+        });
+
+        static::deleting(function (Sale $model) {
+            if ($model->hasIssuedEInvoice()) {
+                throw new \DomainException('Đơn bán hàng đã phát hành hóa đơn điện tử nên không thể xóa.');
+            }
         });
     }
 

@@ -198,6 +198,7 @@
             :webhook-confirmed="webhookConfirmed"
             :is-submitting="isSubmitting"
             :error="checkoutError"
+            :einvoice-buyer="einvoiceBuyer"
             @close="closeCheckout"
             @confirm="submitSale"
             @add-payment="handleAddPaymentRow"
@@ -205,6 +206,7 @@
             @remove-payment="handleRemovePaymentRow"
             @select-cash="handleSelectQuickCash"
             @update:sell-on-credit="sellOnCredit = $event"
+            @update:einvoice-buyer="einvoiceBuyer = $event"
         />
 
         <PaymentSuccess
@@ -593,6 +595,12 @@ const cameraScanStatus = ref(null);
 const paymentRows = ref([{ id: 1, method: 'cash', amount: 0 }]);
 let nextPaymentRowId = 2;
 const sellOnCredit = ref(false);
+const einvoiceBuyer = ref({
+    tax_code: '',
+    company_name: '',
+    company_address: '',
+    email: '',
+});
 const isSubmitting = ref(false);
 const checkoutError = ref('');
 const isApplyingVoucher = ref(false);
@@ -1259,6 +1267,18 @@ async function submitSale() {
     if (voucherCodePayload) {
         payload.voucher_code = voucherCodePayload;
     }
+    if (einvoiceBuyer.value.tax_code && einvoiceBuyer.value.tax_code.trim() !== '') {
+        payload.buyer_tax_code = einvoiceBuyer.value.tax_code.trim();
+    }
+    if (einvoiceBuyer.value.company_name && einvoiceBuyer.value.company_name.trim() !== '') {
+        payload.buyer_company_name = einvoiceBuyer.value.company_name.trim();
+    }
+    if (einvoiceBuyer.value.company_address && einvoiceBuyer.value.company_address.trim() !== '') {
+        payload.buyer_company_address = einvoiceBuyer.value.company_address.trim();
+    }
+    if (einvoiceBuyer.value.email && einvoiceBuyer.value.email.trim() !== '') {
+        payload.buyer_email = einvoiceBuyer.value.email.trim();
+    }
 
     try {
         const response = await submitPosCheckout(payload, resolvedCheckoutUrl.value);
@@ -1326,6 +1346,12 @@ async function submitSale() {
 
         clearTabAfterCheckout(checkoutTabId);
         voucherError.value = '';
+        einvoiceBuyer.value = {
+            tax_code: '',
+            company_name: '',
+            company_address: '',
+            email: '',
+        };
 
         if (currentShift.value) {
             refreshShiftState();

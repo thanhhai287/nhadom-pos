@@ -40,6 +40,12 @@ Route::group(['middleware' => 'auth'], function () {
     Route::patch('/vouchers/{voucher}/toggle', 'VoucherController@toggle')->name('vouchers.toggle');
     Route::delete('/vouchers/{voucher}', 'VoucherController@destroy')->name('vouchers.destroy');
 
+    // E-Invoices Management & End-of-Day Batch Issuance (T32)
+    Route::get('/e-invoices', 'EInvoiceController@index')->name('einvoices.index');
+    Route::post('/e-invoices/sales/{sale}/issue', 'EInvoiceController@issue')->name('einvoices.issue');
+    Route::post('/e-invoices/batch-issue', 'EInvoiceController@batchIssue')->name('einvoices.batch-issue');
+    Route::post('/e-invoices/{einvoice}/cancel', 'EInvoiceController@cancel')->name('einvoices.cancel');
+
     // Cash Shifts Management & Handover Slips
     Route::get('/cash-shifts', 'CashShiftController@index')->name('cash-shifts.index');
     Route::post('/cash-shifts', 'CashShiftController@store')->name('cash-shifts.store');

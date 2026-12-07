@@ -54,7 +54,7 @@ class SaleService
         }
 
         try {
-            return DB::transaction(function () use ($data, $user, $clientUuid) {
+            $completedSale = DB::transaction(function () use ($data, $user, $clientUuid) {
                 if ($clientUuid !== null) {
                     $existingInTx = Sale::query()->where('client_uuid', $clientUuid)->lockForUpdate()->first();
                     if ($existingInTx !== null) {
@@ -866,7 +866,7 @@ class SaleService
                     customer: $customer
                 );
 
-                $sale = Sale::create([
+                $saleCreatePayload = [
                     'date' => $nowFormatted,
                     'client_uuid' => $clientUuid,
                     'payment_ref' => $paymentRef,
@@ -890,7 +890,24 @@ class SaleService
                     'payment_status' => $paymentStatus,
                     'payment_method' => $paymentMethodLabel,
                     'note' => $orderNote,
-                ]);
+                ];
+
+                if (Schema::hasColumn('sales', 'buyer_tax_code')) {
+                    $saleCreatePayload['buyer_tax_code'] = isset($data['buyer_tax_code']) && trim((string) $data['buyer_tax_code']) !== ''
+                        ? trim((string) $data['buyer_tax_code'])
+                        : null;
+                    $saleCreatePayload['buyer_company_name'] = isset($data['buyer_company_name']) && trim((string) $data['buyer_company_name']) !== ''
+                        ? trim((string) $data['buyer_company_name'])
+                        : null;
+                    $saleCreatePayload['buyer_company_address'] = isset($data['buyer_company_address']) && trim((string) $data['buyer_company_address']) !== ''
+                        ? trim((string) $data['buyer_company_address'])
+                        : null;
+                    $saleCreatePayload['buyer_email'] = isset($data['buyer_email']) && trim((string) $data['buyer_email']) !== ''
+                        ? trim((string) $data['buyer_email'])
+                        : null;
+                }
+
+                $sale = Sale::create($saleCreatePayload);
 
                 if ($pointsRedeemed > 0) {
                     $loyaltyService->redeemForSale($customer, $sale, $pointsRedeemed, $user);
@@ -1042,6 +1059,17 @@ class SaleService
 
                 return $freshSale;
             });
+
+            $createdSaleSetting = Schema::hasTable('settings') ? Setting::without(['currency'])->first() : null;
+            if (
+                $createdSaleSetting !== null
+                && (string) ($createdSaleSetting->einvoice_issue_mode ?? 'manual') === 'auto_on_checkout'
+                && Schema::hasTable('e_invoices')
+            ) {
+                \Modules\Sale\Jobs\IssueEInvoiceJob::dispatch($completedSale->id);
+            }
+
+            return $completedSale;
         } catch (QueryException $e) {
             if ($clientUuid !== null) {
                 $existing = Sale::query()->where('client_uuid', $clientUuid)->first();

@@ -51,4 +51,14 @@ return [
         ],
     ],
 
+    'einvoice' => [
+        'provider' => env('EINVOICE_PROVIDER', 'configurable_http'),
+        'base_url' => env('EINVOICE_BASE_URL'),
+        'api_key' => env('EINVOICE_API_KEY'),
+        'secret' => env('EINVOICE_SECRET'),
+        'template_code' => env('EINVOICE_TEMPLATE_CODE'),
+        'series' => env('EINVOICE_SERIES'),
+        'timeout' => (int) env('EINVOICE_TIMEOUT', 15),
+    ],
+
 ];

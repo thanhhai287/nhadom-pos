@@ -150,6 +150,14 @@ class SaleController extends Controller
     public function edit(Sale $sale) {
         abort_if(Gate::denies('edit_sales'), 403);
 
+        if ($sale->hasIssuedEInvoice()) {
+            $msg = 'Đơn bán hàng đã phát hành hóa đơn điện tử nên không thể chỉnh sửa.';
+            return response()->json([
+                'message' => $msg,
+                'errors' => ['e_invoice' => [$msg]],
+            ], 422);
+        }
+
         $sale_details = $sale->saleDetails;
 
         Cart::instance('sale')->destroy();
@@ -180,6 +188,14 @@ class SaleController extends Controller
 
 
     public function update(UpdateSaleRequest $request, Sale $sale) {
+        if ($sale->hasIssuedEInvoice()) {
+            $msg = 'Đơn bán hàng đã phát hành hóa đơn điện tử nên không thể chỉnh sửa.';
+            return response()->json([
+                'message' => $msg,
+                'errors' => ['e_invoice' => [$msg]],
+            ], 422);
+        }
+
         DB::transaction(function () use ($request, $sale) {
             $due_amount = $request->total_amount - $request->paid_amount;
             if ($due_amount == $request->total_amount) {
@@ -286,6 +302,14 @@ class SaleController extends Controller
 
     public function destroy(Sale $sale) {
         abort_if(Gate::denies('delete_sales'), 403);
+
+        if ($sale->hasIssuedEInvoice()) {
+            $msg = 'Đơn bán hàng đã phát hành hóa đơn điện tử nên không thể xóa.';
+            return response()->json([
+                'message' => $msg,
+                'errors' => ['e_invoice' => [$msg]],
+            ], 422);
+        }
 
         $sale->delete();
 

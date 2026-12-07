@@ -38,6 +38,11 @@ class SaleServiceProvider extends ServiceProvider
     public function register()
     {
         $this->app->register(RouteServiceProvider::class);
+
+        $this->app->bind(
+            \Modules\Sale\Contracts\EInvoiceProvider::class,
+            \Modules\Sale\Services\EInvoice\ConfigurableHttpEInvoiceAdapter::class
+        );
     }
 
     /**

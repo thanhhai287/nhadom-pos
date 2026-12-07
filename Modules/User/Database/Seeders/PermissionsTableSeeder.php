@@ -109,6 +109,9 @@ class PermissionsTableSeeder extends Seeder
             //Vouchers (T26)
             'access_vouchers',
             'manage_vouchers',
+            //E-Invoices (T32)
+            'access_einvoices',
+            'manage_einvoices',
             //Cash Shifts
             'manage_cash_shifts',
             'view_all_cash_shifts',
