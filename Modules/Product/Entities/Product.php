@@ -35,6 +35,23 @@ class Product extends Model implements HasMedia
             ->orderBy('id');
     }
 
+    public function productAttributes() {
+        return $this->hasMany(ProductAttribute::class, 'product_id', 'id')
+            ->orderBy('position')
+            ->orderBy('id');
+    }
+
+    public function variants() {
+        return $this->hasMany(ProductVariant::class, 'product_id', 'id')
+            ->orderBy('id');
+    }
+
+    public function activeVariants() {
+        return $this->hasMany(ProductVariant::class, 'product_id', 'id')
+            ->where('is_active', true)
+            ->orderBy('id');
+    }
+
     public function registerMediaCollections(): void {
         $this->addMediaCollection('images')
             ->useFallbackUrl('/images/fallback_product_image.png');

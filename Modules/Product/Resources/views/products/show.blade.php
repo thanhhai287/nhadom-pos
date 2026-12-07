@@ -90,6 +90,44 @@
                                     </td>
                                 </tr>
                                 @endif
+                                @if($product->variants->isNotEmpty())
+                                <tr>
+                                    <th>Biến thể sản phẩm</th>
+                                    <td>
+                                        <div class="table-responsive">
+                                            <table class="table table-sm table-bordered mb-0">
+                                                <thead class="thead-light">
+                                                    <tr>
+                                                        <th>Biến thể</th>
+                                                        <th>SKU</th>
+                                                        <th>Barcode</th>
+                                                        <th class="text-right">Giá vốn</th>
+                                                        <th class="text-right">Giá bán</th>
+                                                        <th class="text-right">Tồn kho</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    @foreach($product->variants as $vItem)
+                                                        <tr>
+                                                            <td>
+                                                                <strong>{{ $vItem->variant_label }}</strong>
+                                                                @if(!$vItem->is_active)
+                                                                    <span class="badge badge-secondary ml-1">Ngừng bán</span>
+                                                                @endif
+                                                            </td>
+                                                            <td>{{ $vItem->sku }}</td>
+                                                            <td>{{ $vItem->barcode ?? '—' }}</td>
+                                                            <td class="text-right">{{ format_currency($vItem->cost) }}</td>
+                                                            <td class="text-right">{{ format_currency($vItem->price) }}</td>
+                                                            <td class="text-right font-weight-bold">{{ number_format((int) $vItem->quantity) }}</td>
+                                                        </tr>
+                                                    @endforeach
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    </td>
+                                </tr>
+                                @endif
                                 <tr>
                                     <th>Stock Worth</th>
                                     <td>

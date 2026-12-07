@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\Cache;
 use Modules\Product\Entities\Category;
 use Modules\Product\Entities\Product;
 use Modules\Product\Entities\ProductUnit;
+use Modules\Product\Entities\ProductVariant;
 
 class PosCatalogService
 {
@@ -21,7 +22,7 @@ class PosCatalogService
     public function getProducts(): array
     {
         return Cache::remember(self::PRODUCTS_CACHE_KEY, self::CACHE_TTL_SECONDS, function () {
-            $products = Product::with(['media', 'units'])
+            $products = Product::with(['media', 'units', 'activeVariants'])
                 ->orderBy('product_name')
                 ->get();
 
@@ -53,6 +54,26 @@ class PosCatalogService
                     ];
                 })->values()->all();
 
+                $variantsPayload = $product->activeVariants->map(static function (ProductVariant $variant) use ($product): array {
+                    $vBasePrice = (int) round($variant->price);
+                    $vEffectivePrice = $variant->getEffectivePrice($product);
+                    $vBarcode = $variant->barcode !== null && trim((string) $variant->barcode) !== ''
+                        ? trim((string) $variant->barcode)
+                        : null;
+
+                    return [
+                        'id' => (int) $variant->id,
+                        'sku' => (string) $variant->sku,
+                        'barcode' => $vBarcode,
+                        'variant_label' => (string) $variant->variant_label,
+                        'attributes' => $variant->getAttribute('attributes') ?: [],
+                        'price' => $vBasePrice,
+                        'effective_price' => $vEffectivePrice,
+                        'cost' => (int) round($variant->cost),
+                        'quantity' => (int) $variant->quantity,
+                    ];
+                })->values()->all();
+
                 return [
                     'id' => (int) $product->id,
                     'product_name' => (string) $product->product_name,
@@ -66,6 +87,8 @@ class PosCatalogService
                     'formatted_stock' => $product->formatted_stock,
                     'unit' => $product->product_unit,
                     'units' => $unitsPayload,
+                    'has_variants' => !empty($variantsPayload),
+                    'variants' => $variantsPayload,
                     'image_url' => $product->getFirstMediaUrl('images'),
                     'product_is_discount' => (int) ($product->product_is_discount ?? 0),
                     'product_discount_percentage' => (int) ($product->product_discount_percentage ?? 0),

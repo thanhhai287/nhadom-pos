@@ -102,6 +102,7 @@
                     </div>
 
                     @include('product::includes.units-editor')
+                    @include('product::includes.variants-editor')
                 </div>
 
                 <div class="col-lg-12">

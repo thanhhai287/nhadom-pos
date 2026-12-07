@@ -12,6 +12,7 @@ use Modules\People\Entities\Customer;
 use Modules\Product\Entities\Product;
 use Modules\Product\Entities\StockMovement;
 use Modules\Product\Services\ProductUnitService;
+use Modules\Product\Services\ProductVariantService;
 use Modules\Product\Services\StockService;
 use Modules\Sale\Entities\Sale;
 use Modules\Sale\Entities\SaleDetails;
@@ -71,9 +72,11 @@ class SaleController extends Controller
             ]);
 
             $unitService = app(ProductUnitService::class);
+            $variantService = app(ProductVariantService::class);
 
             foreach (Cart::instance('sale')->content() as $cart_item) {
                 $unitMeta = $unitService->resolveCartUnit((int) $cart_item->id, $cart_item->options);
+                $variantMeta = $variantService->resolveCartVariant((int) $cart_item->id, $cart_item->options);
                 $unitRatio = $unitMeta['unit_ratio'];
 
                 SaleDetails::create([
@@ -84,6 +87,8 @@ class SaleController extends Controller
                     'product_unit_id' => $unitMeta['product_unit_id'],
                     'unit_name' => $unitMeta['unit_name'],
                     'unit_ratio' => $unitRatio,
+                    'variant_id' => $variantMeta['variant_id'],
+                    'variant_label' => $variantMeta['variant_label'],
                     'quantity' => $cart_item->qty,
                     'price' => $cart_item->price * 100,
                     'unit_price' => $cart_item->options->unit_price * 100,
@@ -101,7 +106,8 @@ class SaleController extends Controller
                         reference: $sale,
                         note: 'Xuất bán đơn ' . $sale->reference,
                         userId: auth()->id(),
-                        enforceStockCheck: true
+                        enforceStockCheck: true,
+                        variantId: $variantMeta['variant_id']
                     );
                 }
             }
@@ -186,7 +192,8 @@ class SaleController extends Controller
                         type: StockMovement::TYPE_ADJUSTMENT,
                         reference: $sale,
                         note: 'Hoàn kho để cập nhật đơn bán ' . $sale->reference,
-                        userId: auth()->id()
+                        userId: auth()->id(),
+                        variantId: $sale_detail->variant_id ? (int) $sale_detail->variant_id : null
                     );
                 }
                 $sale_detail->delete();
@@ -212,9 +219,11 @@ class SaleController extends Controller
             ]);
 
             $unitService = app(ProductUnitService::class);
+            $variantService = app(ProductVariantService::class);
 
             foreach (Cart::instance('sale')->content() as $cart_item) {
                 $unitMeta = $unitService->resolveCartUnit((int) $cart_item->id, $cart_item->options);
+                $variantMeta = $variantService->resolveCartVariant((int) $cart_item->id, $cart_item->options);
                 $unitRatio = $unitMeta['unit_ratio'];
 
                 SaleDetails::create([
@@ -225,6 +234,8 @@ class SaleController extends Controller
                     'product_unit_id' => $unitMeta['product_unit_id'],
                     'unit_name' => $unitMeta['unit_name'],
                     'unit_ratio' => $unitRatio,
+                    'variant_id' => $variantMeta['variant_id'],
+                    'variant_label' => $variantMeta['variant_label'],
                     'quantity' => $cart_item->qty,
                     'price' => $cart_item->price * 100,
                     'unit_price' => $cart_item->options->unit_price * 100,
@@ -244,7 +255,8 @@ class SaleController extends Controller
                         reference: $sale,
                         note: 'Xuất bán (cập nhật) đơn ' . $sale->reference,
                         userId: auth()->id(),
-                        enforceStockCheck: true
+                        enforceStockCheck: true,
+                        variantId: $variantMeta['variant_id']
                     );
                 }
             }

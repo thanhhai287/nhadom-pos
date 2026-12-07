@@ -21,6 +21,7 @@ class PosCheckoutRequest extends FormRequest
             'items' => ['required', 'array', 'min:1', 'max:200'],
             'items.*.product_id' => ['required', 'integer', 'min:1'],
             'items.*.product_unit_id' => ['nullable', 'integer', 'min:1'],
+            'items.*.variant_id' => ['nullable', 'integer', 'min:1'],
             'items.*.quantity' => ['required', 'integer', 'min:1'],
             'items.*.note' => ['nullable', 'string', 'max:500'],
             'items.*.discount' => ['nullable', 'array'],

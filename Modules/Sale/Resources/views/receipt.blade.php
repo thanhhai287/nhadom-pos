@@ -436,6 +436,9 @@
                             <td class="text-center">{{ $idx + 1 }}</td>
                             <td>
                                 <strong>{{ $detail->product_name }}</strong>
+                                @if(!empty($detail->variant_label))
+                                    <div class="receipt-item-sub">Phân loại: {{ $detail->variant_label }}</div>
+                                @endif
                                 @if(!empty($detail->note))
                                     <div class="receipt-item-sub">Ghi chú: {{ $detail->note }}</div>
                                 @endif
@@ -465,7 +468,12 @@
                         @endphp
                         <tr>
                             <td>
-                                <div><strong>{{ $detail->product_name }}</strong></div>
+                                <div>
+                                    <strong>{{ $detail->product_name }}</strong>
+                                    @if(!empty($detail->variant_label))
+                                        <span>({{ $detail->variant_label }})</span>
+                                    @endif
+                                </div>
                                 <div class="receipt-item-sub">
                                     {{ $detail->quantity }}{{ !empty($detail->unit_name) ? ' ' . $detail->unit_name : '' }} x {{ format_currency($detail->unit_price) }}
                                     @if($lineDisc > 0)

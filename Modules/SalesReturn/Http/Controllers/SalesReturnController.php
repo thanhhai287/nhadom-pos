@@ -11,6 +11,7 @@ use Modules\People\Entities\Customer;
 use Modules\Product\Entities\Product;
 use Modules\Product\Entities\StockMovement;
 use Modules\Product\Services\ProductUnitService;
+use Modules\Product\Services\ProductVariantService;
 use Modules\Product\Services\StockService;
 use Modules\Sale\Entities\Sale;
 use Modules\SalesReturn\DataTables\SaleReturnsDataTable;
@@ -149,9 +150,11 @@ class SalesReturnController extends Controller
             ]);
 
             $unitService = app(ProductUnitService::class);
+            $variantService = app(ProductVariantService::class);
 
             foreach (Cart::instance('sale_return')->content() as $cart_item) {
                 $unitMeta = $unitService->resolveCartUnit((int) $cart_item->id, $cart_item->options);
+                $variantMeta = $variantService->resolveCartVariant((int) $cart_item->id, $cart_item->options);
                 $unitRatio = $unitMeta['unit_ratio'];
 
                 SaleReturnDetail::create([
@@ -162,6 +165,8 @@ class SalesReturnController extends Controller
                     'product_unit_id' => $unitMeta['product_unit_id'],
                     'unit_name' => $unitMeta['unit_name'],
                     'unit_ratio' => $unitRatio,
+                    'variant_id' => $variantMeta['variant_id'],
+                    'variant_label' => $variantMeta['variant_label'],
                     'quantity' => $cart_item->qty,
                     'price' => $cart_item->price * 100,
                     'unit_price' => $cart_item->options->unit_price * 100,
@@ -178,7 +183,8 @@ class SalesReturnController extends Controller
                         type: StockMovement::TYPE_SALE_RETURN,
                         reference: $sale_return,
                         note: 'Nhập hàng khách trả ' . $sale_return->reference,
-                        userId: auth()->id()
+                        userId: auth()->id(),
+                        variantId: $variantMeta['variant_id']
                     );
                 }
             }
@@ -267,7 +273,8 @@ class SalesReturnController extends Controller
                         type: StockMovement::TYPE_ADJUSTMENT,
                         reference: $sale_return,
                         note: 'Đảo nhập kho cũ khi cập nhật phiếu trả ' . $sale_return->reference,
-                        userId: auth()->id()
+                        userId: auth()->id(),
+                        variantId: $sale_return_detail->variant_id ? (int) $sale_return_detail->variant_id : null
                     );
                 }
                 $sale_return_detail->delete();
@@ -293,9 +300,11 @@ class SalesReturnController extends Controller
             ]);
 
             $unitService = app(ProductUnitService::class);
+            $variantService = app(ProductVariantService::class);
 
             foreach (Cart::instance('sale_return')->content() as $cart_item) {
                 $unitMeta = $unitService->resolveCartUnit((int) $cart_item->id, $cart_item->options);
+                $variantMeta = $variantService->resolveCartVariant((int) $cart_item->id, $cart_item->options);
                 $unitRatio = $unitMeta['unit_ratio'];
 
                 SaleReturnDetail::create([
@@ -306,6 +315,8 @@ class SalesReturnController extends Controller
                     'product_unit_id' => $unitMeta['product_unit_id'],
                     'unit_name' => $unitMeta['unit_name'],
                     'unit_ratio' => $unitRatio,
+                    'variant_id' => $variantMeta['variant_id'],
+                    'variant_label' => $variantMeta['variant_label'],
                     'quantity' => $cart_item->qty,
                     'price' => $cart_item->price * 100,
                     'unit_price' => $cart_item->options->unit_price * 100,
@@ -322,7 +333,8 @@ class SalesReturnController extends Controller
                         type: StockMovement::TYPE_SALE_RETURN,
                         reference: $sale_return,
                         note: 'Nhập hàng khách trả (cập nhật) ' . $sale_return->reference,
-                        userId: auth()->id()
+                        userId: auth()->id(),
+                        variantId: $variantMeta['variant_id']
                     );
                 }
             }

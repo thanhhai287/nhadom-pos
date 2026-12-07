@@ -35,6 +35,21 @@ class UpdateProductRequest extends FormRequest
             'units.*.barcode' => ['nullable', 'string', 'max:255'],
             'units.*.is_default_sale' => ['nullable', 'boolean'],
             'units.*.is_default_purchase' => ['nullable', 'boolean'],
+            'has_variants' => ['nullable', 'boolean'],
+            'auto_generate_variants' => ['nullable', 'boolean'],
+            'variant_attributes' => ['nullable', 'array', 'max:10'],
+            'variant_attributes.*.name' => ['nullable', 'string', 'max:100'],
+            'variant_attributes.*.values' => ['nullable'],
+            'variants' => ['nullable', 'array', 'max:200'],
+            'variants.*.id' => ['nullable', 'integer'],
+            'variants.*.sku' => ['required', 'string', 'max:255'],
+            'variants.*.barcode' => ['nullable', 'string', 'max:255'],
+            'variants.*.variant_label' => ['required', 'string', 'max:255'],
+            'variants.*.attributes' => ['nullable'],
+            'variants.*.price' => ['required', 'numeric', 'min:0'],
+            'variants.*.cost' => ['required', 'numeric', 'min:0'],
+            'variants.*.quantity' => ['nullable', 'integer', 'min:0'],
+            'variants.*.is_active' => ['nullable', 'boolean'],
         ];
     }
 
@@ -42,7 +57,7 @@ class UpdateProductRequest extends FormRequest
     {
         $validator->after(function ($validator) {
             $productId = $this->product ? (int) $this->product->id : null;
-            StoreProductRequest::validateProductUnits($validator, $this->all(), $productId);
+            StoreProductRequest::validateProductUnitsAndVariants($validator, $this->all(), $productId);
         });
     }
 

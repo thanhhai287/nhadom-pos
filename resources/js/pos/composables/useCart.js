@@ -123,6 +123,7 @@ export function sanitizeCartItem(raw) {
         units,
         variant_id: variantId,
         variant_label: raw.variant_label ? String(raw.variant_label) : null,
+        variant_price: raw.variant_price !== undefined && raw.variant_price !== null ? Number(raw.variant_price) : null,
         isShowNote: Boolean(raw.isShowNote),
         note: typeof raw.note === 'string' ? raw.note : '',
         isShowDiscount: Boolean(raw.isShowDiscount),
@@ -270,14 +271,23 @@ export function useCart(options = {}) {
         const increment = Math.max(1, Number.parseInt(step, 10) || 1);
         const productId = Number(product.id);
         const chosenUnit = addOptions.unit || resolveDefaultSaleUnit(product);
+        const chosenVariant = addOptions.variant || null;
         const unitId = chosenUnit && chosenUnit.id ? Number(chosenUnit.id) : null;
         const unitName = chosenUnit ? String(chosenUnit.unit_name || '') : String(product.unit || '');
         const unitRatio = chosenUnit ? Math.max(1, Number.parseInt(chosenUnit.ratio, 10) || 1) : 1;
-        const resolvedPrice = chosenUnit
-            ? Number(chosenUnit.effective_price ?? chosenUnit.price) || 0
-            : Number(product.product_price) || 0;
+        const variantId = chosenVariant && chosenVariant.id ? Number(chosenVariant.id) : null;
+        const variantLabel = chosenVariant ? String(chosenVariant.variant_label || '') : null;
+        const variantBasePrice = chosenVariant
+            ? Number(chosenVariant.effective_price ?? chosenVariant.price) || 0
+            : null;
+        const resolvedPrice =
+            variantBasePrice !== null
+                ? variantBasePrice * unitRatio
+                : chosenUnit
+                  ? Number(chosenUnit.effective_price ?? chosenUnit.price) || 0
+                  : Number(product.product_price) || 0;
 
-        const targetKey = buildCartLineKey(productId, unitId, null);
+        const targetKey = buildCartLineKey(productId, unitId, variantId);
         const existingIndex = items.value.findIndex((entry) => entry.line_key === targetKey);
 
         if (existingIndex === -1) {
@@ -286,12 +296,15 @@ export function useCart(options = {}) {
                 quantity: increment,
                 product_price: resolvedPrice,
                 product_name: product.product_name,
-                product_code: product.product_code,
+                product_code: chosenVariant && chosenVariant.sku ? chosenVariant.sku : product.product_code,
                 unit: unitName,
                 product_unit_id: unitId,
                 unit_name: unitName,
                 unit_ratio: unitRatio,
                 units: Array.isArray(product.units) ? product.units : [],
+                variant_id: variantId,
+                variant_label: variantLabel,
+                variant_price: variantBasePrice,
                 isShowNote: false,
                 note: '',
                 isShowDiscount: false,
@@ -340,11 +353,15 @@ export function useCart(options = {}) {
             return merged;
         }
 
+        const nextRatio = Math.max(1, Number.parseInt(targetUnit.ratio, 10) || 1);
         current.product_unit_id = Number(targetUnit.id);
         current.unit = String(targetUnit.unit_name || '');
         current.unit_name = String(targetUnit.unit_name || '');
-        current.unit_ratio = Math.max(1, Number.parseInt(targetUnit.ratio, 10) || 1);
-        current.product_price = Number(targetUnit.effective_price ?? targetUnit.price) || 0;
+        current.unit_ratio = nextRatio;
+        current.product_price =
+            current.variant_id && current.variant_price !== null
+                ? Number(current.variant_price) * nextRatio
+                : Number(targetUnit.effective_price ?? targetUnit.price) || 0;
         current.line_key = nextKey;
         selectedItemId.value = nextKey;
         return current;

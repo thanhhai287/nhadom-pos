@@ -93,6 +93,9 @@
                                 <tr>
                                     <td>
                                         <strong>{{ $item->product_name }}</strong>
+                                        @if(!empty($item->variant_label))
+                                            <span class="badge badge-info ml-1">{{ $item->variant_label }}</span>
+                                        @endif
                                         @if(!empty($item->product_code))
                                             <span class="badge badge-light ml-1">{{ $item->product_code }}</span>
                                         @endif

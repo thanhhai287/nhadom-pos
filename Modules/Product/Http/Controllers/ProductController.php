@@ -12,13 +12,15 @@ use Modules\Product\Entities\StockMovement;
 use Modules\Product\Http\Requests\StoreProductRequest;
 use Modules\Product\Http\Requests\UpdateProductRequest;
 use Modules\Product\Services\ProductUnitService;
+use Modules\Product\Services\ProductVariantService;
 use Modules\Product\Services\StockService;
 
 class ProductController extends Controller
 {
     public function __construct(
         private readonly StockService $stockService,
-        private readonly ProductUnitService $productUnitService
+        private readonly ProductUnitService $productUnitService,
+        private readonly ProductVariantService $productVariantService
     ) {
     }
 
@@ -38,9 +40,30 @@ class ProductController extends Controller
 
     public function store(StoreProductRequest $request)
     {
-        $payload = $request->except(['document', 'units', 'units_submitted']);
+        $payload = $request->except([
+            'document',
+            'units',
+            'units_submitted',
+            'variants_submitted',
+            'has_variants',
+            'auto_generate_variants',
+            'variant_attributes',
+            'variants',
+        ]);
+
         $hasUnitsInput = $request->has('units') || $request->boolean('units_submitted');
         $submittedUnits = $hasUnitsInput ? (array) $request->input('units', []) : null;
+
+        $hasVariantsInput = $request->has('variants')
+            || $request->has('variant_attributes')
+            || $request->boolean('variants_submitted');
+        $variantsEnabled = $request->has('has_variants')
+            ? $request->boolean('has_variants')
+            : (!empty($request->input('variants')) || !empty($request->input('variant_attributes')));
+
+        $submittedAttributes = $variantsEnabled ? (array) $request->input('variant_attributes', []) : [];
+        $submittedVariants = $variantsEnabled ? (array) $request->input('variants', []) : [];
+        $autoGenerate = $request->boolean('auto_generate_variants');
 
         $initialQuantity = (int) ($payload['product_quantity'] ?? 0);
         $payload['product_quantity'] = 0;
@@ -56,14 +79,32 @@ class ProductController extends Controller
             $payload['product_unit'] = 'Cái';
         }
 
-        $product = DB::transaction(function () use ($payload, $initialQuantity, $submittedUnits, $request): Product {
+        $product = DB::transaction(function () use (
+            $payload,
+            $initialQuantity,
+            $submittedUnits,
+            $hasVariantsInput,
+            $variantsEnabled,
+            $submittedAttributes,
+            $submittedVariants,
+            $autoGenerate,
+            $request
+        ): Product {
             $created = Product::create($payload);
 
             if ($submittedUnits !== null) {
                 $this->productUnitService->syncUnitsForProduct($created, $submittedUnits);
             }
 
-            if ($initialQuantity !== 0) {
+            if ($hasVariantsInput && $variantsEnabled && (!empty($submittedVariants) || (!empty($submittedAttributes) && $autoGenerate))) {
+                $this->productVariantService->syncVariantsForProduct(
+                    product: $created,
+                    submittedAttributes: $submittedAttributes,
+                    submittedVariants: $submittedVariants,
+                    userId: $request->user()?->id,
+                    autoGenerateWhenVariantsEmpty: $autoGenerate
+                );
+            } elseif ($initialQuantity !== 0) {
                 $this->stockService->move(
                     product: $created,
                     quantityDelta: $initialQuantity,
@@ -75,7 +116,7 @@ class ProductController extends Controller
                 );
             }
 
-            return $created;
+            return $created->fresh();
         });
 
         if ($request->has('document')) {
@@ -93,7 +134,7 @@ class ProductController extends Controller
     {
         abort_if(Gate::denies('show_products'), 403);
 
-        $product->load('units');
+        $product->load(['units', 'productAttributes.values', 'variants']);
 
         return view('product::products.show', compact('product'));
     }
@@ -102,16 +143,37 @@ class ProductController extends Controller
     {
         abort_if(Gate::denies('edit_products'), 403);
 
-        $product->load('units');
+        $product->load(['units', 'productAttributes.values', 'variants']);
 
         return view('product::products.edit', compact('product'));
     }
 
     public function update(UpdateProductRequest $request, Product $product)
     {
-        $productUpdate = $request->except(['document', 'units', 'units_submitted']);
+        $productUpdate = $request->except([
+            'document',
+            'units',
+            'units_submitted',
+            'variants_submitted',
+            'has_variants',
+            'auto_generate_variants',
+            'variant_attributes',
+            'variants',
+        ]);
+
         $hasUnitsInput = $request->has('units') || $request->boolean('units_submitted');
         $submittedUnits = $hasUnitsInput ? (array) $request->input('units', []) : null;
+
+        $hasVariantsInput = $request->has('variants')
+            || $request->has('variant_attributes')
+            || $request->boolean('variants_submitted');
+        $variantsEnabled = $request->has('has_variants')
+            ? $request->boolean('has_variants')
+            : (!empty($request->input('variants')) || !empty($request->input('variant_attributes')));
+
+        $submittedAttributes = $variantsEnabled ? (array) $request->input('variant_attributes', []) : [];
+        $submittedVariants = $variantsEnabled ? (array) $request->input('variants', []) : [];
+        $autoGenerate = $request->boolean('auto_generate_variants');
 
         $requestedQuantity = null;
         if (array_key_exists('product_quantity', $productUpdate)) {
@@ -140,21 +202,45 @@ class ProductController extends Controller
             $productUpdate['product_discount_amount'] = 0;
         }
 
-        DB::transaction(function () use ($product, $productUpdate, $requestedQuantity, $submittedUnits, $request): void {
+        DB::transaction(function () use (
+            $product,
+            $productUpdate,
+            $requestedQuantity,
+            $submittedUnits,
+            $hasVariantsInput,
+            $variantsEnabled,
+            $submittedAttributes,
+            $submittedVariants,
+            $autoGenerate,
+            $request
+        ): void {
             $product->update($productUpdate);
 
             if ($submittedUnits !== null) {
                 $this->productUnitService->syncUnitsForProduct($product->fresh(), $submittedUnits);
             }
 
-            if ($requestedQuantity !== null && $requestedQuantity !== (int) $product->product_quantity) {
+            if ($hasVariantsInput) {
+                $this->productVariantService->syncVariantsForProduct(
+                    product: $product->fresh(),
+                    submittedAttributes: $variantsEnabled ? $submittedAttributes : [],
+                    submittedVariants: $variantsEnabled ? $submittedVariants : [],
+                    userId: $request->user()?->id,
+                    autoGenerateWhenVariantsEmpty: $variantsEnabled && $autoGenerate
+                );
+            }
+
+            $freshAfterVariants = $product->fresh();
+            $currentlyHasVariants = $freshAfterVariants->variants()->exists();
+
+            if (!$currentlyHasVariants && $requestedQuantity !== null && $requestedQuantity !== (int) $freshAfterVariants->product_quantity) {
                 $this->stockService->setTo(
-                    product: $product,
+                    product: $freshAfterVariants,
                     targetQuantity: $requestedQuantity,
                     type: StockMovement::TYPE_ADJUSTMENT,
-                    reference: $product,
+                    reference: $freshAfterVariants,
                     note: 'Điều chỉnh tồn kho khi cập nhật sản phẩm',
-                    unitCostVnd: (int) round($product->product_cost),
+                    unitCostVnd: (int) round($freshAfterVariants->product_cost),
                     userId: $request->user()?->id
                 );
             }

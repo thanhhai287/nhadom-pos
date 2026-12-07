@@ -125,6 +125,7 @@
                     </div>
 
                     @include('product::includes.units-editor', ['product' => $product])
+                    @include('product::includes.variants-editor', ['product' => $product])
                 </div>
 
                 <div class="col-lg-12">

@@ -238,6 +238,12 @@
             @start-open-form="lastClosedShiftReport = null"
         />
 
+        <VariantPickerModal
+            :product="variantPickerProduct"
+            @close="variantPickerProduct = null"
+            @select="handleVariantPicked"
+        />
+
         <iframe
             ref="printIframeRef"
             class="pos-print-iframe"
@@ -320,6 +326,7 @@ import ProductGrid from './components/ProductGrid.vue';
 import ProductSearch from './components/ProductSearch.vue';
 import QuickCreateCustomerModal from './components/QuickCreateCustomerModal.vue';
 import ShortcutHelpModal from './components/ShortcutHelpModal.vue';
+import VariantPickerModal from './components/VariantPickerModal.vue';
 import { useUsbScanner } from './composables/useBarcodeScanner';
 import { useMedia } from './composables/useMedia';
 import { buildQuickCashSuggestions, formatPrice } from './composables/useMoney';
@@ -503,6 +510,7 @@ const isShowCameraScanner = ref(false);
 const isShowShortcutHelp = ref(false);
 const isShowQuickCustomerModal = ref(false);
 const quickCustomerSeedQuery = ref('');
+const variantPickerProduct = ref(null);
 const cameraScanStatus = ref(null);
 const paymentRows = ref([{ id: 1, method: 'cash', amount: 0 }]);
 let nextPaymentRowId = 2;
@@ -659,13 +667,36 @@ function selectCategory(category) {
     categoryId.value = category ? Number(category.id) : 0;
 }
 
+function productHasVariants(product) {
+    return Boolean(product && Array.isArray(product.variants) && product.variants.length > 0);
+}
+
 function handleAddProduct(product) {
+    if (productHasVariants(product)) {
+        variantPickerProduct.value = product;
+        return;
+    }
     addProduct(product, 1);
+}
+
+function handleVariantPicked({ product, variant }) {
+    addProduct(product, 1, { variant });
+    variantPickerProduct.value = null;
+    playBeep();
 }
 
 function handleSelectFromSearch(product) {
     const typedQuery = String(searchQuery.value || '').trim();
     const exactMatch = typedQuery ? findCatalogMatchByExactCode([product], typedQuery) : null;
+    if (exactMatch && exactMatch.variant) {
+        addProduct(product, 1, { variant: exactMatch.variant });
+        playBeep();
+        return;
+    }
+    if (productHasVariants(product)) {
+        variantPickerProduct.value = product;
+        return;
+    }
     if (exactMatch && exactMatch.unit) {
         addProduct(product, 1, { unit: exactMatch.unit });
     } else {
@@ -679,10 +710,24 @@ function handleSearchNoMatch(query) {
 }
 
 function handleIncreaseProduct(product) {
+    if (productHasVariants(product)) {
+        const matchingLines = items.value.filter((entry) => entry.id === product.id);
+        if (matchingLines.length === 1) {
+            increaseItem(matchingLines[0]);
+            return;
+        }
+        variantPickerProduct.value = product;
+        return;
+    }
     increaseItem(product.id);
 }
 
 function handleDecreaseProduct(product) {
+    const matchingLines = items.value.filter((entry) => entry.id === product.id);
+    if (matchingLines.length > 0) {
+        decreaseItem(matchingLines[matchingLines.length - 1]);
+        return;
+    }
     decreaseItem(product.id);
 }
 
@@ -708,14 +753,24 @@ function handleUpdateItemDiscount({ item, discount }) {
 function processScannedBarcode(code, fromCamera = false) {
     const match = findCatalogMatchByExactCode(allProducts.value, code);
     if (match && match.product) {
-        const addedItem = addProduct(match.product, 1, { unit: match.unit });
+        if (!match.variant && productHasVariants(match.product)) {
+            variantPickerProduct.value = match.product;
+            pushToast(`Vui lòng chọn biến thể cho "${match.product.product_name}".`, 'info');
+            return true;
+        }
+
+        const addedItem = addProduct(match.product, 1, {
+            unit: match.unit,
+            variant: match.variant,
+        });
         playBeep();
         if (fromCamera) {
             vibrateSuccess(100);
+            const variantPart = addedItem?.variant_label ? ` - ${addedItem.variant_label}` : '';
             const unitSuffix = addedItem?.unit_name ? ` (${addedItem.unit_name})` : '';
             cameraScanStatus.value = {
                 type: 'success',
-                message: `Đã thêm: ${match.product.product_name}${unitSuffix} (+1)`,
+                message: `Đã thêm: ${match.product.product_name}${variantPart}${unitSuffix} (+1)`,
             };
         }
         return true;
@@ -760,7 +815,8 @@ useUsbScanner(handleUsbScanned, {
         !isSubmitting.value &&
         !pendingCloseTab.value &&
         !isShowQuickCustomerModal.value &&
-        !isShowShiftModal.value,
+        !isShowShiftModal.value &&
+        !variantPickerProduct.value,
 });
 
 async function refreshShiftState() {
@@ -1080,7 +1136,15 @@ async function submitSale() {
             const found = allProducts.value.find((product) => product.id === sold.id);
             if (found && typeof found.quantity === 'number') {
                 const ratio = Math.max(1, Number.parseInt(sold.unit_ratio, 10) || 1);
-                found.quantity -= sold.quantity * ratio;
+                const baseSold = sold.quantity * ratio;
+                found.quantity -= baseSold;
+
+                if (sold.variant_id && Array.isArray(found.variants)) {
+                    const foundVariant = found.variants.find((v) => Number(v.id) === Number(sold.variant_id));
+                    if (foundVariant && typeof foundVariant.quantity === 'number') {
+                        foundVariant.quantity -= baseSold;
+                    }
+                }
             }
         }
 
@@ -1250,6 +1314,11 @@ function handleGlobalKeydown(event) {
     }
 
     if (event.key === 'Escape') {
+        if (variantPickerProduct.value) {
+            event.preventDefault();
+            variantPickerProduct.value = null;
+            return;
+        }
         if (pendingCloseTab.value) {
             event.preventDefault();
             cancelCloseTab();

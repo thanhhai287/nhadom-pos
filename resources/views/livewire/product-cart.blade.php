@@ -31,17 +31,31 @@
                     @if($cart_items->isNotEmpty())
                         @foreach($cart_items as $cart_item)
                             @php
+                                $opts = $cart_item->options->all();
                                 $productUnits = $units_by_product->get((int) $cart_item->id, collect());
-                                $currentRatio = (int) ($cart_item->options->unit_ratio ?? 1);
+                                $productVariants = isset($variants_by_product) ? $variants_by_product->get((int) $cart_item->id, collect()) : collect();
+                                $currentRatio = (int) ($opts['unit_ratio'] ?? 1);
                             @endphp
                             <tr>
                                 <td class="align-middle">
                                     <strong>{{ $cart_item->name }}</strong>
-                                    @if(!empty($cart_item->options->variant_label))
-                                        <span class="badge badge-info ml-1">{{ $cart_item->options->variant_label }}</span>
+                                    @if($productVariants->isNotEmpty())
+                                        <div class="mt-1" style="max-width: 240px;">
+                                            <select class="form-control form-control-sm"
+                                                    wire:change="changeVariant('{{ $cart_item->rowId }}', $event.target.value)">
+                                                @foreach($productVariants as $varOpt)
+                                                    <option value="{{ $varOpt->id }}"
+                                                        {{ (int) ($opts['variant_id'] ?? 0) === (int) $varOpt->id ? 'selected' : '' }}>
+                                                        {{ $varOpt->variant_label }} ({{ $varOpt->sku }} — Tồn: {{ (int) $varOpt->quantity }})
+                                                    </option>
+                                                @endforeach
+                                            </select>
+                                        </div>
+                                    @elseif(!empty($opts['variant_label']))
+                                        <span class="badge badge-info ml-1">{{ $opts['variant_label'] }}</span>
                                     @endif
-                                    @if(!empty($cart_item->options->code))
-                                        <div class="small text-muted">{{ $cart_item->options->code }}</div>
+                                    @if(!empty($opts['code']))
+                                        <div class="small text-muted">{{ $opts['code'] }}</div>
                                     @endif
                                 </td>
 
@@ -51,13 +65,13 @@
                                                 wire:change="changeUnit('{{ $cart_item->rowId }}', $event.target.value)">
                                             @foreach($productUnits as $uOption)
                                                 <option value="{{ $uOption->id }}"
-                                                    {{ (int) ($cart_item->options->product_unit_id ?? 0) === (int) $uOption->id ? 'selected' : '' }}>
+                                                    {{ (int) ($opts['product_unit_id'] ?? 0) === (int) $uOption->id ? 'selected' : '' }}>
                                                     {{ $uOption->unit_name }}{{ (int) $uOption->ratio > 1 ? ' (x' . $uOption->ratio . ')' : '' }}
                                                 </option>
                                             @endforeach
                                         </select>
                                     @else
-                                        <span>{{ $cart_item->options->unit_name ?? $cart_item->options->unit ?? 'Cái' }}</span>
+                                        <span>{{ $opts['unit_name'] ?? $opts['unit'] ?? 'Cái' }}</span>
                                     @endif
                                     @if($currentRatio > 1)
                                         <div class="small text-muted">= {{ number_format($cart_item->qty * $currentRatio) }} ĐV cơ bản</div>

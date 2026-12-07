@@ -11,6 +11,7 @@ use Illuminate\Validation\ValidationException;
 use Modules\People\Entities\Customer;
 use Modules\Product\Entities\Product;
 use Modules\Product\Entities\ProductUnit;
+use Modules\Product\Entities\ProductVariant;
 use Modules\Product\Entities\StockMovement;
 use Modules\Product\Services\StockService;
 use Modules\Sale\Entities\Sale;
@@ -80,8 +81,19 @@ class SaleService
                     ->get()
                     ->groupBy('product_id');
 
+                $variantsByProduct = ProductVariant::query()
+                    ->whereIn('product_id', $productIds)
+                    ->orderBy('id')
+                    ->lockForUpdate()
+                    ->get()
+                    ->groupBy('product_id');
+
+                $variantsMap = $variantsByProduct->flatten(1)->keyBy('id');
+
                 $resolvedLineUnits = [];
+                $resolvedLineVariants = [];
                 $requestedQtyByProduct = [];
+                $requestedQtyByVariant = [];
 
                 foreach (array_values($items) as $index => $item) {
                     $pid = (int) $item['product_id'];
@@ -89,6 +101,8 @@ class SaleService
                     /** @var Product $product */
                     $product = $products->get($pid);
                     $productUnits = $unitsByProduct->get($pid, collect());
+                    $productVariants = $variantsByProduct->get($pid, collect());
+                    $activeProductVariants = $productVariants->where('is_active', true);
 
                     /** @var ProductUnit|null $resolvedUnit */
                     $resolvedUnit = null;
@@ -104,6 +118,24 @@ class SaleService
                         $resolvedUnit = $productUnits->firstWhere('ratio', 1);
                     }
 
+                    /** @var ProductVariant|null $resolvedVariant */
+                    $resolvedVariant = null;
+                    if (!empty($item['variant_id'])) {
+                        $vid = (int) $item['variant_id'];
+                        $resolvedVariant = $activeProductVariants->firstWhere('id', $vid);
+                        if ($resolvedVariant === null) {
+                            throw ValidationException::withMessages([
+                                "items.{$index}.variant_id" => ['Biến thể sản phẩm đã chọn không hợp lệ hoặc đã ngừng kinh doanh.'],
+                            ]);
+                        }
+                    } elseif ($activeProductVariants->isNotEmpty()) {
+                        throw ValidationException::withMessages([
+                            "items.{$index}.variant_id" => [
+                                sprintf('Sản phẩm "%s" có nhiều biến thể, vui lòng chọn biến thể cụ thể.', $product->product_name),
+                            ],
+                        ]);
+                    }
+
                     $unitRatio = $resolvedUnit ? max(1, (int) $resolvedUnit->ratio) : 1;
                     $unitName = $resolvedUnit
                         ? (string) $resolvedUnit->unit_name
@@ -116,7 +148,13 @@ class SaleService
                         'unit_ratio' => $unitRatio,
                     ];
 
-                    $requestedQtyByProduct[$pid] = ($requestedQtyByProduct[$pid] ?? 0) + ($qty * $unitRatio);
+                    $resolvedLineVariants[$index] = $resolvedVariant;
+
+                    if ($resolvedVariant !== null) {
+                        $requestedQtyByVariant[$resolvedVariant->id] = ($requestedQtyByVariant[$resolvedVariant->id] ?? 0) + ($qty * $unitRatio);
+                    } else {
+                        $requestedQtyByProduct[$pid] = ($requestedQtyByProduct[$pid] ?? 0) + ($qty * $unitRatio);
+                    }
                 }
 
                 $setting = Setting::without(['currency'])->first();
@@ -154,6 +192,33 @@ class SaleService
                     }
                 }
 
+                foreach ($requestedQtyByVariant as $vid => $requestedVarQty) {
+                    /** @var ProductVariant $variant */
+                    $variant = $variantsMap->get($vid);
+                    /** @var Product $product */
+                    $product = $products->get((int) $variant->product_id);
+                    if ((int) $variant->quantity < $requestedVarQty) {
+                        if (!$allowNegativeStock) {
+                            $insufficientProducts[] = sprintf(
+                                '%s - %s (tồn %d, cần %d)',
+                                $product->product_name,
+                                $variant->variant_label,
+                                (int) $variant->quantity,
+                                $requestedVarQty
+                            );
+                        } else {
+                            Log::warning('POS checkout with negative variant stock allowed', [
+                                'product_id' => $product->id,
+                                'variant_id' => $variant->id,
+                                'variant_label' => $variant->variant_label,
+                                'stock_before' => (int) $variant->quantity,
+                                'requested_quantity' => $requestedVarQty,
+                                'user_id' => $user->id,
+                            ]);
+                        }
+                    }
+                }
+
                 if (!empty($insufficientProducts)) {
                     throw ValidationException::withMessages([
                         'items' => ['Sản phẩm không đủ tồn kho: ' . implode(', ', $insufficientProducts) . '.'],
@@ -171,11 +236,19 @@ class SaleService
                     $unitMeta = $resolvedLineUnits[$index];
                     /** @var ProductUnit|null $resolvedUnit */
                     $resolvedUnit = $unitMeta['unit'];
+                    /** @var ProductVariant|null $resolvedVariant */
+                    $resolvedVariant = $resolvedLineVariants[$index] ?? null;
 
-                    $basePriceVnd = $resolvedUnit !== null
-                        ? (int) round($resolvedUnit->price)
-                        : (int) round($product->product_price);
-                    $unitPriceVnd = $product->getEffectivePriceForUnit($resolvedUnit);
+                    if ($resolvedVariant !== null) {
+                        $basePriceVnd = ((int) round($resolvedVariant->price)) * $unitMeta['unit_ratio'];
+                        $unitPriceVnd = $resolvedVariant->getEffectivePrice($product, $resolvedUnit);
+                    } else {
+                        $basePriceVnd = $resolvedUnit !== null
+                            ? (int) round($resolvedUnit->price)
+                            : (int) round($product->product_price);
+                        $unitPriceVnd = $product->getEffectivePriceForUnit($resolvedUnit);
+                    }
+
                     $catalogDiscountDiffVnd = max(0, $basePriceVnd - $unitPriceVnd);
                     $lineGrossVnd = $unitPriceVnd * $quantity;
 
@@ -248,10 +321,14 @@ class SaleService
                     $preparedLines[] = [
                         'product_id' => $product->id,
                         'product_name' => $product->product_name,
-                        'product_code' => (string) ($product->product_code ?? ''),
+                        'product_code' => $resolvedVariant !== null
+                            ? (string) $resolvedVariant->sku
+                            : (string) ($product->product_code ?? ''),
                         'product_unit_id' => $unitMeta['product_unit_id'],
                         'unit_name' => $unitMeta['unit_name'],
                         'unit_ratio' => $unitMeta['unit_ratio'],
+                        'variant_id' => $resolvedVariant?->id,
+                        'variant_label' => $resolvedVariant?->variant_label,
                         'quantity' => $quantity,
                         'price' => $basePriceVnd * 100,
                         'unit_price' => $unitPriceVnd * 100,
@@ -420,21 +497,29 @@ class SaleService
                 foreach ($preparedLines as $line) {
                     /** @var Product $product */
                     $product = $products->get((int) $line['product_id']);
+                    $lineVariantId = !empty($line['variant_id']) ? (int) $line['variant_id'] : null;
+                    /** @var ProductVariant|null $lineVariant */
+                    $lineVariant = $lineVariantId ? $variantsMap->get($lineVariantId) : null;
                     $lineRatio = max(1, (int) ($line['unit_ratio'] ?? 1));
                     $baseDeduction = ((int) $line['quantity']) * $lineRatio;
+                    $variantSuffix = !empty($line['variant_label']) ? ' [' . $line['variant_label'] . ']' : '';
                     $unitNoteSuffix = $lineRatio > 1
                         ? sprintf(' (%d %s x%d)', (int) $line['quantity'], (string) $line['unit_name'], $lineRatio)
                         : sprintf(' (%d %s)', (int) $line['quantity'], (string) $line['unit_name']);
+                    $resolvedCostVnd = $lineVariant !== null && (float) $lineVariant->cost > 0
+                        ? (int) round($lineVariant->cost)
+                        : (int) round($product->product_cost);
 
                     $stockService->move(
                         product: $product,
                         quantityDelta: -$baseDeduction,
                         type: StockMovement::TYPE_SALE,
                         reference: $sale,
-                        note: 'Xuất bán POS đơn ' . $sale->reference . $unitNoteSuffix,
-                        unitCostVnd: (int) round($product->product_cost),
+                        note: 'Xuất bán POS đơn ' . $sale->reference . $variantSuffix . $unitNoteSuffix,
+                        unitCostVnd: $resolvedCostVnd,
                         userId: $user->id,
-                        enforceStockCheck: true
+                        enforceStockCheck: true,
+                        variantId: $lineVariantId
                     );
                 }
 

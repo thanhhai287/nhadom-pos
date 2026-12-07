@@ -57,6 +57,7 @@ class PosCheckoutController extends Controller
             return [
                 'product_id' => $item['product_id'] ?? $item['id'] ?? null,
                 'product_unit_id' => $item['product_unit_id'] ?? null,
+                'variant_id' => $item['variant_id'] ?? null,
                 'quantity' => $item['quantity'] ?? null,
                 'note' => $item['note'] ?? null,
                 'discount' => $item['discount'] ?? null,

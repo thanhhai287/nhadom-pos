@@ -32,13 +32,21 @@ class SearchProduct extends Component
             return;
         }
 
-        $this->search_results = Product::with('units')
+        $this->search_results = Product::with(['units', 'activeVariants'])
             ->where(function ($builder) use ($term) {
                 $builder->where('product_name', 'like', '%' . $term . '%')
                     ->orWhere('product_code', 'like', '%' . $term . '%')
                     ->orWhere('product_barcode', 'like', '%' . $term . '%')
                     ->orWhereHas('units', function ($unitQuery) use ($term) {
                         $unitQuery->where('barcode', 'like', '%' . $term . '%');
+                    })
+                    ->orWhereHas('variants', function ($varQuery) use ($term) {
+                        $varQuery->where('is_active', true)
+                            ->where(function ($sub) use ($term) {
+                                $sub->where('sku', 'like', '%' . $term . '%')
+                                    ->orWhere('barcode', 'like', '%' . $term . '%')
+                                    ->orWhere('variant_label', 'like', '%' . $term . '%');
+                            });
                     });
             })
             ->take($this->how_many)
@@ -61,7 +69,7 @@ class SearchProduct extends Component
     public function selectProduct($productId)
     {
         $id = is_array($productId) ? (int) ($productId['id'] ?? 0) : (int) $productId;
-        $product = Product::with('units')->find($id);
+        $product = Product::with(['units', 'activeVariants'])->find($id);
         if ($product) {
             $this->emit('productSelected', $product->toArray());
         }

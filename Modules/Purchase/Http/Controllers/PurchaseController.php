@@ -11,6 +11,7 @@ use Modules\People\Entities\Supplier;
 use Modules\Product\Entities\Product;
 use Modules\Product\Entities\StockMovement;
 use Modules\Product\Services\ProductUnitService;
+use Modules\Product\Services\ProductVariantService;
 use Modules\Product\Services\StockService;
 use Modules\Purchase\Entities\Purchase;
 use Modules\Purchase\Entities\PurchaseDetail;
@@ -67,9 +68,11 @@ class PurchaseController extends Controller
             ]);
 
             $unitService = app(ProductUnitService::class);
+            $variantService = app(ProductVariantService::class);
 
             foreach (Cart::instance('purchase')->content() as $cart_item) {
                 $unitMeta = $unitService->resolveCartUnit((int) $cart_item->id, $cart_item->options);
+                $variantMeta = $variantService->resolveCartVariant((int) $cart_item->id, $cart_item->options);
                 $unitRatio = $unitMeta['unit_ratio'];
 
                 PurchaseDetail::create([
@@ -80,6 +83,8 @@ class PurchaseController extends Controller
                     'product_unit_id' => $unitMeta['product_unit_id'],
                     'unit_name' => $unitMeta['unit_name'],
                     'unit_ratio' => $unitRatio,
+                    'variant_id' => $variantMeta['variant_id'],
+                    'variant_label' => $variantMeta['variant_label'],
                     'quantity' => $cart_item->qty,
                     'price' => $cart_item->price * 100,
                     'unit_price' => $cart_item->options->unit_price * 100,
@@ -92,18 +97,21 @@ class PurchaseController extends Controller
                 if ($request->status == 'Completed') {
                     $baseQty = ((int) $cart_item->qty) * $unitRatio;
                     $baseUnitCostVnd = (int) round(((float) $cart_item->options->unit_price) / $unitRatio);
+                    $varNote = $variantMeta['variant_label'] ? ' [' . $variantMeta['variant_label'] . ']' : '';
                     $unitNote = $unitRatio > 1
                         ? sprintf(' (%d %s x%d)', (int) $cart_item->qty, $unitMeta['unit_name'], $unitRatio)
                         : sprintf(' (%d %s)', (int) $cart_item->qty, $unitMeta['unit_name']);
+                    $extraNote = $request->filled('note') ? ' — ' . trim((string) $request->note) : '';
 
                     app(StockService::class)->move(
                         product: (int) $cart_item->id,
                         quantityDelta: $baseQty,
                         type: StockMovement::TYPE_PURCHASE,
                         reference: $purchase,
-                        note: 'Nhập kho theo phiếu ' . $purchase->reference . $unitNote,
+                        note: 'Nhập kho theo phiếu ' . $purchase->reference . $varNote . $unitNote . $extraNote,
                         unitCostVnd: $baseUnitCostVnd,
-                        userId: auth()->id()
+                        userId: auth()->id(),
+                        variantId: $variantMeta['variant_id']
                     );
                 }
             }
@@ -162,6 +170,8 @@ class PurchaseController extends Controller
                     'product_unit_id' => $purchase_detail->product_unit_id,
                     'unit_name'   => $purchase_detail->unit_name,
                     'unit_ratio'  => max(1, (int) ($purchase_detail->unit_ratio ?? 1)),
+                    'variant_id'  => $purchase_detail->variant_id,
+                    'variant_label' => $purchase_detail->variant_label,
                     'product_tax' => $purchase_detail->product_tax_amount,
                     'unit_price'  => $purchase_detail->unit_price
                 ]
@@ -195,7 +205,8 @@ class PurchaseController extends Controller
                         reference: $purchase,
                         note: 'Đảo nhập kho cũ khi cập nhật phiếu nhập ' . $purchase->reference,
                         unitCostVnd: (int) round(((float) $purchase_detail->unit_price) / $prevRatio),
-                        userId: auth()->id()
+                        userId: auth()->id(),
+                        variantId: $purchase_detail->variant_id ? (int) $purchase_detail->variant_id : null
                     );
                 }
                 $purchase_detail->delete();
@@ -221,9 +232,11 @@ class PurchaseController extends Controller
             ]);
 
             $unitService = app(ProductUnitService::class);
+            $variantService = app(ProductVariantService::class);
 
             foreach (Cart::instance('purchase')->content() as $cart_item) {
                 $unitMeta = $unitService->resolveCartUnit((int) $cart_item->id, $cart_item->options);
+                $variantMeta = $variantService->resolveCartVariant((int) $cart_item->id, $cart_item->options);
                 $unitRatio = $unitMeta['unit_ratio'];
 
                 PurchaseDetail::create([
@@ -234,6 +247,8 @@ class PurchaseController extends Controller
                     'product_unit_id' => $unitMeta['product_unit_id'],
                     'unit_name' => $unitMeta['unit_name'],
                     'unit_ratio' => $unitRatio,
+                    'variant_id' => $variantMeta['variant_id'],
+                    'variant_label' => $variantMeta['variant_label'],
                     'quantity' => $cart_item->qty,
                     'price' => $cart_item->price * 100,
                     'unit_price' => $cart_item->options->unit_price * 100,
@@ -254,7 +269,8 @@ class PurchaseController extends Controller
                         reference: $purchase,
                         note: 'Nhập kho (cập nhật) phiếu ' . $purchase->reference,
                         unitCostVnd: $baseUnitCostVnd,
-                        userId: auth()->id()
+                        userId: auth()->id(),
+                        variantId: $variantMeta['variant_id']
                     );
                 }
             }

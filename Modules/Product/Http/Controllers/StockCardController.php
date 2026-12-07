@@ -24,7 +24,7 @@ class StockCardController extends Controller
             ->orderBy('product_name')
             ->get(['id', 'product_name', 'product_code', 'product_quantity', 'product_unit']);
 
-        $recentMovements = StockMovement::with(['product' => fn ($q) => $q->without(['media']), 'user', 'reference'])
+        $recentMovements = StockMovement::with(['product' => fn ($q) => $q->without(['media']), 'variant', 'user', 'reference'])
             ->orderByDesc('created_at')
             ->orderByDesc('id')
             ->paginate(25);
@@ -36,21 +36,26 @@ class StockCardController extends Controller
     {
         abort_if(Gate::denies('access_products'), 403);
 
-        $product->load('units');
+        $product->load(['units', 'variants']);
 
         $selectedType = trim((string) $request->query('type', ''));
         if ($selectedType !== '' && !array_key_exists($selectedType, StockMovement::TYPE_LABELS)) {
             $selectedType = '';
         }
 
+        $selectedVariantId = $request->filled('variant_id') ? (int) $request->query('variant_id') : null;
         $startDate = trim((string) $request->query('start_date', ''));
         $endDate = trim((string) $request->query('end_date', ''));
 
-        $query = StockMovement::with(['user', 'reference'])
+        $query = StockMovement::with(['user', 'reference', 'variant'])
             ->where('product_id', $product->id);
 
         if ($selectedType !== '') {
             $query->where('type', $selectedType);
+        }
+
+        if ($selectedVariantId !== null && $selectedVariantId > 0) {
+            $query->where('variant_id', $selectedVariantId);
         }
 
         if ($startDate !== '') {
@@ -93,6 +98,7 @@ class StockCardController extends Controller
             'allProducts',
             'typeLabels',
             'selectedType',
+            'selectedVariantId',
             'startDate',
             'endDate',
             'totalIn',

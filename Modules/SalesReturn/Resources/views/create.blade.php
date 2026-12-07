@@ -116,6 +116,9 @@
                                         <tr>
                                             <td>
                                                 <strong>{{ $line['product_name'] }}</strong>
+                                                @if(!empty($line['variant_label']))
+                                                    <span class="badge badge-info ml-1">{{ $line['variant_label'] }}</span>
+                                                @endif
                                                 @if(!empty($line['product_code']))
                                                     <div class="small text-muted">Mã: {{ $line['product_code'] }}</div>
                                                 @endif

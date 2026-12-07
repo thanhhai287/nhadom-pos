@@ -11,6 +11,7 @@ use Modules\People\Entities\Supplier;
 use Modules\Product\Entities\Product;
 use Modules\Product\Entities\StockMovement;
 use Modules\Product\Services\ProductUnitService;
+use Modules\Product\Services\ProductVariantService;
 use Modules\Product\Services\StockService;
 use Modules\PurchasesReturn\Entities\PurchaseReturn;
 use Modules\PurchasesReturn\Entities\PurchaseReturnDetail;
@@ -68,9 +69,11 @@ class PurchasesReturnController extends Controller
             ]);
 
             $unitService = app(ProductUnitService::class);
+            $variantService = app(ProductVariantService::class);
 
             foreach (Cart::instance('purchase_return')->content() as $cart_item) {
                 $unitMeta = $unitService->resolveCartUnit((int) $cart_item->id, $cart_item->options);
+                $variantMeta = $variantService->resolveCartVariant((int) $cart_item->id, $cart_item->options);
                 $unitRatio = $unitMeta['unit_ratio'];
 
                 PurchaseReturnDetail::create([
@@ -81,6 +84,8 @@ class PurchasesReturnController extends Controller
                     'product_unit_id' => $unitMeta['product_unit_id'],
                     'unit_name' => $unitMeta['unit_name'],
                     'unit_ratio' => $unitRatio,
+                    'variant_id' => $variantMeta['variant_id'],
+                    'variant_label' => $variantMeta['variant_label'],
                     'quantity' => $cart_item->qty,
                     'price' => $cart_item->price * 100,
                     'unit_price' => $cart_item->options->unit_price * 100,
@@ -98,7 +103,8 @@ class PurchasesReturnController extends Controller
                         reference: $purchase_return,
                         note: 'Xuất trả nhà cung cấp ' . $purchase_return->reference,
                         unitCostVnd: (int) round(((float) $cart_item->options->unit_price) / $unitRatio),
-                        userId: auth()->id()
+                        userId: auth()->id(),
+                        variantId: $variantMeta['variant_id']
                     );
                 }
             }
@@ -185,7 +191,8 @@ class PurchasesReturnController extends Controller
                         reference: $purchase_return,
                         note: 'Đảo xuất trả cũ khi cập nhật phiếu ' . $purchase_return->reference,
                         unitCostVnd: (int) round(((float) $purchase_return_detail->unit_price) / $prevRatio),
-                        userId: auth()->id()
+                        userId: auth()->id(),
+                        variantId: $purchase_return_detail->variant_id ? (int) $purchase_return_detail->variant_id : null
                     );
                 }
                 $purchase_return_detail->delete();
@@ -211,9 +218,11 @@ class PurchasesReturnController extends Controller
             ]);
 
             $unitService = app(ProductUnitService::class);
+            $variantService = app(ProductVariantService::class);
 
             foreach (Cart::instance('purchase_return')->content() as $cart_item) {
                 $unitMeta = $unitService->resolveCartUnit((int) $cart_item->id, $cart_item->options);
+                $variantMeta = $variantService->resolveCartVariant((int) $cart_item->id, $cart_item->options);
                 $unitRatio = $unitMeta['unit_ratio'];
 
                 PurchaseReturnDetail::create([
@@ -224,6 +233,8 @@ class PurchasesReturnController extends Controller
                     'product_unit_id' => $unitMeta['product_unit_id'],
                     'unit_name' => $unitMeta['unit_name'],
                     'unit_ratio' => $unitRatio,
+                    'variant_id' => $variantMeta['variant_id'],
+                    'variant_label' => $variantMeta['variant_label'],
                     'quantity' => $cart_item->qty,
                     'price' => $cart_item->price * 100,
                     'unit_price' => $cart_item->options->unit_price * 100,
@@ -241,7 +252,8 @@ class PurchasesReturnController extends Controller
                         reference: $purchase_return,
                         note: 'Xuất trả nhà cung cấp (cập nhật) ' . $purchase_return->reference,
                         unitCostVnd: (int) round(((float) $cart_item->options->unit_price) / $unitRatio),
-                        userId: auth()->id()
+                        userId: auth()->id(),
+                        variantId: $variantMeta['variant_id']
                     );
                 }
             }

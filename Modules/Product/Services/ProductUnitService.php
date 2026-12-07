@@ -228,12 +228,11 @@ class ProductUnitService
             $fallbackName = 'Cái';
         }
 
-        $unitId = null;
-        if (is_object($options) && !empty($options->product_unit_id)) {
-            $unitId = (int) $options->product_unit_id;
-        } elseif (is_array($options) && !empty($options['product_unit_id'])) {
-            $unitId = (int) $options['product_unit_id'];
-        }
+        $opts = $options instanceof \Illuminate\Support\Collection
+            ? $options->all()
+            : (is_array($options) ? $options : (is_object($options) ? get_object_vars($options) : []));
+
+        $unitId = !empty($opts['product_unit_id']) ? (int) $opts['product_unit_id'] : null;
 
         if ($unitId !== null && Schema::hasTable('product_units')) {
             $unit = ProductUnit::query()
@@ -250,13 +249,8 @@ class ProductUnitService
             }
         }
 
-        $optRatio = is_object($options)
-            ? ($options->unit_ratio ?? null)
-            : (is_array($options) ? ($options['unit_ratio'] ?? null) : null);
-
-        $optName = is_object($options)
-            ? ($options->unit_name ?? $options->unit ?? null)
-            : (is_array($options) ? ($options['unit_name'] ?? $options['unit'] ?? null) : null);
+        $optRatio = $opts['unit_ratio'] ?? null;
+        $optName = $opts['unit_name'] ?? $opts['unit'] ?? null;
 
         if ($optRatio !== null && (int) $optRatio >= 1) {
             return [

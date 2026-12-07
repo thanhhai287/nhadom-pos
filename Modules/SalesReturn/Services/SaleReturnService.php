@@ -7,6 +7,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Modules\Product\Entities\Product;
+use Modules\Product\Entities\ProductVariant;
 use Modules\Product\Entities\StockMovement;
 use Modules\Product\Services\StockService;
 use Modules\Sale\Entities\Sale;
@@ -82,6 +83,8 @@ class SaleReturnService
                 'product_code' => $detail->product_code,
                 'unit_name' => $detail->unit_name,
                 'unit_ratio' => max(1, (int) ($detail->unit_ratio ?? 1)),
+                'variant_id' => $detail->variant_id,
+                'variant_label' => $detail->variant_label,
                 'purchased_quantity' => $purchasedQty,
                 'returned_quantity' => $returnedQty,
                 'remaining_quantity' => $remainingQty,
@@ -149,7 +152,7 @@ class SaleReturnService
             }
 
             $preparedReturnDetails = [];
-            $qtyToRestoreByProductId = [];
+            $restoreBuckets = [];
             $totalRefundVnd = 0;
             $totalAllocatedOrderDiscountForReturnVnd = 0;
 
@@ -197,6 +200,7 @@ class SaleReturnService
                     : 0;
 
                 $unitRatio = max(1, (int) ($origDetail->unit_ratio ?? 1));
+                $origVariantId = $origDetail->variant_id ? (int) $origDetail->variant_id : null;
 
                 $preparedReturnDetails[] = [
                     'sale_detail_id' => $origDetail->id,
@@ -206,6 +210,8 @@ class SaleReturnService
                     'product_unit_id' => $origDetail->product_unit_id,
                     'unit_name' => $origDetail->unit_name,
                     'unit_ratio' => $unitRatio,
+                    'variant_id' => $origVariantId,
+                    'variant_label' => $origDetail->variant_label,
                     'quantity' => $returnQty,
                     'price' => (int) round($origDetail->unit_price) * 100,
                     'unit_price' => $effectiveReturnUnitVnd * 100,
@@ -220,7 +226,16 @@ class SaleReturnService
 
                 if ($origDetail->product_id !== null) {
                     $pid = (int) $origDetail->product_id;
-                    $qtyToRestoreByProductId[$pid] = ($qtyToRestoreByProductId[$pid] ?? 0) + ($returnQty * $unitRatio);
+                    $bucketKey = $pid . ':' . ($origVariantId ?? 0);
+                    if (!isset($restoreBuckets[$bucketKey])) {
+                        $restoreBuckets[$bucketKey] = [
+                            'product_id' => $pid,
+                            'variant_id' => $origVariantId,
+                            'variant_label' => $origDetail->variant_label,
+                            'quantity' => 0,
+                        ];
+                    }
+                    $restoreBuckets[$bucketKey]['quantity'] += ($returnQty * $unitRatio);
                 }
             }
 
@@ -292,22 +307,31 @@ class SaleReturnService
                 SaleReturnDetail::create($detailRow);
             }
 
-            if (!empty($qtyToRestoreByProductId)) {
-                $sortedProductIds = array_keys($qtyToRestoreByProductId);
-                sort($sortedProductIds);
+            if (!empty($restoreBuckets)) {
+                ksort($restoreBuckets, SORT_NATURAL);
 
                 $stockService = app(StockService::class);
-                foreach ($sortedProductIds as $pid) {
-                    if (Product::without(['media'])->whereKey($pid)->exists()) {
-                        $stockService->move(
-                            product: $pid,
-                            quantityDelta: (int) $qtyToRestoreByProductId[$pid],
-                            type: StockMovement::TYPE_SALE_RETURN,
-                            reference: $saleReturn,
-                            note: sprintf('Khách trả hàng theo hóa đơn %s (%s)', $sale->reference, $reason),
-                            userId: $user->id
-                        );
+                foreach ($restoreBuckets as $bucket) {
+                    $pid = (int) $bucket['product_id'];
+                    if (!Product::without(['media'])->whereKey($pid)->exists()) {
+                        continue;
                     }
+
+                    $vid = $bucket['variant_id'];
+                    if ($vid !== null && !ProductVariant::query()->where('product_id', $pid)->whereKey($vid)->exists()) {
+                        $vid = null;
+                    }
+
+                    $varNote = !empty($bucket['variant_label']) ? ' [' . $bucket['variant_label'] . ']' : '';
+                    $stockService->move(
+                        product: $pid,
+                        quantityDelta: (int) $bucket['quantity'],
+                        type: StockMovement::TYPE_SALE_RETURN,
+                        reference: $saleReturn,
+                        note: sprintf('Khách trả hàng theo hóa đơn %s%s (%s)', $sale->reference, $varNote, $reason),
+                        userId: $user->id,
+                        variantId: $vid
+                    );
                 }
             }
 

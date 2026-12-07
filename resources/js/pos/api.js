@@ -59,9 +59,36 @@ export function normalizeCatalogUnit(rawUnit) {
     };
 }
 
+export function normalizeCatalogVariant(rawVariant) {
+    if (!rawVariant || typeof rawVariant !== 'object') {
+        return null;
+    }
+
+    const basePrice = Number(rawVariant.price) || 0;
+    const effectivePrice = Number(rawVariant.effective_price ?? rawVariant.price) || 0;
+
+    return {
+        id: Number(rawVariant.id),
+        sku: String(rawVariant.sku || ''),
+        barcode: rawVariant.barcode ? String(rawVariant.barcode).trim() : null,
+        variant_label: String(rawVariant.variant_label || ''),
+        attributes:
+            rawVariant.attributes && typeof rawVariant.attributes === 'object'
+                ? rawVariant.attributes
+                : {},
+        price: basePrice,
+        effective_price: effectivePrice,
+        cost: Number(rawVariant.cost) || 0,
+        quantity: typeof rawVariant.quantity === 'number' ? rawVariant.quantity : Number(rawVariant.quantity) || 0,
+    };
+}
+
 export function normalizeCatalogProduct(item) {
     const normalizedUnits = Array.isArray(item.units)
         ? item.units.map(normalizeCatalogUnit).filter(Boolean)
+        : [];
+    const normalizedVariants = Array.isArray(item.variants)
+        ? item.variants.map(normalizeCatalogVariant).filter(Boolean)
         : [];
 
     return {
@@ -77,6 +104,8 @@ export function normalizeCatalogProduct(item) {
         formatted_stock: item.formatted_stock || '',
         unit: item.unit || '',
         units: normalizedUnits,
+        has_variants: Boolean(item.has_variants ?? normalizedVariants.length > 0),
+        variants: normalizedVariants,
         image: item.image_url || item.image || '',
         product_is_discount: Number(item.product_is_discount) || 0,
         product_discount_percentage: Number(item.product_discount_percentage) || 0,

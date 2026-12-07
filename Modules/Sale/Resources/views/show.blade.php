@@ -48,7 +48,11 @@
                                 @foreach($sale->saleDetails as $item)
                                     <tr>
                                         <td class="align-middle">
-                                            {{ $item->product_name }} <br>
+                                            {{ $item->product_name }}
+                                            @if(!empty($item->variant_label))
+                                                <span class="badge badge-info ml-1">{{ $item->variant_label }}</span>
+                                            @endif
+                                            <br>
                                         </td>
 
                                         <td class="align-middle">

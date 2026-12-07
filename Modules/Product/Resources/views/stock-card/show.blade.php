@@ -96,9 +96,41 @@
             </div>
         </div>
 
+        @if($product->variants->isNotEmpty())
+        <div class="card mb-3">
+            <div class="card-header py-2">
+                <strong>Tồn kho theo từng biến thể</strong>
+            </div>
+            <div class="card-body py-2">
+                <div class="d-flex flex-wrap">
+                    @foreach($product->variants as $varItem)
+                        <a href="{{ route('products.stock-card', ['product' => $product->id, 'variant_id' => $varItem->id]) }}"
+                           class="badge {{ (int) ($selectedVariantId ?? 0) === (int) $varItem->id ? 'badge-primary' : 'badge-light border' }} mr-2 mb-1 p-2">
+                            {{ $varItem->variant_label }} ({{ $varItem->sku }}):
+                            <strong>{{ number_format((int) $varItem->quantity) }}</strong>
+                        </a>
+                    @endforeach
+                </div>
+            </div>
+        </div>
+        @endif
+
         <div class="card mb-3">
             <div class="card-body py-3">
                 <form action="{{ route('products.stock-card', $product->id) }}" method="GET" class="form-row align-items-end">
+                    @if($product->variants->isNotEmpty())
+                        <div class="col-md-3 mb-2 mb-md-0">
+                            <label for="filter-variant" class="small font-weight-bold mb-1">Biến thể</label>
+                            <select id="filter-variant" name="variant_id" class="form-control form-control-sm">
+                                <option value="">-- Tất cả biến thể --</option>
+                                @foreach($product->variants as $vOpt)
+                                    <option value="{{ $vOpt->id }}" {{ (int) ($selectedVariantId ?? 0) === (int) $vOpt->id ? 'selected' : '' }}>
+                                        {{ $vOpt->variant_label }} ({{ $vOpt->sku }})
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
+                    @endif
                     <div class="col-md-3 mb-2 mb-md-0">
                         <label for="filter-type" class="small font-weight-bold mb-1">Loại giao dịch</label>
                         <select id="filter-type" name="type" class="form-control form-control-sm">
@@ -173,6 +205,9 @@
                                         <span class="badge badge-{{ $movement->type_badge }}">
                                             {{ $movement->type_label }}
                                         </span>
+                                        @if($movement->variant)
+                                            <div class="small text-primary font-weight-bold mt-1">{{ $movement->variant->variant_label }}</div>
+                                        @endif
                                     </td>
                                     <td class="text-nowrap align-middle">
                                         @if($voucherUrl)

@@ -11,7 +11,13 @@
                     {{ formatPrice(product.product_price) }}
                 </span>
                 <span
-                    v-if="hasDiscount"
+                    v-if="hasVariants"
+                    class="pos-product-card__variant-tag"
+                >
+                    {{ product.variants.length }} phân loại
+                </span>
+                <span
+                    v-else-if="hasDiscount"
                     class="pos-product-card__discount-tag"
                 >
                     Giảm
@@ -75,6 +81,10 @@ const props = defineProps({
 });
 
 const emit = defineEmits(['add', 'increase', 'decrease']);
+
+const hasVariants = computed(
+    () => Array.isArray(props.product.variants) && props.product.variants.length > 0
+);
 
 const hasDiscount = computed(() => {
     return (
