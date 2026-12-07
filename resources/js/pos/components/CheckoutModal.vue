@@ -51,9 +51,9 @@
                         <span>Tổng số lượng</span>
                         <span>{{ totalQuantity }} sản phẩm</span>
                     </div>
-                    <div v-if="orderDiscountAmount > 0 || promotionDiscountAmount > 0" class="pos-checkout-summary__row">
+                    <div v-if="orderDiscountAmount > 0 || promotionDiscountAmount > 0 || voucherDiscountAmount > 0" class="pos-checkout-summary__row">
                         <span>Tạm tính</span>
-                        <span>{{ formatPrice(itemsSubtotal || totalPrice + orderDiscountAmount + promotionDiscountAmount) }}</span>
+                        <span>{{ formatPrice(itemsSubtotal || totalPrice + orderDiscountAmount + promotionDiscountAmount + voucherDiscountAmount) }}</span>
                     </div>
                     <div v-if="orderDiscountAmount > 0" class="pos-checkout-summary__row is-discount">
                         <span>Chiết khấu đơn</span>
@@ -62,6 +62,10 @@
                     <div v-if="promotionDiscountAmount > 0" class="pos-checkout-summary__row is-discount">
                         <span>🎁 Khuyến mãi</span>
                         <span>-{{ formatPrice(promotionDiscountAmount) }}</span>
+                    </div>
+                    <div v-if="voucherDiscountAmount > 0 && appliedVoucher" class="pos-checkout-summary__row is-discount">
+                        <span>🏷️ Voucher ({{ appliedVoucher.code }})</span>
+                        <span>-{{ formatPrice(voucherDiscountAmount) }}</span>
                     </div>
                     <div v-if="giftItems.length > 0" class="pos-checkout-summary__row">
                         <span>🎁 Quà tặng kèm</span>
@@ -374,6 +378,14 @@ const props = defineProps({
         type: Array,
         default: () => [],
     },
+    appliedVoucher: {
+        type: Object,
+        default: null,
+    },
+    voucherDiscountAmount: {
+        type: Number,
+        default: 0,
+    },
     totalPrice: {
         type: Number,
         default: 0,
@@ -556,6 +568,8 @@ const hasOrderAnyDiscount = computed(() => {
     if (
         props.orderDiscountAmount > 0 ||
         props.promotionDiscountAmount > 0 ||
+        props.voucherDiscountAmount > 0 ||
+        Boolean(props.appliedVoucher) ||
         (Array.isArray(props.appliedPromotions) && props.appliedPromotions.length > 0) ||
         (Array.isArray(props.giftItems) && props.giftItems.length > 0)
     ) {

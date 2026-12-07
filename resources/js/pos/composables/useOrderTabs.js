@@ -84,6 +84,31 @@ function pickNextTabNumber(existingTabs) {
     return candidate;
 }
 
+export function sanitizeTabVoucher(raw) {
+    if (!raw || typeof raw !== 'object' || !raw.code) {
+        return null;
+    }
+
+    const code = String(raw.code).trim().toUpperCase();
+    if (!code) {
+        return null;
+    }
+
+    return {
+        voucher_id: raw.voucher_id ? Number(raw.voucher_id) : null,
+        code,
+        name: String(raw.name || code),
+        discount_type: raw.discount_type === 'percent' ? 'percent' : 'amount',
+        discount_value: Math.max(0, Number(raw.discount_value) || 0),
+        max_discount_amount:
+            raw.max_discount_amount !== null && raw.max_discount_amount !== undefined && raw.max_discount_amount !== ''
+                ? Math.max(0, Math.round(Number(raw.max_discount_amount)))
+                : null,
+        min_order_amount: Math.max(0, Math.round(Number(raw.min_order_amount) || 0)),
+        is_stackable: raw.is_stackable !== undefined ? Boolean(raw.is_stackable) : true,
+    };
+}
+
 function createBlankTab(number = 1, overrides = {}) {
     const sanitizedItems = Array.isArray(overrides.items)
         ? overrides.items.map(sanitizeCartItem).filter(Boolean)
@@ -100,6 +125,7 @@ function createBlankTab(number = 1, overrides = {}) {
         customPromotionIds: Array.isArray(overrides.customPromotionIds)
             ? overrides.customPromotionIds.map((id) => Number(id)).filter((id) => id > 0)
             : null,
+        appliedVoucher: sanitizeTabVoucher(overrides.appliedVoucher),
         client_uuid: overrides.client_uuid || generateClientUuid(),
         selectedItemId:
             overrides.selectedItemId ??
@@ -230,7 +256,26 @@ export function useOrderTabs(options = {}) {
         Math.max(manualOrderDiscountAmount.value, groupDiscountAmount.value)
     );
 
-    const promotionEvaluation = computed(() =>
+    const appliedVoucher = computed(() =>
+        activeTab.value && activeTab.value.appliedVoucher ? activeTab.value.appliedVoucher : null
+    );
+
+    const isVoucherBelowMinOrder = computed(() =>
+        Boolean(
+            appliedVoucher.value &&
+                itemsSubtotal.value < (Number(appliedVoucher.value.min_order_amount) || 0)
+        )
+    );
+
+    const isNonStackableVoucherActive = computed(() =>
+        Boolean(
+            appliedVoucher.value &&
+                !isVoucherBelowMinOrder.value &&
+                appliedVoucher.value.is_stackable === false
+        )
+    );
+
+    const rawPromotionEvaluation = computed(() =>
         evaluateCartPromotions({
             items: items.value,
             customer: customer.value,
@@ -241,10 +286,42 @@ export function useOrderTabs(options = {}) {
         })
     );
 
-    const eligiblePromotions = computed(() => promotionEvaluation.value.eligiblePromotions);
-    const appliedPromotions = computed(() => promotionEvaluation.value.appliedPromotions);
-    const promotionDiscountAmount = computed(() => promotionEvaluation.value.totalDiscountAmount);
-    const promotionGiftItems = computed(() => promotionEvaluation.value.giftItems);
+    const eligiblePromotions = computed(() => rawPromotionEvaluation.value.eligiblePromotions);
+    const appliedPromotions = computed(() =>
+        isNonStackableVoucherActive.value ? [] : rawPromotionEvaluation.value.appliedPromotions
+    );
+    const promotionDiscountAmount = computed(() =>
+        isNonStackableVoucherActive.value ? 0 : rawPromotionEvaluation.value.totalDiscountAmount
+    );
+    const promotionGiftItems = computed(() =>
+        isNonStackableVoucherActive.value ? [] : rawPromotionEvaluation.value.giftItems
+    );
+
+    const voucherDiscountAmount = computed(() => {
+        if (!appliedVoucher.value || isVoucherBelowMinOrder.value || items.value.length === 0) {
+            return 0;
+        }
+
+        const base = Math.max(
+            0,
+            itemsSubtotal.value - orderDiscountAmount.value - promotionDiscountAmount.value
+        );
+        if (base <= 0) {
+            return 0;
+        }
+
+        const v = appliedVoucher.value;
+        let disc =
+            v.discount_type === 'percent'
+                ? Math.round((base * Math.min(100, Number(v.discount_value) || 0)) / 100)
+                : Math.round(Number(v.discount_value) || 0);
+
+        if (v.max_discount_amount && v.max_discount_amount > 0) {
+            disc = Math.min(disc, v.max_discount_amount);
+        }
+
+        return Math.max(0, Math.min(base, disc));
+    });
 
     const hasInvalidDiscount = computed(() => {
         for (const item of items.value) {
@@ -257,7 +334,13 @@ export function useOrderTabs(options = {}) {
     });
 
     const totalPrice = computed(() =>
-        Math.max(0, itemsSubtotal.value - orderDiscountAmount.value - promotionDiscountAmount.value)
+        Math.max(
+            0,
+            itemsSubtotal.value -
+                orderDiscountAmount.value -
+                promotionDiscountAmount.value -
+                voucherDiscountAmount.value
+        )
     );
 
     const totalQuantity = computed(() =>
@@ -454,6 +537,7 @@ export function useOrderTabs(options = {}) {
         target.note = '';
         target.orderDiscount = { type: 'amount', value: 0 };
         target.customPromotionIds = null;
+        target.appliedVoucher = null;
         target.selectedItemId = null;
         target.client_uuid = generateClientUuid();
     }
@@ -791,6 +875,29 @@ export function useOrderTabs(options = {}) {
         return [...activeTab.value.customPromotionIds];
     }
 
+    function setAppliedVoucher(voucherData) {
+        if (!activeTab.value) {
+            return;
+        }
+        activeTab.value.appliedVoucher = sanitizeTabVoucher(voucherData);
+        refreshActiveTabClientUuid();
+    }
+
+    function clearAppliedVoucher() {
+        if (!activeTab.value) {
+            return;
+        }
+        activeTab.value.appliedVoucher = null;
+        refreshActiveTabClientUuid();
+    }
+
+    function buildVoucherCodePayload() {
+        if (!appliedVoucher.value || isVoucherBelowMinOrder.value) {
+            return null;
+        }
+        return appliedVoucher.value.code;
+    }
+
     function buildOrderDiscountPayload(includeDiscounts = true) {
         if (!includeDiscounts || !orderDiscount.value || Number(orderDiscount.value.value) <= 0) {
             return null;
@@ -828,6 +935,9 @@ export function useOrderTabs(options = {}) {
         appliedPromotions,
         promotionDiscountAmount,
         promotionGiftItems,
+        appliedVoucher,
+        voucherDiscountAmount,
+        isVoucherBelowMinOrder,
         hasInvalidDiscount,
         totalPrice,
         totalQuantity,
@@ -860,6 +970,9 @@ export function useOrderTabs(options = {}) {
         togglePromotionSelection,
         resetPromotionSelectionToAuto,
         buildPromotionIdsPayload,
+        setAppliedVoucher,
+        clearAppliedVoucher,
+        buildVoucherCodePayload,
         recalculateTabPricing,
         setOrderDiscount,
         setCustomer,

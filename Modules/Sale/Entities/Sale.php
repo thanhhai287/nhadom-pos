@@ -54,6 +54,10 @@ class Sale extends Model
         return $this->hasMany(SalePromotion::class, 'sale_id', 'id');
     }
 
+    public function voucherUsages() {
+        return $this->hasMany(VoucherUsage::class, 'sale_id', 'id');
+    }
+
     public static function boot() {
         parent::boot();
 

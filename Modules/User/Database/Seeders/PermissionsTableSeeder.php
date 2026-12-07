@@ -105,6 +105,9 @@ class PermissionsTableSeeder extends Seeder
             //Promotions (T25)
             'access_promotions',
             'manage_promotions',
+            //Vouchers (T26)
+            'access_vouchers',
+            'manage_vouchers',
             //Cash Shifts
             'manage_cash_shifts',
             'view_all_cash_shifts',

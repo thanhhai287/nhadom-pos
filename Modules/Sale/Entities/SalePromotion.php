@@ -28,6 +28,11 @@ class SalePromotion extends Model
         return $this->belongsTo(Promotion::class, 'promotion_id', 'id');
     }
 
+    public function voucher(): BelongsTo
+    {
+        return $this->belongsTo(Voucher::class, 'voucher_id', 'id');
+    }
+
     public function getDiscountAmountAttribute($value): int|float
     {
         return ((int) $value) / 100;

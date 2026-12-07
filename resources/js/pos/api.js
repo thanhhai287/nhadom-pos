@@ -133,6 +133,11 @@ export async function fetchPosPromotions(url = '/app/pos/promotions') {
     return unwrapListPayload(response.data);
 }
 
+export async function validatePosVoucher(payload, url = '/app/pos/vouchers/validate') {
+    const response = await posHttp.post(url, payload);
+    return response.data && response.data.data ? response.data.data : response.data;
+}
+
 export async function submitPosCheckout(payload, url = '/app/pos/checkout') {
     const response = await posHttp.post(url, payload);
     return response.data;

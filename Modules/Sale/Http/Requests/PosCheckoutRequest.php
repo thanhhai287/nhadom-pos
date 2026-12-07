@@ -32,6 +32,7 @@ class PosCheckoutRequest extends FormRequest
             'order_discount.value' => ['required_with:order_discount', 'numeric', 'min:0'],
             'promotion_ids' => ['nullable', 'array', 'max:50'],
             'promotion_ids.*' => ['integer', 'min:1'],
+            'voucher_code' => ['nullable', 'string', 'max:80'],
             'payments' => ['nullable', 'array', 'max:10'],
             'payments.*.method' => ['required', 'string', Rule::in(self::ALLOWED_PAYMENT_METHODS)],
             'payments.*.amount' => ['required', 'integer', 'min:0'],

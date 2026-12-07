@@ -82,6 +82,9 @@ class PosCheckoutController extends Controller
         if (isset($legacy['promotion_ids']) && is_array($legacy['promotion_ids'])) {
             $mapped['promotion_ids'] = $legacy['promotion_ids'];
         }
+        if (isset($legacy['voucher_code']) && is_string($legacy['voucher_code'])) {
+            $mapped['voucher_code'] = $legacy['voucher_code'];
+        }
 
         $formRequest = new PosCheckoutRequest();
         $validator = Validator::make(
@@ -118,6 +121,8 @@ class PosCheckoutController extends Controller
             'discount_amount' => (int) round($sp->discount_amount),
         ])->values()->all();
 
+        $voucherPromo = $sale->salePromotions->firstWhere('type', 'voucher');
+
         return response()->json([
             'sale_id' => $sale->id,
             'reference' => $sale->reference,
@@ -127,6 +132,8 @@ class PosCheckoutController extends Controller
             'change' => $change,
             'due' => $due,
             'discount_amount' => (int) round($sale->discount_amount),
+            'voucher_code' => $voucherPromo ? ($voucherPromo->meta['code'] ?? null) : null,
+            'voucher_discount_amount' => $voucherPromo ? (int) round($voucherPromo->discount_amount) : 0,
             'promotions' => $appliedPromos,
             'points_earned' => (int) ($sale->points_earned ?? 0),
             'points_redeemed' => (int) ($sale->points_redeemed ?? 0),

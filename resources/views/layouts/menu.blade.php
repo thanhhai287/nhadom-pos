@@ -233,13 +233,29 @@
     </li>
 @endcanany
 
-@can('access_promotions')
-    <li class="c-sidebar-nav-item">
-        <a class="c-sidebar-nav-link {{ request()->routeIs('promotions.*') ? 'c-active' : '' }}" href="{{ route('promotions.index') }}">
-            <i class="c-sidebar-nav-icon bi bi-gift" style="line-height: 1;"></i> Khuyến mãi
+@canany(['access_promotions', 'access_vouchers'])
+    <li class="c-sidebar-nav-item c-sidebar-nav-dropdown {{ request()->routeIs('promotions.*') || request()->routeIs('vouchers.*') ? 'c-show' : '' }}">
+        <a class="c-sidebar-nav-link c-sidebar-nav-dropdown-toggle" href="#">
+            <i class="c-sidebar-nav-icon bi bi-gift" style="line-height: 1;"></i> Khuyến mãi &amp; Voucher
         </a>
+        <ul class="c-sidebar-nav-dropdown-items">
+            @can('access_promotions')
+                <li class="c-sidebar-nav-item">
+                    <a class="c-sidebar-nav-link {{ request()->routeIs('promotions.*') ? 'c-active' : '' }}" href="{{ route('promotions.index') }}">
+                        <i class="c-sidebar-nav-icon bi bi-stars" style="line-height: 1;"></i> Chương trình KM
+                    </a>
+                </li>
+            @endcan
+            @can('access_vouchers')
+                <li class="c-sidebar-nav-item">
+                    <a class="c-sidebar-nav-link {{ request()->routeIs('vouchers.*') ? 'c-active' : '' }}" href="{{ route('vouchers.index') }}">
+                        <i class="c-sidebar-nav-icon bi bi-ticket-perforated" style="line-height: 1;"></i> Mã giảm giá (Voucher)
+                    </a>
+                </li>
+            @endcan
+        </ul>
     </li>
-@endcan
+@endcanany
 
 @can('access_debts')
     <li class="c-sidebar-nav-item">

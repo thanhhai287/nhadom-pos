@@ -102,6 +102,59 @@
                 </div>
             </div>
 
+            <div class="pos-cart-voucher">
+                <div v-if="!appliedVoucher" class="pos-cart-voucher__form">
+                    <input
+                        id="pos-voucher-code-input"
+                        v-model="voucherInput"
+                        type="text"
+                        class="pos-input pos-cart-voucher__input"
+                        placeholder="Nhập mã giảm giá (Voucher)..."
+                        autocomplete="off"
+                        aria-label="Mã giảm giá Voucher"
+                        :disabled="isApplyingVoucher"
+                        @keydown.enter.prevent="submitVoucherCode"
+                    >
+                    <button
+                        type="button"
+                        class="pos-btn pos-btn--outline-accent pos-cart-voucher__apply-btn"
+                        :disabled="isApplyingVoucher || !voucherInput.trim()"
+                        @click="submitVoucherCode"
+                    >
+                        <span v-if="isApplyingVoucher" class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+                        <span>{{ isApplyingVoucher ? 'Đang kiểm...' : 'Áp dụng' }}</span>
+                    </button>
+                </div>
+
+                <div v-else class="pos-cart-voucher__chip">
+                    <div class="pos-cart-voucher__chip-main">
+                        <span class="pos-cart-voucher__code">🏷️ {{ appliedVoucher.code }}</span>
+                        <span class="pos-cart-voucher__name">{{ appliedVoucher.name }}</span>
+                    </div>
+                    <div class="pos-cart-voucher__chip-right">
+                        <strong v-if="!isVoucherBelowMinOrder" class="pos-cart-voucher__amount">
+                            -{{ formatPrice(voucherDiscountAmount) }}
+                        </strong>
+                        <button
+                            type="button"
+                            class="pos-btn pos-btn--icon pos-cart-voucher__remove-btn"
+                            aria-label="Gỡ mã giảm giá"
+                            title="Gỡ mã giảm giá"
+                            @click="handleRemoveVoucher"
+                        >
+                            <i class="bi bi-x-lg" aria-hidden="true"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <div v-if="appliedVoucher && isVoucherBelowMinOrder" class="pos-cart-voucher__warning">
+                    Đơn hàng chưa đạt tối thiểu {{ formatPrice(appliedVoucher.min_order_amount) }} để áp dụng mã {{ appliedVoucher.code }}.
+                </div>
+                <div v-if="voucherError" class="pos-cart-voucher__error" role="alert">
+                    {{ voucherError }}
+                </div>
+            </div>
+
             <div v-if="canDiscount" class="pos-cart-panel__order-discount">
                 <div class="pos-cart-panel__order-discount-row">
                     <label for="pos-order-discount-input" class="pos-cart-panel__order-discount-label">
@@ -152,7 +205,7 @@
                 >
             </div>
 
-            <div v-if="orderDiscountAmount > 0 || promotionDiscountAmount > 0" class="pos-cart-panel__sub-summary">
+            <div v-if="orderDiscountAmount > 0 || promotionDiscountAmount > 0 || voucherDiscountAmount > 0" class="pos-cart-panel__sub-summary">
                 <div class="pos-cart-panel__sub-row">
                     <span>Tạm tính</span>
                     <span>{{ formatPrice(resolvedItemsSubtotal) }}</span>
@@ -169,6 +222,10 @@
                 <div v-if="promotionDiscountAmount > 0" class="pos-cart-panel__sub-row is-discount pos-cart-panel__promo-row">
                     <span>🎁 Khuyến mãi</span>
                     <span>-{{ formatPrice(promotionDiscountAmount) }}</span>
+                </div>
+                <div v-if="voucherDiscountAmount > 0 && appliedVoucher" class="pos-cart-panel__sub-row is-discount pos-cart-panel__voucher-row">
+                    <span>🏷️ Voucher ({{ appliedVoucher.code }})</span>
+                    <span>-{{ formatPrice(voucherDiscountAmount) }}</span>
                 </div>
             </div>
 
@@ -201,7 +258,7 @@
 </template>
 
 <script setup>
-import { computed } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { isDiscountInvalid } from '../composables/useCart';
 import { formatNumber, formatPrice, parseMoney } from '../composables/useMoney';
 import CartLine from './CartLine.vue';
@@ -259,6 +316,26 @@ const props = defineProps({
         type: Array,
         default: () => [],
     },
+    appliedVoucher: {
+        type: Object,
+        default: null,
+    },
+    voucherDiscountAmount: {
+        type: Number,
+        default: 0,
+    },
+    isVoucherBelowMinOrder: {
+        type: Boolean,
+        default: false,
+    },
+    isApplyingVoucher: {
+        type: Boolean,
+        default: false,
+    },
+    voucherError: {
+        type: String,
+        default: '',
+    },
     totalQuantity: {
         type: Number,
         default: 0,
@@ -291,6 +368,8 @@ const emit = defineEmits([
     'update:orderNote',
     'update:orderDiscount',
     'toggle-promotion',
+    'apply-voucher',
+    'remove-voucher',
     'open-checkout',
     'copy-receipt',
     'close-mobile',
@@ -309,8 +388,32 @@ function isLineSelected(item) {
 const resolvedItemsSubtotal = computed(() =>
     props.itemsSubtotal !== null && props.itemsSubtotal !== undefined
         ? props.itemsSubtotal
-        : props.totalPrice + props.orderDiscountAmount + props.promotionDiscountAmount
+        : props.totalPrice + props.orderDiscountAmount + props.promotionDiscountAmount + props.voucherDiscountAmount
 );
+
+const voucherInput = ref('');
+
+watch(
+    () => props.appliedVoucher?.code,
+    (nextCode) => {
+        if (nextCode) {
+            voucherInput.value = '';
+        }
+    }
+);
+
+function submitVoucherCode() {
+    const trimmed = voucherInput.value.trim();
+    if (!trimmed) {
+        return;
+    }
+    emit('apply-voucher', trimmed);
+}
+
+function handleRemoveVoucher() {
+    voucherInput.value = '';
+    emit('remove-voucher');
+}
 
 const appliedPromoMap = computed(() => {
     const map = new Map();

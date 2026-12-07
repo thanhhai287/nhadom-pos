@@ -113,6 +113,11 @@
                 :applied-promotions="appliedPromotions"
                 :promotion-discount-amount="promotionDiscountAmount"
                 :gift-items="promotionGiftItems"
+                :applied-voucher="appliedVoucher"
+                :voucher-discount-amount="voucherDiscountAmount"
+                :is-voucher-below-min-order="isVoucherBelowMinOrder"
+                :is-applying-voucher="isApplyingVoucher"
+                :voucher-error="voucherError"
                 :total-quantity="totalQuantity"
                 :total-price="totalPrice"
                 :can-discount="canDiscount"
@@ -130,6 +135,8 @@
                 @update:order-note="orderNote = $event"
                 @update:order-discount="setOrderDiscount"
                 @toggle-promotion="togglePromotionSelection"
+                @apply-voucher="handleApplyVoucher"
+                @remove-voucher="handleRemoveVoucher"
                 @open-checkout="openCheckout"
                 @copy-receipt="captureAndSave"
                 @close-mobile="isMobileCartOpen = false"
@@ -177,6 +184,8 @@
             :promotion-discount-amount="promotionDiscountAmount"
             :applied-promotions="appliedPromotions"
             :gift-items="promotionGiftItems"
+            :applied-voucher="appliedVoucher"
+            :voucher-discount-amount="voucherDiscountAmount"
             :total-price="totalPrice"
             :payments="paymentRows"
             :quick-cash-suggestions="quickCashSuggestions"
@@ -325,6 +334,7 @@ import {
     fetchPosPromotions,
     openPosCashShift,
     submitPosCheckout,
+    validatePosVoucher,
 } from './api';
 import CameraScannerModal from './components/CameraScannerModal.vue';
 import CartPanel from './components/CartPanel.vue';
@@ -368,6 +378,10 @@ const props = defineProps({
         type: String,
         default: '',
     },
+    voucher_validate_url: {
+        type: String,
+        default: '',
+    },
     customers_url: {
         type: String,
         default: '',
@@ -393,6 +407,10 @@ const props = defineProps({
         default: '',
     },
     promotionsUrl: {
+        type: String,
+        default: '',
+    },
+    voucherValidateUrl: {
         type: String,
         default: '',
     },
@@ -458,6 +476,9 @@ const resolvedProductsUrl = computed(() => props.productsUrl || props.products_u
 const resolvedCategoriesUrl = computed(() => props.categoriesUrl || props.categories_url || '/app/pos/categories');
 const resolvedPriceListsUrl = computed(() => props.priceListsUrl || props.price_lists_url || '/app/pos/price-lists');
 const resolvedPromotionsUrl = computed(() => props.promotionsUrl || props.promotions_url || '/app/pos/promotions');
+const resolvedVoucherValidateUrl = computed(
+    () => props.voucherValidateUrl || props.voucher_validate_url || '/app/pos/vouchers/validate'
+);
 const resolvedCustomersUrl = computed(() => props.customersUrl || props.customers_url || '/app/pos/customers');
 const resolvedProvincesUrl = computed(
     () => props.provincesUrl || props.provinces_url || '/app/pos/locations/provinces'
@@ -512,6 +533,9 @@ const {
     appliedPromotions,
     promotionDiscountAmount,
     promotionGiftItems,
+    appliedVoucher,
+    voucherDiscountAmount,
+    isVoucherBelowMinOrder,
     hasInvalidDiscount,
     totalPrice,
     totalQuantity,
@@ -539,6 +563,9 @@ const {
     setCatalogProductsForPromotions,
     togglePromotionSelection,
     buildPromotionIdsPayload,
+    setAppliedVoucher,
+    clearAppliedVoucher,
+    buildVoucherCodePayload,
     setCustomer,
     resetCustomerToWalkIn,
     ensureClientUuid,
@@ -568,6 +595,8 @@ let nextPaymentRowId = 2;
 const sellOnCredit = ref(false);
 const isSubmitting = ref(false);
 const checkoutError = ref('');
+const isApplyingVoucher = ref(false);
+const voucherError = ref('');
 const completedSale = ref(null);
 const copyFeedback = ref('');
 const isPollingWebhook = ref(false);
@@ -668,6 +697,7 @@ function handleSwitchTab(tabId) {
     switchTab(tabId);
     isShowCheckout.value = false;
     checkoutError.value = '';
+    voucherError.value = '';
 }
 
 function handleRequestCloseTab(tabId) {
@@ -797,6 +827,44 @@ function handleChangeItemUnit({ item, unitId }) {
 
 function handleUpdateNote({ item, note }) {
     updateNote(item, note);
+}
+
+async function handleApplyVoucher(rawCode) {
+    const clean = String(rawCode || '').trim();
+    if (!clean || isApplyingVoucher.value) {
+        return;
+    }
+
+    isApplyingVoucher.value = true;
+    voucherError.value = '';
+
+    try {
+        const payableBeforeVoucher = Math.max(
+            0,
+            itemsSubtotal.value - orderDiscountAmount.value - promotionDiscountAmount.value
+        );
+        const result = await validatePosVoucher(
+            {
+                code: clean,
+                order_subtotal: itemsSubtotal.value,
+                payable_after_promotions: payableBeforeVoucher,
+                customer_id: customer.value?.id ? Number(customer.value.id) : 1,
+            },
+            resolvedVoucherValidateUrl.value
+        );
+
+        setAppliedVoucher(result);
+        pushToast(`Đã áp dụng mã giảm giá "${result.code}"!`, 'info');
+    } catch (err) {
+        voucherError.value = extractApiError(err, 'Mã giảm giá không hợp lệ hoặc không đủ điều kiện.');
+    } finally {
+        isApplyingVoucher.value = false;
+    }
+}
+
+function handleRemoveVoucher() {
+    clearAppliedVoucher();
+    voucherError.value = '';
 }
 
 function handleUpdateItemDiscount({ item, discount }) {
@@ -1169,6 +1237,7 @@ async function submitSale() {
     const notePayload = orderNote.value && orderNote.value.trim() !== '' ? orderNote.value.trim() : null;
     const orderDiscountPayload = buildOrderDiscountPayload(canDiscount.value);
     const promotionIdsPayload = buildPromotionIdsPayload();
+    const voucherCodePayload = buildVoucherCodePayload();
 
     const payload = {
         items: buildCheckoutItemsPayload(canDiscount.value),
@@ -1186,6 +1255,9 @@ async function submitSale() {
     }
     if (promotionIdsPayload !== null) {
         payload.promotion_ids = promotionIdsPayload;
+    }
+    if (voucherCodePayload) {
+        payload.voucher_code = voucherCodePayload;
     }
 
     try {
@@ -1253,6 +1325,7 @@ async function submitSale() {
             .catch(() => {});
 
         clearTabAfterCheckout(checkoutTabId);
+        voucherError.value = '';
 
         if (currentShift.value) {
             refreshShiftState();

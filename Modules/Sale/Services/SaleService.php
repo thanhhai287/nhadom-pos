@@ -24,6 +24,8 @@ use Modules\Sale\Entities\Sale;
 use Modules\Sale\Entities\SaleDetails;
 use Modules\Sale\Entities\SalePayment;
 use Modules\Sale\Entities\SalePromotion;
+use Modules\Sale\Entities\Voucher;
+use Modules\Sale\Entities\VoucherUsage;
 use Modules\Setting\Entities\Setting;
 
 class SaleService
@@ -434,6 +436,7 @@ class SaleService
                 $promotionService = app(PromotionService::class);
                 $promotionEngine = app(PromotionEngine::class);
                 $builtPromos = $promotionService->buildDefinitionsFromModels($lockedPromotions);
+                $evaluatedAt = CarbonImmutable::now();
 
                 $promoEval = $promotionEngine->evaluate(
                     cartLines: $engineCartLines,
@@ -442,7 +445,7 @@ class SaleService
                         'customer_group_id' => $customer->customer_group_id ? (int) $customer->customer_group_id : null,
                         'is_walk_in' => (int) $customer->id === 1,
                     ],
-                    evaluatedAt: CarbonImmutable::now(),
+                    evaluatedAt: $evaluatedAt,
                     promotionDefinitions: $builtPromos['definitions'],
                     selectedPromotionIds: $requestedPromotionIds,
                     giftMarketPrices: $builtPromos['gift_prices'],
@@ -461,6 +464,68 @@ class SaleService
                             'promotions' => $promoErrors,
                         ]);
                     }
+                }
+
+                // T26: Lock and validate Voucher via PromotionEngine inside transaction
+                $rawVoucherCode = isset($data['voucher_code']) ? trim((string) $data['voucher_code']) : '';
+                /** @var Voucher|null $lockedVoucher */
+                $lockedVoucher = null;
+                $voucherDiscountVnd = 0;
+
+                if ($rawVoucherCode !== '') {
+                    if (!Schema::hasTable('vouchers')) {
+                        throw ValidationException::withMessages([
+                            'voucher_code' => ['Hệ thống mã giảm giá chưa được kích hoạt.'],
+                        ]);
+                    }
+
+                    $normalizedVoucherCode = \Illuminate\Support\Str::upper($rawVoucherCode);
+                    $lockedVoucher = Voucher::query()
+                        ->where('code', $normalizedVoucherCode)
+                        ->lockForUpdate()
+                        ->first();
+
+                    if ($lockedVoucher === null) {
+                        throw ValidationException::withMessages([
+                            'voucher_code' => [sprintf('Mã giảm giá "%s" không tồn tại.', $normalizedVoucherCode)],
+                        ]);
+                    }
+
+                    $isWalkInCustomer = (int) $customer->id === 1;
+                    $customerVoucherUses = (!$isWalkInCustomer && Schema::hasTable('voucher_usages'))
+                        ? (int) VoucherUsage::query()
+                            ->where('voucher_id', $lockedVoucher->id)
+                            ->where('customer_id', $customer->id)
+                            ->lockForUpdate()
+                            ->count()
+                        : 0;
+
+                    $payableAfterPromosForVoucher = $lockedVoucher->is_stackable
+                        ? max(0, $remainingBeforePromosVnd - (int) ($promoEval['total_discount_amount'] ?? 0))
+                        : $remainingBeforePromosVnd;
+
+                    $voucherEval = $promotionEngine->evaluateVoucher(
+                        voucherDefinition: app(VoucherService::class)->toEngineDefinition($lockedVoucher),
+                        orderSubtotalVnd: $itemsSubtotalVnd,
+                        payableAfterPromotionsVnd: $payableAfterPromosForVoucher,
+                        evaluatedAt: $evaluatedAt,
+                        customerUsedCount: $customerVoucherUses,
+                        isWalkInCustomer: $isWalkInCustomer
+                    );
+
+                    if (!$voucherEval['valid']) {
+                        throw ValidationException::withMessages([
+                            'voucher_code' => [$voucherEval['message'] ?? 'Mã giảm giá không đủ điều kiện áp dụng.'],
+                        ]);
+                    }
+
+                    if (!$lockedVoucher->is_stackable) {
+                        $promoEval['applied_promotions'] = [];
+                        $promoEval['gift_items'] = [];
+                        $promoEval['total_discount_amount'] = 0;
+                    }
+
+                    $voucherDiscountVnd = min($payableAfterPromosForVoucher, (int) $voucherEval['discount_amount']);
                 }
 
                 // Append buy_x_get_y free gift lines (unit_price = 0, sub_total = 0, still deducts stock!)
@@ -636,8 +701,10 @@ class SaleService
                 }
 
                 $promoDiscountVnd = (int) ($promoEval['total_discount_amount'] ?? 0);
-                $orderDiscountVnd = min($itemsSubtotalVnd, $baseOrderDiscountVnd + $promoDiscountVnd);
-                $orderDiscountPercentage = $promoDiscountVnd > 0 ? 0 : $baseOrderDiscountPercentage;
+                $orderDiscountVnd = min($itemsSubtotalVnd, $baseOrderDiscountVnd + $promoDiscountVnd + $voucherDiscountVnd);
+                $orderDiscountPercentage = ($promoDiscountVnd > 0 || $voucherDiscountVnd > 0)
+                    ? 0
+                    : $baseOrderDiscountPercentage;
 
                 $totalVnd = max(0, $itemsSubtotalVnd - $orderDiscountVnd);
 
@@ -789,7 +856,8 @@ class SaleService
 
                 $hasAnyOrderOrLineDiscount = ($orderDiscountVnd > 0)
                     || ($manualLineDiscountTotalVnd > 0)
-                    || !empty($promoEval['applied_promotions']);
+                    || !empty($promoEval['applied_promotions'])
+                    || ($lockedVoucher !== null);
                 $pointsEarned = $loyaltyService->calculateEarnedPoints(
                     totalVnd: $totalVnd,
                     pointsRedeemedAmountVnd: $pointsPaymentVnd,
@@ -861,6 +929,41 @@ class SaleService
                             'meta' => $appliedPromo['meta'] ?? null,
                         ]);
                     }
+                }
+
+                if ($lockedVoucher !== null) {
+                    if (
+                        $lockedVoucher->usage_limit_total !== null &&
+                        (int) $lockedVoucher->used_count >= (int) $lockedVoucher->usage_limit_total
+                    ) {
+                        throw ValidationException::withMessages([
+                            'voucher_code' => ['Mã giảm giá đã hết lượt sử dụng.'],
+                        ]);
+                    }
+
+                    $lockedVoucher->increment('used_count');
+
+                    VoucherUsage::create([
+                        'voucher_id' => $lockedVoucher->id,
+                        'sale_id' => $sale->id,
+                        'customer_id' => (int) $customer->id === 1 ? null : $customer->id,
+                        'discount_amount' => $voucherDiscountVnd * 100,
+                        'used_at' => $nowFormatted,
+                    ]);
+
+                    SalePromotion::create([
+                        'sale_id' => $sale->id,
+                        'promotion_id' => null,
+                        'voucher_id' => $lockedVoucher->id,
+                        'name' => sprintf('Voucher %s (%s)', $lockedVoucher->code, $lockedVoucher->name),
+                        'type' => 'voucher',
+                        'discount_amount' => $voucherDiscountVnd * 100,
+                        'meta' => [
+                            'code' => $lockedVoucher->code,
+                            'discount_type' => $lockedVoucher->discount_type,
+                            'discount_value' => (int) round($lockedVoucher->discount_value),
+                        ],
+                    ]);
                 }
 
                 foreach ($preparedLines as $line) {

@@ -14,6 +14,7 @@ Route::group(['middleware' => 'auth'], function () {
     Route::get('/app/pos/categories', 'PosCatalogController@categories')->name('app.pos.categories');
     Route::get('/app/pos/price-lists', 'PosCatalogController@priceLists')->name('app.pos.price-lists');
     Route::get('/app/pos/promotions', 'PosCatalogController@promotions')->name('app.pos.promotions');
+    Route::post('/app/pos/vouchers/validate', 'PosVoucherController@validateCode')->name('app.pos.vouchers.validate');
     Route::post('/app/pos/pricing/quote', 'PosCatalogController@quotePricing')->name('app.pos.pricing.quote');
     Route::post('/app/pos/checkout', 'PosCheckoutController@store')->name('app.pos.checkout');
     Route::get('/app/pos/payment-status/{paymentRef}', 'BankWebhookController@paymentStatus')->name('app.pos.payment-status');
@@ -29,6 +30,15 @@ Route::group(['middleware' => 'auth'], function () {
     Route::match(['put', 'patch'], '/promotions/{promotion}', 'PromotionController@update')->name('promotions.update');
     Route::patch('/promotions/{promotion}/toggle', 'PromotionController@toggle')->name('promotions.toggle');
     Route::delete('/promotions/{promotion}', 'PromotionController@destroy')->name('promotions.destroy');
+
+    // Vouchers Management, Bulk Generation & Excel Export (T26)
+    Route::get('/vouchers', 'VoucherController@index')->name('vouchers.index');
+    Route::post('/vouchers', 'VoucherController@store')->name('vouchers.store');
+    Route::post('/vouchers/bulk', 'VoucherController@generateBulk')->name('vouchers.bulk');
+    Route::get('/vouchers/export', 'VoucherController@export')->name('vouchers.export');
+    Route::match(['put', 'patch'], '/vouchers/{voucher}', 'VoucherController@update')->name('vouchers.update');
+    Route::patch('/vouchers/{voucher}/toggle', 'VoucherController@toggle')->name('vouchers.toggle');
+    Route::delete('/vouchers/{voucher}', 'VoucherController@destroy')->name('vouchers.destroy');
 
     // Cash Shifts Management & Handover Slips
     Route::get('/cash-shifts', 'CashShiftController@index')->name('cash-shifts.index');
