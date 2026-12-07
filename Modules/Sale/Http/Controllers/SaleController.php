@@ -21,8 +21,8 @@ class SaleController extends Controller
 
     public function index(SalesDataTable $dataTable) {
         abort_if(Gate::denies('access_sales'), 403);
-        $start_date = request()->start_date ?  Carbon::parse(request()->start_date)->startOfDay()->format('Y-m-d')  : Carbon::now('Asia/Ho_Chi_Minh')->startOfDay()->format('Y-m-d');
-        $end_date = request()->end_date ? Carbon::parse(request()->end_date)->endOfDay()->format('Y-m-d') : Carbon::now('Asia/Ho_Chi_Minh')->format('Y-m-d');
+        $start_date = request()->start_date ?  Carbon::parse(request()->start_date)->startOfDay()->format('Y-m-d')  : now()->startOfDay()->format('Y-m-d');
+        $end_date = request()->end_date ? Carbon::parse(request()->end_date)->endOfDay()->format('Y-m-d') : now()->format('Y-m-d');
         return $dataTable->render('sale::index', compact(['start_date', 'end_date']));
     }
 
@@ -240,7 +240,7 @@ class SaleController extends Controller
             $data_request = $request->json()->all()[0];
             if ($data_request != null) {
                 $sale = Sale::create([
-                    'date' => Carbon::now('Asia/Ho_Chi_Minh')->format('Y-m-d H:i:s'),
+                    'date' => now()->format('Y-m-d H:i:s'),
                     'customer_id' => 1,
                     'customer_name' => Customer::findOrFail(1)->customer_name,
                     'tax_percentage' => 0,
@@ -254,8 +254,6 @@ class SaleController extends Controller
                     'tax_amount' => 0,
                     'status' => 'Completed',
                     'discount_amount' => 0,
-                     'created_at' => Carbon::now('Asia/Ho_Chi_Minh')->format('Y-m-d H:i:s'),
-                     'updated_at' => Carbon::now('Asia/Ho_Chi_Minh')->format('Y-m-d H:i:s'),
                 ]);
 
                 foreach ($data_request['shopItems'] as $cart_item) {
@@ -271,20 +269,16 @@ class SaleController extends Controller
                         'product_discount_amount' => 0 * 100,
                         'product_discount_type' => 'fixed',
                         'product_tax_amount' => 0 * 100,
-                        'created_at' => Carbon::now('Asia/Ho_Chi_Minh')->format('Y-m-d H:i:s'),
-                        'updated_at' => Carbon::now('Asia/Ho_Chi_Minh')->format('Y-m-d H:i:s'),
                     ]);
                 }
 
                 if ($sale->paid_amount > 0) {
                     SalePayment::create([
-                        'date' => Carbon::now('Asia/Ho_Chi_Minh')->format('Y-m-d H:i:s'),
+                        'date' => now()->format('Y-m-d H:i:s'),
                         'reference' => 'INV/'.$sale->reference,
                         'amount' => $sale->paid_amount,
                         'sale_id' => $sale->id,
                         'payment_method' => 'Cash',
-                        'created_at' => Carbon::now('Asia/Ho_Chi_Minh')->format('Y-m-d H:i:s'),
-                        'updated_at' => Carbon::now('Asia/Ho_Chi_Minh')->format('Y-m-d H:i:s'),
                     ]);
                 }
             }

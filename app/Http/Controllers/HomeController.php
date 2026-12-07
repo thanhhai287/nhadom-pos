@@ -34,7 +34,7 @@ class HomeController extends Controller
         $revenue = ($sales - $sale_returns) / 100;
         $profit = $revenue - $product_costs;
 
-        $sales_today = Sale::where('status', 'Completed')->whereDate('date', Carbon::now('Asia/Ho_Chi_Minh')->format('Y-m-d'))->get();
+        $sales_today = Sale::where('status', 'Completed')->whereDate('date', Carbon::now()->format('Y-m-d'))->get();
         $revenue_today = $sales_today->sum('total_amount') ;
         $revenue_today_cash = $sales_today->filter(function ($sale) {
             return $sale->payment_method == 'Cash';
@@ -44,8 +44,8 @@ class HomeController extends Controller
         })->sum('total_amount');
 
         $revenue_month = Sale::where('status', 'Completed')
-            ->whereMonth('date', Carbon::now('Asia/Ho_Chi_Minh')->format('m'))
-            ->whereYear('date', Carbon::now('Asia/Ho_Chi_Minh')->format('Y'))
+            ->whereMonth('date', Carbon::now()->format('m'))
+            ->whereYear('date', Carbon::now()->format('Y'))
             ->sum('total_amount') / 100;
 
         $product_costs_month = 0;
@@ -63,11 +63,11 @@ class HomeController extends Controller
 
         $statistics_day = collect(DB::select('WITH sales_temp AS (SELECT * FROM sale_details WHERE created_at >= ? and created_at <= ?)
 	SELECT p.product_name,  IFNULL(SUM(s.quantity), 0) as count, price FROM sales_temp s RIGHT JOIN products p on p.id = s.product_id GROUP BY p.product_name ORDER BY count DESC;'
-            , [Carbon::now('Asia/Ho_Chi_Minh')->startOfDay(), Carbon::now('Asia/Ho_Chi_Minh')->endOfDay()]));
+            , [Carbon::now()->startOfDay(), Carbon::now()->endOfDay()]));
 
         $statistics_month = collect(DB::select('WITH sales_temp AS (SELECT * FROM sale_details WHERE created_at >= ? and created_at <= ?)
 	SELECT p.product_name,  IFNULL(SUM(s.quantity), 0) as count FROM sales_temp s RIGHT JOIN products p on p.id = s.product_id GROUP BY p.product_name ORDER BY count DESC;'
-            , [Carbon::now('Asia/Ho_Chi_Minh')->startOfMonth(), Carbon::now('Asia/Ho_Chi_Minh')->endOfMonth()]));
+            , [Carbon::now()->startOfMonth(), Carbon::now()->endOfMonth()]));
 
         return view('home', [
             'revenue'          => $revenue,
@@ -90,33 +90,33 @@ class HomeController extends Controller
     public function currentMonthChart(Request $request) {
         // Hàm được đổi lại thành Tổng quan trong hôm nay
         abort_if(!request()->ajax(), 404);
-        $today = Sale::where('status', 'Completed')->whereDate('date', Carbon::now('Asia/Ho_Chi_Minh')->format('Y-m-d'))->get();
-        $morning =  $today->where('created_at',">=", Carbon::now('Asia/Ho_Chi_Minh')->startOfDay()->format('Y-m-d H:i:s'))
-                                ->where('created_at',"<", Carbon::createFromTime(12, 0, 0, 'Asia/Ho_Chi_Minh')->format('Y-m-d H:i:s'))
+        $today = Sale::where('status', 'Completed')->whereDate('date', Carbon::now()->format('Y-m-d'))->get();
+        $morning =  $today->where('created_at',">=", Carbon::now()->startOfDay()->format('Y-m-d H:i:s'))
+                                ->where('created_at',"<", Carbon::createFromTime(12, 0, 0)->format('Y-m-d H:i:s'))
                                 ->sum('total_amount');
-        $afternoon =  $today->where('created_at',">=", Carbon::createFromTime(12, 0, 0, 'Asia/Ho_Chi_Minh')->format('Y-m-d H:i:s'))
-                                    ->where('created_at',"<", Carbon::createFromTime(17, 0, 0, 'Asia/Ho_Chi_Minh')->format('Y-m-d H:i:s'))
+        $afternoon =  $today->where('created_at',">=", Carbon::createFromTime(12, 0, 0)->format('Y-m-d H:i:s'))
+                                    ->where('created_at',"<", Carbon::createFromTime(17, 0, 0)->format('Y-m-d H:i:s'))
                                     ->sum('total_amount');
-        $night =  $today->where('created_at',">=", Carbon::createFromTime(17, 0, 0, 'Asia/Ho_Chi_Minh')->format('Y-m-d H:i:s'))
-                                ->where('created_at',"<=", Carbon::now('Asia/Ho_Chi_Minh')->endOfDay()->format('Y-m-d H:i:s'))
+        $night =  $today->where('created_at',">=", Carbon::createFromTime(17, 0, 0)->format('Y-m-d H:i:s'))
+                                ->where('created_at',"<=", Carbon::now()->endOfDay()->format('Y-m-d H:i:s'))
                                 ->sum('total_amount');
 
-        $month = $request->month != null ? $request->month : Carbon::now('Asia/Ho_Chi_Minh')->format('m');
-        $year = $request->month != null ? $request->year : Carbon::now('Asia/Ho_Chi_Minh')->format('Y');
+        $month = $request->month != null ? $request->month : Carbon::now()->format('m');
+        $year = $request->month != null ? $request->year : Carbon::now()->format('Y');
 
         $currentMonth = Sale::where('status', 'Completed')->whereMonth('date', $month)
                 ->whereYear('date', $year)->get();
         $morningMonth = $currentMonth->filter(function ($sale) {
-            return Carbon::parse($sale->created_at)->format('H:i:s') >= Carbon::now('Asia/Ho_Chi_Minh')->startOfDay()->format('H:i:s')
-            and Carbon::parse($sale->created_at)->format('H:i:s') < Carbon::createFromTime(12, 0, 0, 'Asia/Ho_Chi_Minh')->format('H:i:s');
+            return Carbon::parse($sale->created_at)->format('H:i:s') >= Carbon::now()->startOfDay()->format('H:i:s')
+            and Carbon::parse($sale->created_at)->format('H:i:s') < Carbon::createFromTime(12, 0, 0)->format('H:i:s');
         })->sum('total_amount');
         $afternoonMonth = $currentMonth->filter(function ($sale) {
-            return Carbon::parse($sale->created_at)->format('H:i:s') >= Carbon::createFromTime(12, 0, 0, 'Asia/Ho_Chi_Minh')->format('H:i:s')
-                and Carbon::parse($sale->created_at)->format('H:i:s') < Carbon::createFromTime(17, 0, 0, 'Asia/Ho_Chi_Minh')->format('H:i:s');
+            return Carbon::parse($sale->created_at)->format('H:i:s') >= Carbon::createFromTime(12, 0, 0)->format('H:i:s')
+                and Carbon::parse($sale->created_at)->format('H:i:s') < Carbon::createFromTime(17, 0, 0)->format('H:i:s');
         })->sum('total_amount');
         $nightMonth = $currentMonth->filter(function ($sale) {
-            return Carbon::parse($sale->created_at)->format('H:i:s') >= Carbon::createFromTime(17, 0, 0, 'Asia/Ho_Chi_Minh')->format('H:i:s')
-                and Carbon::parse($sale->created_at)->format('H:i:s') <= Carbon::createFromTime(23, 59, 59, 'Asia/Ho_Chi_Minh')->format('H:i:s');
+            return Carbon::parse($sale->created_at)->format('H:i:s') >= Carbon::createFromTime(17, 0, 0)->format('H:i:s')
+                and Carbon::parse($sale->created_at)->format('H:i:s') <= Carbon::createFromTime(23, 59, 59)->format('H:i:s');
         })->sum('total_amount');
         return response()->json([
             'morning'     => $morning,
@@ -143,7 +143,7 @@ class HomeController extends Controller
 
         $dates = collect();
         foreach (range(-11, 0) as $i) {
-            $date = Carbon::now('Asia/Ho_Chi_Minh')->addMonths($i)->format('m-Y');
+            $date = Carbon::now()->addMonths($i)->format('m-Y');
             $dates->put($date, 0);
         }
 
@@ -223,9 +223,9 @@ class HomeController extends Controller
             $statistics = collect(DB::select('WITH sales_temp AS (SELECT * FROM sale_details where year(created_at) = ?),
 	sales_count_temp AS (SELECT IFNULL(month(s.created_at), 0) as now, IFNULL(SUM(s.quantity), 0) as count FROM sales_temp s RIGHT JOIN products p on p.id = s.product_id GROUP BY now ORDER BY count DESC)
 	SELECT now as statistic_day, SUM(count) as count FROM sales_count_temp GROUP BY statistic_day;'
-                , [Carbon::now('Asia/Ho_Chi_Minh')->format('Y')]));
+                , [Carbon::now()->format('Y')]));
             $query = collect(DB::select('WITH sales_temp AS (SELECT * FROM sales where year(date) = ?)
-        select month(date) as date, SUM(total_amount) AS count, payment_method from sales_temp group by month(date), payment_method order by date asc;', [Carbon::now('Asia/Ho_Chi_Minh')->format('Y')]));
+        select month(date) as date, SUM(total_amount) AS count, payment_method from sales_temp group by month(date), payment_method order by date asc;', [Carbon::now()->format('Y')]));
         } else if ($picker_value == 'Yearly') {
             $statistics = collect(DB::select('WITH sales_temp AS (SELECT * FROM sale_details),
 	sales_count_temp AS (SELECT IFNULL(year(s.created_at), 0) as now,  IFNULL(SUM(s.quantity), 0) as count FROM sales_temp s RIGHT JOIN products p on p.id = s.product_id GROUP BY now ORDER BY count DESC)
@@ -233,8 +233,8 @@ class HomeController extends Controller
             $query = collect(DB::select('WITH sales_temp AS (SELECT * FROM sales)
         select year(date) as date, SUM(total_amount) AS count, payment_method from sales_temp group by year(date), payment_method order by date asc;'));
         } else if ($picker_value == 'Daily_Month') {
-            if (!$request->year) $request->year =  Carbon::now('Asia/Ho_Chi_Minh')->format('Y');
-            if (!$request->month) $request->month =  Carbon::now('Asia/Ho_Chi_Minh')->format('m');
+            if (!$request->year) $request->year =  Carbon::now()->format('Y');
+            if (!$request->month) $request->month =  Carbon::now()->format('m');
             $statistics = collect(DB::select('	WITH sales_temp AS (SELECT * FROM sale_details where month(created_at) = ? and year(created_at) = ?),
 	sales_count_temp AS (SELECT IFNULL(date(s.created_at), 0)  as now,  IFNULL(SUM(s.quantity), 0) as count FROM sales_temp s RIGHT JOIN products p on p.id = s.product_id GROUP BY now ORDER BY count DESC)
 	SELECT now as statistic_day, SUM(count) as count FROM sales_count_temp GROUP BY statistic_day;'
@@ -245,9 +245,9 @@ class HomeController extends Controller
             $statistics = collect(DB::select('	WITH sales_temp AS (SELECT * FROM sale_details where month(created_at) = ? and year(created_at) = ?),
 	sales_count_temp AS (SELECT IFNULL(date(s.created_at), 0) as now,  IFNULL(SUM(s.quantity), 0) as count FROM sales_temp s RIGHT JOIN products p on p.id = s.product_id GROUP BY now ORDER BY count DESC)
 	SELECT now as statistic_day, SUM(count) as count FROM sales_count_temp GROUP BY statistic_day;'
-                , [Carbon::now('Asia/Ho_Chi_Minh')->format('m'), Carbon::now('Asia/Ho_Chi_Minh')->format('Y')]));
+                , [Carbon::now()->format('m'), Carbon::now()->format('Y')]));
             $query = collect(DB::select('WITH sales_temp AS (SELECT * FROM sales where month(date) = ? and year(date) = ?)
-        select date, SUM(total_amount) AS count, payment_method from sales_temp group by date, payment_method order by date asc;', [Carbon::now('Asia/Ho_Chi_Minh')->format('m'), Carbon::now('Asia/Ho_Chi_Minh')->format('Y')]));
+        select date, SUM(total_amount) AS count, payment_method from sales_temp group by date, payment_method order by date asc;', [Carbon::now()->format('m'), Carbon::now()->format('Y')]));
         }
 
 
@@ -266,7 +266,7 @@ class HomeController extends Controller
     public function purchasesChartData() {
         $dates = collect();
         foreach (range(-6, 0) as $i) {
-            $date = Carbon::now('Asia/Ho_Chi_Minh')->addDays($i)->format('d-m-y');
+            $date = Carbon::now()->addDays($i)->format('d-m-y');
             $dates->put($date, 0);
         }
 

@@ -80,7 +80,7 @@
                         </div>
                         <div>
                             <div class="text-value text-warning">{{ format_currency($revenue_month) }}</div>
-                            <div class="text-muted text-uppercase font-weight-bold small">Tổng doanh thu trong tháng {{ \Carbon\Carbon::now('Asia/Ho_Chi_Minh')->format('m-Y') }}</div>
+                            <div class="text-muted text-uppercase font-weight-bold small">Tổng doanh thu trong tháng {{ now()->format('m-Y') }}</div>
                         </div>
                     </div>
                 </div>
@@ -93,7 +93,7 @@
                         </div>
                         <div>
                             <div class="text-value text-info">{{ format_currency($profit_month) }}</div>
-                            <div class="text-muted text-uppercase font-weight-bold small">Lợi nhuận trong tháng {{ \Carbon\Carbon::now('Asia/Ho_Chi_Minh')->format('m-Y') }}</div>
+                            <div class="text-muted text-uppercase font-weight-bold small">Lợi nhuận trong tháng {{ now()->format('m-Y') }}</div>
                         </div>
                     </div>
                 </div>
@@ -109,9 +109,9 @@
                         <div class="mr-3 align-content-center text-center align-self-center"> Doanh thu</div>
                        <div>
                            <select class="form-control" name="revenue" id="revenue" required>
-                               <option value="Daily">Theo ngày trong tháng {{ \Carbon\Carbon::now('Asia/Ho_Chi_Minh')->format('m-Y') }}</option>
+                               <option value="Daily">Theo ngày trong tháng {{ now()->format('m-Y') }}</option>
                                <option value="Monthly">Theo tháng trong năm
-                                   {{ \Carbon\Carbon::now('Asia/Ho_Chi_Minh')->format('Y') }}
+                                   {{ now()->format('Y') }}
                                </option>
                                <option value="Yearly">Theo năm </option>
                            </select>
@@ -195,7 +195,7 @@
                 <div class="col-lg-6 col-md-6 col-sm 12" style="padding-right: 0">
                     <div class="card border-0 shadow-sm h-100">
                         <div class="card-header">
-                            Tổng ly bán được trong tháng {{ \Carbon\Carbon::now('Asia/Ho_Chi_Minh')->format('m-Y') }}: <span class="text-danger font-weight-bold">{{$total_statistics_month}}</span>
+                            Tổng ly bán được trong tháng {{ now()->format('m-Y') }}: <span class="text-danger font-weight-bold">{{$total_statistics_month}}</span>
                         </div>
                         <div class="card-body p-0 align-items-center shadow-sm d-flex flex-column justify-content-start flex-wrap">
                             <div class="row" style="width: 100%">

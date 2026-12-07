@@ -39,8 +39,8 @@ class SalesDataTable extends DataTable
     }
 
     public function query(Sale $model) {
-        $start_date = request()->start_date ?  Carbon::parse(request()->start_date)->startOfDay()->format('Y-m-d H:i:s')  : Carbon::now('Asia/Ho_Chi_Minh')->startOfDay()->format('Y-m-d H:i:s');
-        $end_date = request()->end_date ? Carbon::parse(request()->end_date)->endOfDay()->format('Y-m-d H:i:s') : Carbon::now('Asia/Ho_Chi_Minh')->format('Y-m-d H:i:s');
+        $start_date = request()->start_date ?  Carbon::parse(request()->start_date)->startOfDay()->format('Y-m-d H:i:s')  : now()->startOfDay()->format('Y-m-d H:i:s');
+        $end_date = request()->end_date ? Carbon::parse(request()->end_date)->endOfDay()->format('Y-m-d H:i:s') : now()->format('Y-m-d H:i:s');
 
         return $model->newQuery()->where('created_at', '>=', $start_date)
                                  ->where('created_at', '<=', $end_date)

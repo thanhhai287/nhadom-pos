@@ -9,7 +9,6 @@
     "Setting": true,
     "Sale": true,
     "Purchase": true,
-    "SaleReturn": true,
     "SalesReturn": true,
     "PurchasesReturn": true,
     "Quotation": true,
