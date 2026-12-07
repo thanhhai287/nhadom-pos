@@ -1,0 +1,52 @@
+services:
+  app:
+    build:
+      context: ./docker/php
+      dockerfile: Dockerfile
+    container_name: nhadom-pos-app
+    restart: unless-stopped
+    user: "1000:1000"
+    userns_mode: "keep-id"
+    environment:
+      HOME: /tmp
+      COMPOSER_HOME: /tmp/composer
+    working_dir: /var/www/html
+    volumes:
+      - .:/var/www/html:z
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web:
+    image: docker.io/library/nginx:1.27-alpine
+    container_name: nhadom-pos-web
+    restart: unless-stopped
+    ports:
+      - "${APP_PORT:-8000}:80"
+    volumes:
+      - .:/var/www/html:z,ro
+      - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf:z,ro
+    depends_on:
+      - app
+
+  db:
+    image: docker.io/library/mysql:8.0
+    container_name: nhadom-pos-db
+    restart: unless-stopped
+    ports:
+      - "${FORWARD_DB_PORT:-3306}:3306"
+    environment:
+      MYSQL_DATABASE: "${DB_DATABASE:-nhadom}"
+      MYSQL_ROOT_PASSWORD: "${DB_ROOT_PASSWORD:-secret}"
+      MYSQL_USER: "${DB_USERNAME:-nhadom}"
+      MYSQL_PASSWORD: "${DB_PASSWORD:-secret}"
+    volumes:
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-p${DB_ROOT_PASSWORD:-secret}", "-h", "localhost"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  db_data:
