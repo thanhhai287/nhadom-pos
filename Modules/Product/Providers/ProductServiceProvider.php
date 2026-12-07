@@ -4,6 +4,12 @@ namespace Modules\Product\Providers;
 
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Database\Eloquent\Factory;
+use Modules\Product\Entities\Category;
+use Modules\Product\Entities\Product;
+use Modules\Product\Observers\CategoryObserver;
+use Modules\Product\Observers\ProductObserver;
+use Modules\Sale\Services\PosCatalogService;
+use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 class ProductServiceProvider extends ServiceProvider
 {
@@ -28,6 +34,21 @@ class ProductServiceProvider extends ServiceProvider
         $this->registerConfig();
         $this->registerViews();
         $this->loadMigrationsFrom(module_path($this->moduleName, 'Database/Migrations'));
+
+        Product::observe(ProductObserver::class);
+        Category::observe(CategoryObserver::class);
+
+        Media::saved(static function (Media $media): void {
+            if ($media->model_type === Product::class) {
+                PosCatalogService::clearProductsCache();
+            }
+        });
+
+        Media::deleted(static function (Media $media): void {
+            if ($media->model_type === Product::class) {
+                PosCatalogService::clearProductsCache();
+            }
+        });
     }
 
     /**

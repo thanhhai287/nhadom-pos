@@ -23,25 +23,13 @@ class ProductList extends Component
     public $category_id;
     public $limit = 9;
 
-    public function mount($categories) {
+    public function mount($categories = []) {
         $this->categories = $categories;
         $this->category_id = '';
     }
 
     public function render() {
-        $products = Product::all();
-        foreach ($products as $product) {
-            $product->image = $product->getFirstMediaUrl('images');
-            $product->product_price_old = $product->product_price;
-            $product->product_price = $product->getEffectivePrice();
-        }
-
-        return view('livewire.pos.product-list', [
-
-            'products' =>$products,
-            'categories' => Category::all()
-//            ->paginate($this->limit)
-        ]);
+        return view('livewire.pos.product-list');
     }
 
     public function categoryChanged($category_id) {

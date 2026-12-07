@@ -257,8 +257,14 @@
                                                 :class="[categoryId === 0 ? 'active' : '']"
                                                 v-on:click="selectedCategory(null)"
                                             >Tất cả</a>
+                                            <template v-if="isLoadingCatalog">
+                                                <div v-for="n in 4" :key="'cat-skel-' + n" class="w-100 px-3 py-2">
+                                                    <div class="pos-skeleton" style="height: 22px; width: 80%; border-radius: 4px;"></div>
+                                                </div>
+                                            </template>
                                             <a
-                                                v-for="category in categories"
+                                                v-else
+                                                v-for="category in categoriesList"
                                                 :key="category.id"
                                                 style="width: 100%; padding-left: 20px; border: 0; cursor: pointer;"
                                                 class="nav-item nav-link text-dark"
@@ -275,7 +281,28 @@
                             class="col-xl-7 col-lg-6 col-md-6 col-sm-6 col-6"
                             style="height: 100%; overflow: auto; -ms-overflow-style: none; scrollbar-width: none; padding: 0!important;"
                         >
-                            <div class="row" style="padding-top: 20px; margin: 0;">
+                            <div v-if="catalogError" class="alert alert-danger m-3 d-flex justify-content-between align-items-center">
+                                <span>{{ catalogError }}</span>
+                                <button type="button" class="btn btn-sm btn-outline-danger" v-on:click="loadCatalog">Tải lại</button>
+                            </div>
+
+                            <div v-if="isLoadingCatalog" class="row" style="padding-top: 20px; margin: 0;">
+                                <div
+                                    v-for="n in 12"
+                                    :key="'prod-skel-desktop-' + n"
+                                    class="col-lg-3 col-md-4 col-xl-2 col-sm-6 col-6 mb-3"
+                                >
+                                    <div class="card border-0 shadow-sm" style="height: 140px; max-width: 155px;">
+                                        <div class="pos-skeleton" style="height: 80px; width: 100%;"></div>
+                                        <div class="card-body p-2">
+                                            <div class="pos-skeleton mx-auto mb-1" style="height: 14px; width: 85%; border-radius: 4px;"></div>
+                                            <div class="pos-skeleton mx-auto" style="height: 12px; width: 55%; border-radius: 4px;"></div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div v-else class="row" style="padding-top: 20px; margin: 0;">
                                 <div
                                     v-for="product in products_list"
                                     :key="product.id"
@@ -444,7 +471,7 @@
                                                 v-on:click="selectedCategory(null)"
                                             >Tất cả</a>
                                             <a
-                                                v-for="category in categories"
+                                                v-for="category in categoriesList"
                                                 :key="category.id"
                                                 style="align-self: center; min-width: 100px; border-radius: 5px; margin: 0 0 0 10px; background-color: #ffffff; height: 100%; cursor: pointer;"
                                                 class="nav-item nav-link text-dark"
@@ -462,7 +489,24 @@
                             style="overflow: auto; -ms-overflow-style: none; scrollbar-width: none; padding: 0!important;"
                             :style="{ height: shopItems.length > 0 ? (isMini ? '75%' : '80%') : (isMini ? '90%' : '92%') }"
                         >
-                            <div class="row" style="padding-top: 5px; margin: 0;">
+                            <div v-if="catalogError" class="alert alert-danger m-2 d-flex justify-content-between align-items-center">
+                                <span>{{ catalogError }}</span>
+                                <button type="button" class="btn btn-sm btn-outline-danger" v-on:click="loadCatalog">Tải lại</button>
+                            </div>
+
+                            <div v-if="isLoadingCatalog" class="row" style="padding-top: 5px; margin: 0;">
+                                <div v-for="n in 9" :key="'prod-skel-mobile-' + n" class="col-4 mb-2" style="padding: 0 5px;">
+                                    <div class="card border-0 shadow-sm" style="height: 140px; max-width: 155px;">
+                                        <div class="pos-skeleton" style="height: 80px; width: 100%;"></div>
+                                        <div class="card-body p-2">
+                                            <div class="pos-skeleton mx-auto mb-1" style="height: 14px; width: 85%; border-radius: 4px;"></div>
+                                            <div class="pos-skeleton mx-auto" style="height: 12px; width: 55%; border-radius: 4px;"></div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div v-else class="row" style="padding-top: 5px; margin: 0;">
                                 <div
                                     v-for="product in products_list"
                                     :key="product.id"
@@ -610,11 +654,15 @@ export const useMedia = (query) => {
 };
 
 export default {
-    props: ['products', 'categories', 'sale_store'],
+    props: ['products_url', 'categories_url', 'sale_store'],
     data() {
         return {
             shopItems: [],
-            products_list: Array.isArray(this.products) ? [...this.products] : [],
+            allProducts: [],
+            products_list: [],
+            categoriesList: [],
+            isLoadingCatalog: true,
+            catalogError: '',
             isShowCheckout: false,
             paid: 0,
             paymentMethod: 'Cash',
@@ -632,6 +680,7 @@ export default {
     },
     mounted() {
         this.restoreCartFromStorage();
+        this.loadCatalog();
         window.addEventListener('keydown', this.handleGlobalKeydown);
     },
     beforeUnmount() {
@@ -768,15 +817,70 @@ export default {
         formatPrice(value) {
             return `${vndFormatter.format(Math.round(Number(value) || 0))} ₫`;
         },
-        selectedCategory(category) {
-            const sourceProducts = Array.isArray(this.products) ? this.products : [];
-            if (category != null) {
-                this.categoryId = category.id;
-                this.products_list = sourceProducts.filter((product) => product.category_id === category.id);
-            } else {
-                this.categoryId = 0;
-                this.products_list = [...sourceProducts];
+        async loadCatalog() {
+            this.isLoadingCatalog = true;
+            this.catalogError = '';
+
+            try {
+                const [productsRes, categoriesRes] = await Promise.all([
+                    fetch(this.products_url || '/app/pos/products', {
+                        credentials: 'same-origin',
+                        headers: { Accept: 'application/json' },
+                    }),
+                    fetch(this.categories_url || '/app/pos/categories', {
+                        credentials: 'same-origin',
+                        headers: { Accept: 'application/json' },
+                    }),
+                ]);
+
+                if (!productsRes.ok || !categoriesRes.ok) {
+                    throw new Error('HTTP error loading catalog');
+                }
+
+                const productsPayload = await productsRes.json();
+                const categoriesPayload = await categoriesRes.json();
+
+                const rawProducts = Array.isArray(productsPayload)
+                    ? productsPayload
+                    : (productsPayload.data || []);
+                const rawCategories = Array.isArray(categoriesPayload)
+                    ? categoriesPayload
+                    : (categoriesPayload.data || []);
+
+                this.allProducts = rawProducts.map((item) => ({
+                    id: item.id,
+                    product_name: item.product_name,
+                    product_code: item.product_code,
+                    barcode: item.barcode,
+                    category_id: item.category_id,
+                    product_price_old: item.price,
+                    product_price: item.effective_price,
+                    quantity: item.quantity,
+                    unit: item.unit,
+                    image: item.image_url,
+                    product_is_discount: item.product_is_discount || 0,
+                    product_discount_percentage: item.product_discount_percentage || 0,
+                    product_discount_amount: item.product_discount_amount || 0,
+                }));
+
+                this.categoriesList = rawCategories;
+                this.applyCategoryFilter();
+            } catch (error) {
+                this.catalogError = 'Không thể tải danh sách sản phẩm. Vui lòng kiểm tra kết nối mạng và thử lại.';
+            } finally {
+                this.isLoadingCatalog = false;
             }
+        },
+        applyCategoryFilter() {
+            if (this.categoryId && this.categoryId !== 0) {
+                this.products_list = this.allProducts.filter((product) => product.category_id === this.categoryId);
+            } else {
+                this.products_list = [...this.allProducts];
+            }
+        },
+        selectedCategory(category) {
+            this.categoryId = category != null ? category.id : 0;
+            this.applyCategoryFilter();
         },
         removeItem(item) {
             const index = this.shopItems.indexOf(item);
@@ -906,6 +1010,14 @@ export default {
                         items: itemsSnapshot,
                         quantity: quantitySnapshot,
                     };
+
+                    for (const sold of itemsSnapshot) {
+                        const found = this.allProducts.find((p) => p.id === sold.id);
+                        if (found && typeof found.quantity === 'number') {
+                            found.quantity -= sold.quantity;
+                        }
+                    }
+                    this.applyCategoryFilter();
 
                     this.shopItems = [];
                     localStorage.removeItem(CART_STORAGE_KEY);
@@ -1038,5 +1150,20 @@ export default {
 .nav-item.nav-link.text-dark.active {
     border: 1px solid #5959ff !important;
     font-weight: 600;
+}
+
+@keyframes posSkeletonPulse {
+    0% {
+        background-position: 200% 0;
+    }
+    100% {
+        background-position: -200% 0;
+    }
+}
+
+.pos-skeleton {
+    background: linear-gradient(90deg, #eceff1 25%, #f8f9fa 50%, #eceff1 75%);
+    background-size: 200% 100%;
+    animation: posSkeletonPulse 1.4s ease-in-out infinite;
 }
 </style>

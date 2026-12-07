@@ -16,6 +16,8 @@ Route::group(['middleware' => 'auth'], function () {
     //POS
     Route::get('/app/pos', 'PosController@index')->name('app.pos.index');
     Route::post('/app/pos', 'PosController@store')->name('app.pos.store');
+    Route::get('/app/pos/products', 'PosCatalogController@products')->name('app.pos.products');
+    Route::get('/app/pos/categories', 'PosCatalogController@categories')->name('app.pos.categories');
     Route::post('/app/pos/checkout', 'PosCheckoutController@store')->name('app.pos.checkout');
     //Generate PDF
     Route::get('/sales/pdf/{id}', function ($id) {

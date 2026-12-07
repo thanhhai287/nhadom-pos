@@ -1,0 +1,86 @@
+<?php
+
+namespace Modules\Sale\Services;
+
+use Illuminate\Support\Facades\Cache;
+use Modules\Product\Entities\Category;
+use Modules\Product\Entities\Product;
+
+class PosCatalogService
+{
+    public const PRODUCTS_CACHE_KEY = 'pos.catalog.products.v1';
+    public const CATEGORIES_CACHE_KEY = 'pos.catalog.categories.v1';
+    public const CACHE_TTL_SECONDS = 300; // 5 minutes
+
+    /**
+     * Return cached POS products list formatted for the POS frontend.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function getProducts(): array
+    {
+        return Cache::remember(self::PRODUCTS_CACHE_KEY, self::CACHE_TTL_SECONDS, function () {
+            $products = Product::with('media')
+                ->orderBy('product_name')
+                ->get();
+
+            return $products->map(static function (Product $product): array {
+                $basePrice = (int) round($product->product_price);
+                $effectivePrice = $product->getEffectivePrice();
+
+                return [
+                    'id' => (int) $product->id,
+                    'product_name' => (string) $product->product_name,
+                    'product_code' => $product->product_code,
+                    'barcode' => $product->getAttribute('product_barcode') ?? $product->product_code,
+                    'category_id' => (int) $product->category_id,
+                    'price' => $basePrice,
+                    'effective_price' => $effectivePrice,
+                    'quantity' => (int) $product->product_quantity,
+                    'unit' => $product->product_unit,
+                    'image_url' => $product->getFirstMediaUrl('images'),
+                    'product_is_discount' => (int) ($product->product_is_discount ?? 0),
+                    'product_discount_percentage' => (int) ($product->product_discount_percentage ?? 0),
+                    'product_discount_amount' => (int) round($product->product_discount_amount ?? 0),
+                ];
+            })->values()->all();
+        });
+    }
+
+    /**
+     * Return cached POS categories list.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function getCategories(): array
+    {
+        return Cache::remember(self::CATEGORIES_CACHE_KEY, self::CACHE_TTL_SECONDS, function () {
+            return Category::query()
+                ->orderBy('category_name')
+                ->get(['id', 'category_code', 'category_name'])
+                ->map(static fn (Category $category): array => [
+                    'id' => (int) $category->id,
+                    'category_code' => (string) $category->category_code,
+                    'category_name' => (string) $category->category_name,
+                ])
+                ->values()
+                ->all();
+        });
+    }
+
+    public static function clearProductsCache(): void
+    {
+        Cache::forget(self::PRODUCTS_CACHE_KEY);
+    }
+
+    public static function clearCategoriesCache(): void
+    {
+        Cache::forget(self::CATEGORIES_CACHE_KEY);
+    }
+
+    public static function clearAllCache(): void
+    {
+        self::clearProductsCache();
+        self::clearCategoriesCache();
+    }
+}

@@ -27,8 +27,14 @@
             <div class="col-12">
                 @include('utils.alerts')
             </div>
-            <div class="col-lg-12" style="-ms-overflow-style: none;  scrollbar-width: none; padding: 0">
-                <livewire:pos.product-list :categories="$product_categories"/>
+            <div class="col-lg-12" style="-ms-overflow-style: none; scrollbar-width: none; padding: 0; height: 100%;">
+                <div id="app" style="margin-left: 0px; height: 100%;">
+                    <pos
+                        products_url="{{ route('app.pos.products', [], false) }}"
+                        categories_url="{{ route('app.pos.categories', [], false) }}"
+                        sale_store="{{ route('app.pos.checkout', [], false) }}"
+                    ></pos>
+                </div>
             </div>
 {{--            <div class="col-lg-4" style="overflow: auto">--}}
 {{--                <livewire:pos.checkout :cart-instance="'sale'" :customers="$customers"/>--}}
