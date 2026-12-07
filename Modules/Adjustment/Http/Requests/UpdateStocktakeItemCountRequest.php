@@ -1,0 +1,31 @@
+<?php
+
+namespace Modules\Adjustment\Http\Requests;
+
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\Gate;
+
+class UpdateStocktakeItemCountRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return Gate::any(['create_stocktakes', 'approve_stocktakes']);
+    }
+
+    public function rules(): array
+    {
+        return [
+            'counted_quantity' => ['required', 'integer', 'min:0'],
+            'note' => ['nullable', 'string', 'max:255'],
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'counted_quantity.required' => 'Vui lòng nhập số lượng đếm thực tế.',
+            'counted_quantity.integer' => 'Số lượng đếm thực tế phải là số nguyên.',
+            'counted_quantity.min' => 'Số lượng đếm thực tế không được nhỏ hơn 0.',
+        ];
+    }
+}

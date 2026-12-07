@@ -42,6 +42,12 @@ class PermissionsTableSeeder extends Seeder
             'show_adjustments',
             'edit_adjustments',
             'delete_adjustments',
+            //Stocktakes & Write-offs (T19)
+            'access_stocktakes',
+            'create_stocktakes',
+            'approve_stocktakes',
+            'access_write_offs',
+            'create_write_offs',
             //Quotaions
             'access_quotations',
             'create_quotations',

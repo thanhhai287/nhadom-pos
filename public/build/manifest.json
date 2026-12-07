@@ -5,10 +5,11 @@
     "isDynamicEntry": true
   },
   "resources/js/app.js": {
-    "file": "assets/app-VEOogu28.js",
+    "file": "assets/app-BuGb0_57.js",
     "src": "resources/js/app.js",
     "isEntry": true,
     "dynamicImports": [
+      "node_modules/@zxing/browser/esm/index.js",
       "node_modules/@zxing/browser/esm/index.js"
     ]
   },

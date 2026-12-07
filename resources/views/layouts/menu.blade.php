@@ -51,27 +51,43 @@
 </li>
 @endcan
 
-{{--@can('access_adjustments')--}}
-{{--    <li class="c-sidebar-nav-item c-sidebar-nav-dropdown {{ request()->routeIs('adjustments.*') ? 'c-show' : '' }}">--}}
-{{--        <a class="c-sidebar-nav-link c-sidebar-nav-dropdown-toggle" href="#">--}}
-{{--            <i class="c-sidebar-nav-icon bi bi-clipboard-check" style="line-height: 1;"></i> Stock Adjustments--}}
-{{--        </a>--}}
-{{--        <ul class="c-sidebar-nav-dropdown-items">--}}
-{{--            @can('create_adjustments')--}}
-{{--                <li class="c-sidebar-nav-item">--}}
-{{--                    <a class="c-sidebar-nav-link {{ request()->routeIs('adjustments.create') ? 'c-active' : '' }}" href="{{ route('adjustments.create') }}">--}}
-{{--                        <i class="c-sidebar-nav-icon bi bi-journal-plus" style="line-height: 1;"></i> Create Adjustment--}}
-{{--                    </a>--}}
-{{--                </li>--}}
-{{--            @endcan--}}
-{{--            <li class="c-sidebar-nav-item">--}}
-{{--                <a class="c-sidebar-nav-link {{ request()->routeIs('adjustments.index') ? 'c-active' : '' }}" href="{{ route('adjustments.index') }}">--}}
-{{--                    <i class="c-sidebar-nav-icon bi bi-journals" style="line-height: 1;"></i> All Adjustments--}}
-{{--                </a>--}}
-{{--            </li>--}}
-{{--        </ul>--}}
-{{--    </li>--}}
-{{--@endcan--}}
+@canany(['access_stocktakes', 'access_write_offs', 'access_adjustments', 'access_products'])
+    <li class="c-sidebar-nav-item c-sidebar-nav-dropdown {{ request()->routeIs('stocktakes.*') || request()->routeIs('write-offs.*') || request()->routeIs('adjustments.*') || request()->routeIs('products.stock-card*') ? 'c-show' : '' }}">
+        <a class="c-sidebar-nav-link c-sidebar-nav-dropdown-toggle" href="#">
+            <i class="c-sidebar-nav-icon bi bi-clipboard-check" style="line-height: 1;"></i> Kho hàng
+        </a>
+        <ul class="c-sidebar-nav-dropdown-items">
+            @can('access_stocktakes')
+                <li class="c-sidebar-nav-item">
+                    <a class="c-sidebar-nav-link {{ request()->routeIs('stocktakes.*') ? 'c-active' : '' }}" href="{{ route('stocktakes.index') }}">
+                        <i class="c-sidebar-nav-icon bi bi-upc-scan" style="line-height: 1;"></i> Kiểm kho
+                    </a>
+                </li>
+            @endcan
+            @can('access_write_offs')
+                <li class="c-sidebar-nav-item">
+                    <a class="c-sidebar-nav-link {{ request()->routeIs('write-offs.*') ? 'c-active' : '' }}" href="{{ route('write-offs.index') }}">
+                        <i class="c-sidebar-nav-icon bi bi-trash" style="line-height: 1;"></i> Xuất hủy
+                    </a>
+                </li>
+            @endcan
+            @can('access_adjustments')
+                <li class="c-sidebar-nav-item">
+                    <a class="c-sidebar-nav-link {{ request()->routeIs('adjustments.*') ? 'c-active' : '' }}" href="{{ route('adjustments.index') }}">
+                        <i class="c-sidebar-nav-icon bi bi-sliders" style="line-height: 1;"></i> Điều chỉnh kho
+                    </a>
+                </li>
+            @endcan
+            @can('access_products')
+                <li class="c-sidebar-nav-item">
+                    <a class="c-sidebar-nav-link {{ request()->routeIs('products.stock-card*') ? 'c-active' : '' }}" href="{{ route('products.stock-card.index') }}">
+                        <i class="c-sidebar-nav-icon bi bi-card-list" style="line-height: 1;"></i> Thẻ kho
+                    </a>
+                </li>
+            @endcan
+        </ul>
+    </li>
+@endcanany
 {{--
 @can('access_quotations')
     <li class="c-sidebar-nav-item c-sidebar-nav-dropdown {{ request()->routeIs('quotations.*') ? 'c-show' : '' }}">
