@@ -29,6 +29,17 @@
                                 <label class="font-weight-bold" for="category_name">Tên phân loại <span class="text-danger">*</span></label>
                                 <input class="form-control" type="text" name="category_name" required value="{{ $category->category_name }}">
                             </div>
+                            <div class="form-group">
+                                <label class="font-weight-bold" for="tax_industry_group_id">Nhóm ngành thuế</label>
+                                <select class="form-control" name="tax_industry_group_id" id="tax_industry_group_id">
+                                    <option value="">-- Theo nhóm mặc định của cửa hàng --</option>
+                                    @foreach($taxIndustryGroups ?? [] as $tg)
+                                        <option value="{{ $tg->id }}" {{ (int) old('tax_industry_group_id', $category->tax_industry_group_id) === (int) $tg->id ? 'selected' : '' }}>
+                                            {{ $tg->display_label }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                            </div>
                             <div class="form-group text-right">
                                 <button type="submit" class="btn btn-primary">Cập nhật</button>
                             </div>

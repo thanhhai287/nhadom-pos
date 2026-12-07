@@ -90,6 +90,9 @@ class ProductController extends Controller
         if (array_key_exists('product_barcode', $payload) && trim((string) $payload['product_barcode']) === '') {
             $payload['product_barcode'] = null;
         }
+        if (array_key_exists('tax_industry_group_id', $payload) && ($payload['tax_industry_group_id'] === '' || $payload['tax_industry_group_id'] === null)) {
+            $payload['tax_industry_group_id'] = null;
+        }
         if (!isset($payload['product_unit']) || trim((string) $payload['product_unit']) === '') {
             $payload['product_unit'] = 'Cái';
         }
@@ -206,6 +209,9 @@ class ProductController extends Controller
         }
         if (array_key_exists('product_barcode', $productUpdate) && trim((string) $productUpdate['product_barcode']) === '') {
             $productUpdate['product_barcode'] = null;
+        }
+        if (array_key_exists('tax_industry_group_id', $productUpdate) && ($productUpdate['tax_industry_group_id'] === '' || $productUpdate['tax_industry_group_id'] === null)) {
+            $productUpdate['tax_industry_group_id'] = null;
         }
         if (!isset($productUpdate['product_is_discount'])) {
             $productUpdate['product_is_discount'] = 0;

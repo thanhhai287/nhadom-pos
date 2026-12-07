@@ -18,6 +18,8 @@ class DashboardService
 
     public const CACHE_KEYS = [
         'dashboard:summary:profit',
+        'dashboard:summary:profit_no_stats',
+        'dashboard:summary:stats_only',
         'dashboard:summary:no_profit',
         'dashboard:chart:7:profit',
         'dashboard:chart:7:no_profit',
@@ -36,16 +38,22 @@ class DashboardService
     }
 
     /**
-     * Get cached dashboard summary data (60s TTL), strictly isolated by cost/profit visibility permission.
+     * Get cached dashboard summary data (60s TTL), strictly isolated by cost/profit & total-stats visibility permissions.
      *
      * @return array<string, mixed>
      */
-    public function getSummary(bool $canViewProfit): array
+    public function getSummary(bool $canViewProfit, ?bool $canViewTotalStats = null): array
     {
-        $cacheKey = $canViewProfit ? 'dashboard:summary:profit' : 'dashboard:summary:no_profit';
+        $effectiveTotalStats = $canViewTotalStats ?? $canViewProfit;
+        $cacheKey = match (true) {
+            $canViewProfit && $effectiveTotalStats => 'dashboard:summary:profit',
+            $canViewProfit && !$effectiveTotalStats => 'dashboard:summary:profit_no_stats',
+            !$canViewProfit && $effectiveTotalStats => 'dashboard:summary:stats_only',
+            default => 'dashboard:summary:no_profit',
+        };
 
-        return Cache::remember($cacheKey, self::CACHE_TTL_SECONDS, function () use ($canViewProfit): array {
-            return $this->buildSummary($canViewProfit);
+        return Cache::remember($cacheKey, self::CACHE_TTL_SECONDS, function () use ($canViewProfit, $effectiveTotalStats): array {
+            return $this->buildSummary($canViewProfit, null, $effectiveTotalStats);
         });
     }
 
@@ -70,9 +78,10 @@ class DashboardService
      *
      * @return array<string, mixed>
      */
-    public function buildSummary(bool $canViewProfit, ?Carbon $referenceTime = null): array
+    public function buildSummary(bool $canViewProfit, ?Carbon $referenceTime = null, ?bool $canViewTotalStats = null): array
     {
         $now = $referenceTime ? $referenceTime->copy() : now();
+        $effectiveTotalStats = $canViewTotalStats ?? $canViewProfit;
 
         $todayStart = $now->copy()->startOfDay();
         $todayEnd = $now->copy()->endOfDay();
@@ -142,16 +151,127 @@ class DashboardService
         $topCustomers = $this->queryTopCustomersInPeriod($monthStart, $monthEnd, 10);
         $attention = $this->queryAttentionAlerts($now);
 
+        $taxThresholdWidget = $effectiveTotalStats
+            ? $this->computeTaxRevenueThresholdWidget($now)
+            : null;
+
+        if ($taxThresholdWidget !== null) {
+            $attention['tax_threshold'] = [
+                'active' => in_array($taxThresholdWidget['level'], ['warning', 'danger'], true),
+                'level' => $taxThresholdWidget['level'],
+                'percent' => $taxThresholdWidget['percent'],
+                'formatted_percent' => $taxThresholdWidget['formatted_percent'],
+                'ytd_net_revenue' => $taxThresholdWidget['ytd_net_revenue'],
+                'threshold_amount' => $taxThresholdWidget['threshold_amount'],
+                'url' => $taxThresholdWidget['report_url'],
+            ];
+        }
+
         return [
             'can_view_profit' => $canViewProfit,
+            'can_view_total_stats' => $effectiveTotalStats,
             'generated_at' => $now->format('d/m/Y H:i:s'),
             'month_label' => $now->format('m/Y'),
             'today_cards' => $todayCards,
+            'tax_threshold_widget' => $taxThresholdWidget,
             'top_products' => $topProducts,
             'top_customers' => $topCustomers,
             'attention' => $attention,
             'low_stock_count' => $attention['stock']['low_stock_count'],
             'out_of_stock_count' => $attention['stock']['out_of_stock_count'],
+        ];
+    }
+
+    /**
+     * Compute YTD net revenue progress against user-configured tax_revenue_threshold (T30).
+     * Returns null when threshold is not configured or <= 0.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function computeTaxRevenueThresholdWidget(Carbon $now): ?array
+    {
+        if (!Schema::hasTable('settings') || !Schema::hasColumn('settings', 'tax_revenue_threshold')) {
+            return null;
+        }
+
+        $setting = Setting::without(['currency'])->first();
+        if ($setting === null) {
+            return null;
+        }
+
+        $attrs = $setting->getAttributes();
+        $rawThresholdCents = isset($attrs['tax_revenue_threshold']) && $attrs['tax_revenue_threshold'] !== null
+            ? (int) $attrs['tax_revenue_threshold']
+            : 0;
+
+        $thresholdVnd = (int) round($rawThresholdCents / 100);
+        if ($thresholdVnd <= 0) {
+            return null;
+        }
+
+        $yearStart = $now->copy()->startOfYear()->startOfDay();
+        $yearEnd = $now->copy()->endOfYear()->endOfDay();
+
+        $salesCents = Schema::hasTable('sales')
+            ? (int) DB::table('sales')
+                ->where('status', 'Completed')
+                ->whereBetween('date', [$yearStart, $yearEnd])
+                ->sum('total_amount')
+            : 0;
+
+        $returnsCents = Schema::hasTable('sale_returns')
+            ? (int) DB::table('sale_returns')
+                ->where('status', 'Completed')
+                ->whereBetween('date', [$yearStart, $yearEnd])
+                ->sum('total_amount')
+            : 0;
+
+        $ytdNetRevenueVnd = (int) round(($salesCents - $returnsCents) / 100);
+
+        if ($ytdNetRevenueVnd >= $thresholdVnd) {
+            $level = 'danger';
+            $badgeClass = 'danger';
+            $barClass = 'bg-danger';
+            $statusLabel = 'Đã đạt / vượt ngưỡng cấu hình';
+        } elseif (($ytdNetRevenueVnd * 100) >= ($thresholdVnd * 80)) {
+            $level = 'warning';
+            $badgeClass = 'warning';
+            $barClass = 'bg-warning';
+            $statusLabel = 'Chạm mốc cảnh báo (>= 80% ngưỡng)';
+        } else {
+            $level = 'normal';
+            $badgeClass = 'success';
+            $barClass = 'bg-success';
+            $statusLabel = 'Trong ngưỡng theo dõi';
+        }
+
+        $rawPercent = ($ytdNetRevenueVnd / $thresholdVnd) * 100.0;
+        $percentRounded = round($rawPercent, 1);
+        $progressWidth = min(100.0, max(0.0, $percentRounded));
+
+        $absPercent = abs($percentRounded);
+        $formattedPercent = (abs($absPercent - round($absPercent)) < 0.001
+            ? number_format((int) round($percentRounded), 0, ',', '.')
+            : number_format($percentRounded, 1, ',', '.')) . '%';
+
+        return [
+            'year' => (int) $now->format('Y'),
+            'ytd_net_revenue' => $ytdNetRevenueVnd,
+            'threshold_amount' => $thresholdVnd,
+            'remaining_amount' => max(0, $thresholdVnd - $ytdNetRevenueVnd),
+            'exceeded_amount' => max(0, $ytdNetRevenueVnd - $thresholdVnd),
+            'percent' => $percentRounded,
+            'formatted_percent' => $formattedPercent,
+            'progress_width' => $progressWidth,
+            'level' => $level,
+            'badge_class' => $badgeClass,
+            'bar_class' => $barClass,
+            'status_label' => $statusLabel,
+            'note' => !empty($attrs['tax_threshold_note']) ? (string) $attrs['tax_threshold_note'] : null,
+            'disclaimer' => 'Số liệu ước tính tham khảo theo cấu hình của cửa hàng',
+            'report_url' => \Illuminate\Support\Facades\Route::has('reports.tax-revenue')
+                ? route('reports.tax-revenue', ['year' => (int) $now->format('Y')])
+                : url('/reports/tax-revenue?year=' . (int) $now->format('Y')),
         ];
     }
 

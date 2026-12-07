@@ -24,6 +24,12 @@ Route::group(['middleware' => 'auth'], function () {
     Route::get('/reports/inventory-movement/export', 'ReportsController@exportInventoryMovement')
         ->name('reports.inventory-movement.export');
 
+    // Tax Revenue by Industry Group Report (T30)
+    Route::get('/reports/tax-revenue', 'ReportsController@taxRevenue')
+        ->name('reports.tax-revenue');
+    Route::get('/reports/tax-revenue/export', 'ReportsController@exportTaxRevenue')
+        ->name('reports.tax-revenue.export');
+
     // Legacy Report Routes (Gate-checked & redirected / Vietnameseized)
     Route::get('/profit-loss-report', 'ReportsController@profitLossReport')
         ->name('profit-loss-report.index');

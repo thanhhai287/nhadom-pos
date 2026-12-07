@@ -4,8 +4,10 @@ namespace Modules\Product\Entities;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Support\Facades\Schema;
 use Modules\Product\Notifications\NotifyQuantityAlert;
 use Modules\Product\Support\StockUnitFormatter;
+use Modules\Setting\Entities\TaxIndustryGroup;
 use Spatie\Activitylog\LogOptions;
 use Spatie\Activitylog\Traits\LogsActivity;
 use Spatie\MediaLibrary\HasMedia;
@@ -23,6 +25,50 @@ class Product extends Model implements HasMedia
 
     public function category() {
         return $this->belongsTo(Category::class, 'category_id', 'id');
+    }
+
+    public function taxIndustryGroup() {
+        return $this->belongsTo(TaxIndustryGroup::class, 'tax_industry_group_id', 'id');
+    }
+
+    /**
+     * Resolve effective tax industry group:
+     * 1. Product's explicit tax_industry_group_id
+     * 2. Category's tax_industry_group_id
+     * 3. Default TaxIndustryGroup (is_default = true)
+     */
+    public function resolveEffectiveTaxIndustryGroup(): ?TaxIndustryGroup
+    {
+        if (!empty($this->tax_industry_group_id)) {
+            $direct = $this->relationLoaded('taxIndustryGroup')
+                ? $this->taxIndustryGroup
+                : $this->taxIndustryGroup()->first();
+            if ($direct !== null) {
+                return $direct;
+            }
+        }
+
+        $category = $this->relationLoaded('category')
+            ? $this->category
+            : ($this->category_id ? $this->category()->first() : null);
+
+        if ($category !== null && !empty($category->tax_industry_group_id)) {
+            $inherited = $category->relationLoaded('taxIndustryGroup')
+                ? $category->taxIndustryGroup
+                : $category->taxIndustryGroup()->first();
+            if ($inherited !== null) {
+                return $inherited;
+            }
+        }
+
+        if (!Schema::hasTable('tax_industry_groups')) {
+            return null;
+        }
+
+        return TaxIndustryGroup::query()
+            ->where('is_default', true)
+            ->orderByDesc('is_active')
+            ->first();
     }
 
     public function stockMovements() {

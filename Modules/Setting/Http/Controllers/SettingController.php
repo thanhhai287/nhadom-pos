@@ -6,7 +6,9 @@ use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 use Modules\Setting\Entities\Setting;
+use Modules\Setting\Entities\TaxIndustryGroup;
 use Modules\Setting\Http\Requests\StoreSettingsRequest;
 use Modules\Setting\Http\Requests\StoreSmtpSettingsRequest;
 use Modules\Setting\Http\Requests\UpdateCashbookSettingsRequest;
@@ -14,7 +16,9 @@ use Modules\Setting\Http\Requests\UpdateCreditLimitSettingsRequest;
 use Modules\Setting\Http\Requests\UpdateLoyaltySettingsRequest;
 use Modules\Setting\Http\Requests\UpdatePosSettingsRequest;
 use Modules\Setting\Http\Requests\UpdateReceiptSettingsRequest;
+use Modules\Setting\Http\Requests\UpdateTaxSettingsRequest;
 use Modules\Setting\Http\Requests\UpdateVietQrSettingsRequest;
+use Modules\Setting\Services\TaxSettingService;
 use Modules\Setting\Support\VietQrBankCatalog;
 
 class SettingController extends Controller
@@ -30,8 +34,14 @@ class SettingController extends Controller
             ->where('is_active', true)
             ->orderBy('id')
             ->get();
+        $taxIndustryGroups = Schema::hasTable('tax_industry_groups')
+            ? TaxIndustryGroup::query()
+                ->orderByDesc('is_default')
+                ->orderBy('code')
+                ->get()
+            : collect();
 
-        return view('setting::index', compact('settings', 'vietqrBanks', 'cashAccounts'));
+        return view('setting::index', compact('settings', 'vietqrBanks', 'cashAccounts', 'taxIndustryGroups'));
     }
 
     public function update(StoreSettingsRequest $request)
@@ -203,6 +213,17 @@ class SettingController extends Controller
         cache()->forget('settings');
 
         toast('Đã cập nhật cài đặt tích điểm khách hàng thân thiết!', 'success');
+
+        return redirect()->route('settings.index');
+    }
+
+    public function updateTax(UpdateTaxSettingsRequest $request, TaxSettingService $taxSettingService)
+    {
+        abort_if(Gate::denies('access_settings'), 403);
+
+        $taxSettingService->updateTaxSettings($request->validated());
+
+        toast('Đã cập nhật thông tin thuế và ngưỡng cảnh báo doanh thu!', 'success');
 
         return redirect()->route('settings.index');
     }

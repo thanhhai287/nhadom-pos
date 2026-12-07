@@ -90,6 +90,36 @@
                                 </div>
                             </div>
 
+                            @php
+                                $productTaxGroups = \Illuminate\Support\Facades\Schema::hasTable('tax_industry_groups')
+                                    ? \Modules\Setting\Entities\TaxIndustryGroup::query()
+                                        ->where(function ($q) use ($product) {
+                                            $q->where('is_active', true);
+                                            if (!empty($product->tax_industry_group_id)) {
+                                                $q->orWhere('id', $product->tax_industry_group_id);
+                                            }
+                                        })
+                                        ->orderByDesc('is_default')
+                                        ->orderBy('code')
+                                        ->get()
+                                    : collect();
+                            @endphp
+                            <div class="form-row">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label for="tax_industry_group_id">Nhóm ngành thuế</label>
+                                        <select class="form-control" name="tax_industry_group_id" id="tax_industry_group_id">
+                                            <option value="">-- Kế thừa từ danh mục / nhóm mặc định --</option>
+                                            @foreach($productTaxGroups as $tg)
+                                                <option value="{{ $tg->id }}" {{ (int) old('tax_industry_group_id', $product->tax_industry_group_id) === (int) $tg->id ? 'selected' : '' }}>
+                                                    {{ $tg->display_label }}
+                                                </option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+
                             <div class="form-row">
                                 <div class="col-md-6">
                                     <div class="form-group custom-control custom-switch">

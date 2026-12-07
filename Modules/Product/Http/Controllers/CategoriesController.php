@@ -2,12 +2,14 @@
 
 namespace Modules\Product\Http\Controllers;
 
-use Illuminate\Contracts\Support\Renderable;
-use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Schema;
 use Modules\Product\Entities\Category;
 use Modules\Product\DataTables\ProductCategoriesDataTable;
+use Modules\Product\Http\Requests\StoreCategoryRequest;
+use Modules\Product\Http\Requests\UpdateCategoryRequest;
+use Modules\Setting\Entities\TaxIndustryGroup;
 
 class CategoriesController extends Controller
 {
@@ -20,20 +22,18 @@ class CategoriesController extends Controller
     }
 
 
-    public function store(Request $request) {
+    public function store(StoreCategoryRequest $request) {
         abort_if(Gate::denies('access_product_categories'), 403);
 
-        $request->validate([
-            'category_code' => 'required|unique:categories,category_code',
-            'category_name' => 'required'
-        ]);
+        $validated = $request->validated();
 
         Category::create([
-            'category_code' => $request->category_code,
-            'category_name' => $request->category_name,
+            'category_code' => $validated['category_code'],
+            'category_name' => $validated['category_name'],
+            'tax_industry_group_id' => $validated['tax_industry_group_id'] ?? null,
         ]);
 
-        toast('Product Category Created!', 'success');
+        toast('Đã tạo danh mục sản phẩm!', 'success');
 
         return redirect()->back();
     }
@@ -43,25 +43,35 @@ class CategoriesController extends Controller
         abort_if(Gate::denies('access_product_categories'), 403);
 
         $category = Category::findOrFail($id);
+        $taxIndustryGroups = Schema::hasTable('tax_industry_groups')
+            ? TaxIndustryGroup::query()
+                ->where(function ($q) use ($category) {
+                    $q->where('is_active', true);
+                    if (!empty($category->tax_industry_group_id)) {
+                        $q->orWhere('id', $category->tax_industry_group_id);
+                    }
+                })
+                ->orderByDesc('is_default')
+                ->orderBy('code')
+                ->get()
+            : collect();
 
-        return view('product::categories.edit', compact('category'));
+        return view('product::categories.edit', compact('category', 'taxIndustryGroups'));
     }
 
 
-    public function update(Request $request, $id) {
+    public function update(UpdateCategoryRequest $request, $id) {
         abort_if(Gate::denies('access_product_categories'), 403);
 
-        $request->validate([
-            'category_code' => 'required|unique:categories,category_code,' . $id,
-            'category_name' => 'required'
-        ]);
+        $validated = $request->validated();
 
         Category::findOrFail($id)->update([
-            'category_code' => $request->category_code,
-            'category_name' => $request->category_name,
+            'category_code' => $validated['category_code'],
+            'category_name' => $validated['category_name'],
+            'tax_industry_group_id' => $validated['tax_industry_group_id'] ?? null,
         ]);
 
-        toast('Product Category Updated!', 'info');
+        toast('Đã cập nhật danh mục sản phẩm!', 'info');
 
         return redirect()->route('product-categories.index');
     }

@@ -13,13 +13,16 @@ use Modules\Reports\Exports\EndOfDayReportExport;
 use Modules\Reports\Exports\InventoryMovementReportExport;
 use Modules\Reports\Exports\ProfitLossReportExport;
 use Modules\Reports\Exports\SalesReportExport;
+use Modules\Reports\Exports\TaxRevenueReportExport;
 use Modules\Reports\Services\ReportService;
+use Modules\Reports\Services\TaxRevenueReportService;
 use Modules\Sale\Entities\CashShift;
 
 class ReportsController extends Controller
 {
     public function __construct(
-        private readonly ReportService $reportService
+        private readonly ReportService $reportService,
+        private readonly TaxRevenueReportService $taxRevenueReportService
     ) {
     }
 
@@ -183,6 +186,41 @@ class ReportsController extends Controller
         );
 
         return Excel::download(new InventoryMovementReportExport($report), $filename);
+    }
+
+    public function taxRevenue(Request $request)
+    {
+        abort_if(Gate::denies('access_reports'), 403);
+
+        $report = $this->taxRevenueReportService->generate($request->only([
+            'year',
+            'period_type',
+            'period',
+        ]));
+
+        return view('reports::tax-revenue.index', [
+            'report' => $report,
+        ]);
+    }
+
+    public function exportTaxRevenue(Request $request)
+    {
+        abort_if(Gate::denies('access_reports'), 403);
+
+        $report = $this->taxRevenueReportService->generate($request->only([
+            'year',
+            'period_type',
+            'period',
+        ]));
+
+        $f = $report['filters'];
+        $periodSuffix = $f['period'] !== null
+            ? sprintf('%s-%02d', $f['period_type'], (int) $f['period'])
+            : $f['period_type'];
+
+        $filename = sprintf('bao-cao-doanh-thu-nhom-nganh-thue_%d_%s.xlsx', $f['year'], $periodSuffix);
+
+        return Excel::download(new TaxRevenueReportExport($report), $filename);
     }
 
     public function profitLossReport(Request $request)

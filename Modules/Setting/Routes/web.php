@@ -15,6 +15,12 @@ Route::group(['middleware' => 'auth'], function () {
     Route::patch('/settings/credit-limit', 'SettingController@updateCreditLimit')->name('settings.credit-limit.update');
     // Loyalty Points Settings (T24)
     Route::patch('/settings/loyalty', 'SettingController@updateLoyalty')->name('settings.loyalty.update');
+    // Tax & Revenue Threshold Settings + Tax Industry Groups (T30)
+    Route::patch('/settings/tax', 'SettingController@updateTax')->name('settings.tax.update');
+    Route::post('/settings/tax-industry-groups', 'TaxIndustryGroupController@store')->name('settings.tax-groups.store');
+    Route::match(['put', 'patch'], '/settings/tax-industry-groups/{taxIndustryGroup}', 'TaxIndustryGroupController@update')->name('settings.tax-groups.update');
+    Route::patch('/settings/tax-industry-groups/{taxIndustryGroup}/toggle', 'TaxIndustryGroupController@toggle')->name('settings.tax-groups.toggle');
+    Route::delete('/settings/tax-industry-groups/{taxIndustryGroup}', 'TaxIndustryGroupController@destroy')->name('settings.tax-groups.destroy');
     // General Settings
     Route::get('/settings', 'SettingController@index')->name('settings.index');
     Route::patch('/settings', 'SettingController@update')->name('settings.update');

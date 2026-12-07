@@ -23,4 +23,11 @@
             <i class="bi bi-boxes mr-1"></i> Báo cáo xuất nhập tồn
         </a>
     @endcanany
+
+    @can('access_reports')
+        <a href="{{ route('reports.tax-revenue') }}"
+           class="btn btn-sm mr-2 mb-2 {{ request()->routeIs('reports.tax-revenue*') ? 'btn-primary' : 'btn-outline-primary' }}">
+            <i class="bi bi-bar-chart-steps mr-1"></i> Doanh thu nhóm ngành thuế
+        </a>
+    @endcan
 </div>

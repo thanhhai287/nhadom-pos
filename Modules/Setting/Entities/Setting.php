@@ -36,7 +36,28 @@ class Setting extends Model
         return $value === null ? 1000 : ((int) $value) / 100;
     }
 
+    public const BUSINESS_TYPES = [
+        'household' => 'Hộ kinh doanh',
+        'individual' => 'Cá nhân kinh doanh',
+        'enterprise' => 'Doanh nghiệp',
+        'other' => 'Khác',
+    ];
+
+    public const TAX_METHODS = [
+        'declaration' => 'Phương pháp kê khai',
+        'presumptive' => 'Phương pháp khoán',
+        'per_occurrence' => 'Theo từng lần phát sinh',
+        'direct_revenue' => 'Tính trực tiếp trên doanh thu',
+        'vat_deduction' => 'Phương pháp khấu trừ thuế',
+        'other' => 'Khác',
+    ];
+
     public function getDefaultCreditLimitAmountAttribute($value): int|float|null
+    {
+        return $value === null ? null : ((int) $value) / 100;
+    }
+
+    public function getTaxRevenueThresholdAttribute($value): int|float|null
     {
         return $value === null ? null : ((int) $value) / 100;
     }

@@ -252,6 +252,13 @@
                     </a>
                 </li>
             @endcanany
+            @can('access_reports')
+                <li class="c-sidebar-nav-item">
+                    <a class="c-sidebar-nav-link {{ request()->routeIs('reports.tax-revenue*') ? 'c-active' : '' }}" href="{{ route('reports.tax-revenue') }}">
+                        <i class="c-sidebar-nav-icon bi bi-bar-chart-steps" style="line-height: 1;"></i> Doanh thu nhóm ngành thuế
+                    </a>
+                </li>
+            @endcan
         </ul>
     </li>
 @endif

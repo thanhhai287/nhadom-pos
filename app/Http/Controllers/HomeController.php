@@ -26,8 +26,9 @@ class HomeController extends Controller
     public function index()
     {
         $canViewProfit = Gate::allows('view_cost_and_profit');
+        $canViewTotalStats = Gate::allows('show_total_stats');
 
-        $summary = $this->dashboardService->getSummary($canViewProfit);
+        $summary = $this->dashboardService->getSummary($canViewProfit, $canViewTotalStats);
         $initialChart = $this->dashboardService->getChartData(7, $canViewProfit);
 
         return view('home', array_merge($summary, [

@@ -543,6 +543,259 @@
             </div>
 
             <div class="col-lg-12">
+                <div class="card" id="tax-settings-card">
+                    <div class="card-header bg-dark text-white d-flex flex-wrap justify-content-between align-items-center">
+                        <h5 class="mb-0">Thông tin thuế, Ngưỡng doanh thu &amp; Nhóm ngành thuế</h5>
+                        <span class="badge badge-warning text-dark">Số liệu ước tính tham khảo theo cấu hình của cửa hàng</span>
+                    </div>
+                    <div class="card-body">
+                        <div class="alert alert-light border mb-3">
+                            <i class="bi bi-info-circle text-primary mr-1"></i>
+                            <strong>Số liệu ước tính tham khảo theo cấu hình của cửa hàng.</strong>
+                            Các tỷ lệ % và ngưỡng cảnh báo dưới đây hoàn toàn do cửa hàng / kế toán tự thiết lập theo tình hình thực tế.
+                        </div>
+
+                        <form action="{{ route('settings.tax.update') }}" method="POST" class="mb-4">
+                            @csrf
+                            @method('patch')
+
+                            <div class="form-row">
+                                <div class="col-lg-3 col-md-6">
+                                    <div class="form-group">
+                                        <label for="tax_code" class="font-weight-bold">Mã số thuế (MST)</label>
+                                        <input
+                                            type="text"
+                                            class="form-control"
+                                            id="tax_code"
+                                            name="tax_code"
+                                            placeholder="VD: 0123456789 hoặc 0123456789-001"
+                                            value="{{ old('tax_code', $settings->tax_code) }}"
+                                        >
+                                        <small class="form-text text-muted">Định dạng 10 số hoặc 13 số có gạch ngang.</small>
+                                    </div>
+                                </div>
+
+                                <div class="col-lg-3 col-md-6">
+                                    <div class="form-group">
+                                        <label for="business_type" class="font-weight-bold">Loại hình kinh doanh</label>
+                                        <select name="business_type" id="business_type" class="form-control">
+                                            <option value="">-- Chưa chọn --</option>
+                                            @foreach(\Modules\Setting\Entities\Setting::BUSINESS_TYPES as $bKey => $bLabel)
+                                                <option value="{{ $bKey }}" {{ old('business_type', $settings->business_type) === $bKey ? 'selected' : '' }}>
+                                                    {{ $bLabel }}
+                                                </option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+                                </div>
+
+                                <div class="col-lg-3 col-md-6">
+                                    <div class="form-group">
+                                        <label for="tax_method" class="font-weight-bold">Phương pháp tính thuế</label>
+                                        <select name="tax_method" id="tax_method" class="form-control">
+                                            <option value="">-- Chưa chọn --</option>
+                                            @foreach(\Modules\Setting\Entities\Setting::TAX_METHODS as $mKey => $mLabel)
+                                                <option value="{{ $mKey }}" {{ old('tax_method', $settings->tax_method) === $mKey ? 'selected' : '' }}>
+                                                    {{ $mLabel }}
+                                                </option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+                                </div>
+
+                                <div class="col-lg-3 col-md-6">
+                                    <div class="form-group">
+                                        <label for="primary_industry" class="font-weight-bold">Ngành nghề kinh doanh chính</label>
+                                        <input
+                                            type="text"
+                                            class="form-control"
+                                            id="primary_industry"
+                                            name="primary_industry"
+                                            placeholder="VD: Bán lẻ hàng tạp hóa, đồ uống"
+                                            value="{{ old('primary_industry', $settings->primary_industry) }}"
+                                        >
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="form-row">
+                                <div class="col-lg-4 col-md-6">
+                                    <div class="form-group">
+                                        <label for="tax_revenue_threshold" class="font-weight-bold">Ngưỡng cảnh báo doanh thu năm (₫)</label>
+                                        <input
+                                            type="number"
+                                            min="0"
+                                            step="1"
+                                            class="form-control"
+                                            id="tax_revenue_threshold"
+                                            name="tax_revenue_threshold"
+                                            placeholder="Nhập mức doanh thu năm cần theo dõi (Để trống = tắt)"
+                                            value="{{ old('tax_revenue_threshold', $settings->tax_revenue_threshold !== null ? (int) round($settings->tax_revenue_threshold) : '') }}"
+                                        >
+                                        <small class="form-text text-muted">
+                                            Khi cấu hình &gt; 0, bảng điều khiển cảnh báo vàng ở mốc &gt;= 80% và cảnh báo đỏ ở mốc &gt;= 100%.
+                                        </small>
+                                    </div>
+                                </div>
+
+                                <div class="col-lg-8 col-md-6">
+                                    <div class="form-group">
+                                        <label for="tax_threshold_note" class="font-weight-bold">Ghi chú tham chiếu ngưỡng (do kế toán / chủ cửa hàng tự ghi)</label>
+                                        <input
+                                            type="text"
+                                            class="form-control"
+                                            id="tax_threshold_note"
+                                            name="tax_threshold_note"
+                                            placeholder="Nhập ghi chú nội bộ hoặc văn bản tham chiếu do kế toán cung cấp..."
+                                            value="{{ old('tax_threshold_note', $settings->tax_threshold_note) }}"
+                                        >
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="form-group mb-0">
+                                <button type="submit" class="btn btn-dark font-weight-bold">
+                                    <i class="bi bi-check2-circle"></i> Lưu thông tin thuế &amp; ngưỡng cảnh báo
+                                </button>
+                                @can('access_reports')
+                                    <a href="{{ route('reports.tax-revenue') }}" class="btn btn-outline-primary ml-2">
+                                        <i class="bi bi-bar-chart-steps"></i> Xem báo cáo doanh thu theo nhóm ngành thuế
+                                    </a>
+                                @endcan
+                            </div>
+                        </form>
+
+                        <hr>
+
+                        <h6 class="font-weight-bold mb-2">Danh mục nhóm ngành thuế &amp; tỷ lệ % cấu hình</h6>
+                        <p class="text-muted small mb-3">
+                            Thiết lập các nhóm ngành thuế để gắn cho Danh mục hoặc Sản phẩm. Sản phẩm để trống sẽ kế thừa từ Danh mục của nó, nếu vẫn trống sẽ dùng nhóm được đánh dấu <strong>Mặc định</strong>.
+                        </p>
+
+                        <form action="{{ route('settings.tax-groups.store') }}" method="POST" class="border rounded p-3 bg-light mb-3">
+                            @csrf
+                            <div class="form-row align-items-end">
+                                <div class="col-lg-2 col-md-4 mb-2">
+                                    <label class="small font-weight-bold mb-1">Mã nhóm <span class="text-danger">*</span></label>
+                                    <input type="text" name="code" class="form-control form-control-sm text-uppercase" placeholder="VD: NHOM_01" required>
+                                </div>
+                                <div class="col-lg-3 col-md-8 mb-2">
+                                    <label class="small font-weight-bold mb-1">Tên nhóm ngành <span class="text-danger">*</span></label>
+                                    <input type="text" name="name" class="form-control form-control-sm" placeholder="Tên nhóm ngành cấu hình" required>
+                                </div>
+                                <div class="col-lg-2 col-md-4 mb-2">
+                                    <label class="small font-weight-bold mb-1">% GTGT <span class="text-danger">*</span></label>
+                                    <input type="number" name="vat_rate" min="0" max="100" step="0.01" class="form-control form-control-sm" value="0" required>
+                                </div>
+                                <div class="col-lg-2 col-md-4 mb-2">
+                                    <label class="small font-weight-bold mb-1">% TNCN <span class="text-danger">*</span></label>
+                                    <input type="number" name="pit_rate" min="0" max="100" step="0.01" class="form-control form-control-sm" value="0" required>
+                                </div>
+                                <div class="col-lg-3 col-md-4 mb-2">
+                                    <label class="small font-weight-bold mb-1">Ghi chú</label>
+                                    <input type="text" name="note" class="form-control form-control-sm" placeholder="Ghi chú tùy chọn">
+                                </div>
+                            </div>
+                            <div class="d-flex flex-wrap justify-content-between align-items-center mt-1">
+                                <div class="d-flex align-items-center">
+                                    <input type="hidden" name="is_default" value="0">
+                                    <div class="custom-control custom-checkbox mr-3">
+                                        <input type="checkbox" class="custom-control-input" id="new_tax_group_default" name="is_default" value="1">
+                                        <label class="custom-control-label small font-weight-bold" for="new_tax_group_default">Đặt làm nhóm mặc định</label>
+                                    </div>
+                                    <input type="hidden" name="is_active" value="0">
+                                    <div class="custom-control custom-checkbox">
+                                        <input type="checkbox" class="custom-control-input" id="new_tax_group_active" name="is_active" value="1" checked>
+                                        <label class="custom-control-label small" for="new_tax_group_active">Đang kích hoạt</label>
+                                    </div>
+                                </div>
+                                <button type="submit" class="btn btn-sm btn-success font-weight-bold">
+                                    <i class="bi bi-plus-circle"></i> Thêm nhóm ngành thuế
+                                </button>
+                            </div>
+                        </form>
+
+                        <div class="table-responsive">
+                            <table class="table table-bordered table-sm mb-0">
+                                <thead class="thead-light">
+                                    <tr>
+                                        <th style="width: 120px;">Mã nhóm</th>
+                                        <th>Tên nhóm ngành</th>
+                                        <th style="width: 105px;" class="text-right">% GTGT</th>
+                                        <th style="width: 105px;" class="text-right">% TNCN</th>
+                                        <th style="width: 110px;" class="text-center">Mặc định</th>
+                                        <th style="width: 110px;" class="text-center">Trạng thái</th>
+                                        <th>Ghi chú</th>
+                                        <th style="width: 210px;" class="text-center">Thao tác</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @forelse($taxIndustryGroups ?? [] as $tGroup)
+                                        <tr>
+                                            <td>
+                                                <input type="text" name="code" form="tax-group-update-{{ $tGroup->id }}" class="form-control form-control-sm text-uppercase" value="{{ $tGroup->code }}" required>
+                                            </td>
+                                            <td>
+                                                <input type="text" name="name" form="tax-group-update-{{ $tGroup->id }}" class="form-control form-control-sm" value="{{ $tGroup->name }}" required>
+                                            </td>
+                                            <td>
+                                                <input type="number" name="vat_rate" form="tax-group-update-{{ $tGroup->id }}" min="0" max="100" step="0.01" class="form-control form-control-sm text-right" value="{{ $tGroup->vat_rate }}" required>
+                                            </td>
+                                            <td>
+                                                <input type="number" name="pit_rate" form="tax-group-update-{{ $tGroup->id }}" min="0" max="100" step="0.01" class="form-control form-control-sm text-right" value="{{ $tGroup->pit_rate }}" required>
+                                            </td>
+                                            <td class="text-center align-middle">
+                                                <input type="hidden" name="is_default" form="tax-group-update-{{ $tGroup->id }}" value="0">
+                                                <input type="checkbox" name="is_default" form="tax-group-update-{{ $tGroup->id }}" value="1" {{ $tGroup->is_default ? 'checked' : '' }} title="Nhóm mặc định">
+                                            </td>
+                                            <td class="text-center align-middle">
+                                                <input type="hidden" name="is_active" form="tax-group-update-{{ $tGroup->id }}" value="{{ $tGroup->is_active ? '1' : '0' }}">
+                                                <span class="badge badge-{{ $tGroup->is_active ? 'success' : 'secondary' }}">
+                                                    {{ $tGroup->is_active ? 'Đang bật' : 'Tạm ngưng' }}
+                                                </span>
+                                            </td>
+                                            <td>
+                                                <input type="text" name="note" form="tax-group-update-{{ $tGroup->id }}" class="form-control form-control-sm" value="{{ $tGroup->note }}">
+                                            </td>
+                                            <td class="text-center align-middle text-nowrap">
+                                                <form id="tax-group-update-{{ $tGroup->id }}" action="{{ route('settings.tax-groups.update', $tGroup->id) }}" method="POST" class="d-inline">
+                                                    @csrf
+                                                    @method('patch')
+                                                    <button type="submit" class="btn btn-sm btn-primary" title="Lưu cập nhật">
+                                                        <i class="bi bi-save"></i> Lưu
+                                                    </button>
+                                                </form>
+                                                <form action="{{ route('settings.tax-groups.toggle', $tGroup->id) }}" method="POST" class="d-inline">
+                                                    @csrf
+                                                    @method('patch')
+                                                    <button type="submit" class="btn btn-sm btn-outline-{{ $tGroup->is_active ? 'warning' : 'success' }}" title="{{ $tGroup->is_active ? 'Tạm ngưng' : 'Kích hoạt' }}">
+                                                        {{ $tGroup->is_active ? 'Tắt' : 'Bật' }}
+                                                    </button>
+                                                </form>
+                                                <form action="{{ route('settings.tax-groups.destroy', $tGroup->id) }}" method="POST" class="d-inline" onsubmit="return confirm('Xóa nhóm ngành thuế này? Các sản phẩm/danh mục đang gắn sẽ trở về kế thừa mặc định.');">
+                                                    @csrf
+                                                    @method('delete')
+                                                    <button type="submit" class="btn btn-sm btn-outline-danger" title="Xóa nhóm">
+                                                        <i class="bi bi-trash"></i>
+                                                    </button>
+                                                </form>
+                                            </td>
+                                        </tr>
+                                    @empty
+                                        <tr>
+                                            <td colspan="8" class="text-center text-muted py-3">
+                                                Chưa có nhóm ngành thuế nào được thiết lập. Hãy thêm nhóm ngành và tỷ lệ % cấu hình ở biểu mẫu phía trên.
+                                            </td>
+                                        </tr>
+                                    @endforelse
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-12">
                 @if (session()->has('settings_smtp_message'))
                     <div class="alert alert-warning alert-dismissible fade show" role="alert">
                         <div class="alert-body">

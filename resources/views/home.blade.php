@@ -51,6 +51,76 @@
             @endforeach
         </div>
 
+        @if(!empty($tax_threshold_widget) && ($can_view_total_stats ?? false))
+            <div class="card border-0 shadow-sm mb-3 {{ $tax_threshold_widget['level'] === 'danger' ? 'border-left border-danger' : ($tax_threshold_widget['level'] === 'warning' ? 'border-left border-warning' : '') }}"
+                 data-testid="tax-threshold-widget"
+                 data-threshold-level="{{ $tax_threshold_widget['level'] }}">
+                <div class="card-body py-3 px-3">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center mb-2">
+                        <div>
+                            <strong class="text-dark">
+                                <i class="bi bi-shield-check text-{{ $tax_threshold_widget['badge_class'] }} mr-1"></i>
+                                Theo dõi doanh thu thuần lũy kế năm {{ $tax_threshold_widget['year'] }}
+                            </strong>
+                            <span class="badge badge-{{ $tax_threshold_widget['badge_class'] }} ml-2 px-2 py-1"
+                                  data-testid="tax-threshold-badge">
+                                {{ $tax_threshold_widget['status_label'] }} ({{ $tax_threshold_widget['formatted_percent'] }})
+                            </span>
+                        </div>
+                        <div class="small text-muted mt-1 mt-sm-0">
+                            <span class="badge badge-light border text-muted mr-2">{{ $tax_threshold_widget['disclaimer'] }}</span>
+                            @can('access_reports')
+                                <a href="{{ $tax_threshold_widget['report_url'] }}" class="font-weight-bold">
+                                    Báo cáo theo nhóm ngành &rarr;
+                                </a>
+                            @endcan
+                        </div>
+                    </div>
+
+                    <div class="progress mb-2" style="height: 12px;">
+                        <div class="progress-bar {{ $tax_threshold_widget['bar_class'] }}"
+                             role="progressbar"
+                             style="width: {{ $tax_threshold_widget['progress_width'] }}%;"
+                             aria-valuenow="{{ $tax_threshold_widget['percent'] }}"
+                             aria-valuemin="0"
+                             aria-valuemax="100"
+                             data-testid="tax-threshold-progress-bar">
+                        </div>
+                    </div>
+
+                    <div class="d-flex flex-wrap justify-content-between align-items-center small">
+                        <div>
+                            Doanh thu thuần lũy kế:
+                            <strong class="text-dark" data-testid="tax-threshold-ytd">{{ format_currency($tax_threshold_widget['ytd_net_revenue']) }}</strong>
+                            / Ngưỡng cấu hình:
+                            <strong class="text-dark" data-testid="tax-threshold-limit">{{ format_currency($tax_threshold_widget['threshold_amount']) }}</strong>
+                        </div>
+                        <div>
+                            @if($tax_threshold_widget['level'] === 'danger')
+                                <span class="text-danger font-weight-bold">
+                                    Vượt ngưỡng cấu hình: +{{ format_currency($tax_threshold_widget['exceeded_amount']) }}
+                                </span>
+                            @elseif($tax_threshold_widget['level'] === 'warning')
+                                <span class="text-warning font-weight-bold">
+                                    Còn cách ngưỡng cấu hình: {{ format_currency($tax_threshold_widget['remaining_amount']) }}
+                                </span>
+                            @else
+                                <span class="text-muted">
+                                    Còn cách ngưỡng cấu hình: {{ format_currency($tax_threshold_widget['remaining_amount']) }}
+                                </span>
+                            @endif
+                        </div>
+                    </div>
+
+                    @if(!empty($tax_threshold_widget['note']))
+                        <div class="small text-muted mt-1">
+                            <i class="bi bi-journal-text mr-1"></i> Ghi chú tham chiếu: {{ $tax_threshold_widget['note'] }}
+                        </div>
+                    @endif
+                </div>
+            </div>
+        @endif
+
         {{-- 2. Khối Cần chú ý & Biểu đồ 7 / 30 ngày --}}
         <div class="row mb-4">
             <div class="col-xl-8 col-lg-7 mb-3 mb-lg-0">
@@ -205,6 +275,27 @@
                                 </a>
                             </div>
                         </div>
+
+                        @if(!empty($attention['tax_threshold']['active']) && ($can_view_total_stats ?? false))
+                            <a href="{{ $attention['tax_threshold']['url'] }}"
+                               class="list-group-item list-group-item-action py-3 d-flex justify-content-between align-items-center"
+                               data-testid="attention-tax-threshold">
+                                <div>
+                                    <div class="font-weight-bold text-{{ $attention['tax_threshold']['level'] === 'danger' ? 'danger' : 'warning' }}">
+                                        <i class="bi bi-exclamation-triangle-fill mr-1"></i>
+                                        {{ $attention['tax_threshold']['level'] === 'danger' ? 'Đạt / vượt ngưỡng doanh thu năm cấu hình' : 'Sắp chạm ngưỡng doanh thu năm cấu hình' }}
+                                    </div>
+                                    <div class="small text-muted">
+                                        Lũy kế năm: <strong>{{ format_currency($attention['tax_threshold']['ytd_net_revenue']) }}</strong>
+                                        / {{ format_currency($attention['tax_threshold']['threshold_amount']) }}
+                                    </div>
+                                </div>
+                                <span class="badge badge-{{ $attention['tax_threshold']['level'] }} badge-pill"
+                                      data-testid="attention-tax-threshold-percent">
+                                    {{ $attention['tax_threshold']['formatted_percent'] }}
+                                </span>
+                            </a>
+                        @endif
                     </div>
                 </div>
             </div>

@@ -96,6 +96,31 @@
                                 </div>
                             </div>
 
+                            @php
+                                $productTaxGroups = \Illuminate\Support\Facades\Schema::hasTable('tax_industry_groups')
+                                    ? \Modules\Setting\Entities\TaxIndustryGroup::query()
+                                        ->where('is_active', true)
+                                        ->orderByDesc('is_default')
+                                        ->orderBy('code')
+                                        ->get()
+                                    : collect();
+                            @endphp
+                            <div class="form-row">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label for="tax_industry_group_id">Nhóm ngành thuế</label>
+                                        <select class="form-control" name="tax_industry_group_id" id="tax_industry_group_id">
+                                            <option value="">-- Kế thừa từ danh mục / nhóm mặc định --</option>
+                                            @foreach($productTaxGroups as $tg)
+                                                <option value="{{ $tg->id }}" {{ (int) old('tax_industry_group_id') === (int) $tg->id ? 'selected' : '' }}>
+                                                    {{ $tg->display_label }}
+                                                </option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+
                             <div class="form-group">
                                 <label for="product_note">Ghi chú</label>
                                 <textarea name="product_note" id="product_note" rows="4 " class="form-control"></textarea>
