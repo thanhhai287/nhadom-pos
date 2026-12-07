@@ -22,7 +22,19 @@ class Setting extends Model
         'receipt_show_qr' => 'boolean',
         'receipt_auto_print' => 'boolean',
         'default_credit_limit_days' => 'integer',
+        'loyalty_enabled' => 'boolean',
+        'loyalty_allow_on_discounted_orders' => 'boolean',
     ];
+
+    public function getLoyaltyEarnAmountAttribute($value): int|float
+    {
+        return $value === null ? 10000 : ((int) $value) / 100;
+    }
+
+    public function getLoyaltyPointValueAttribute($value): int|float
+    {
+        return $value === null ? 1000 : ((int) $value) / 100;
+    }
 
     public function getDefaultCreditLimitAmountAttribute($value): int|float|null
     {

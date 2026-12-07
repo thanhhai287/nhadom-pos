@@ -28,6 +28,20 @@
             </button>
         </div>
 
+        <div v-if="isCustomCustomer" class="pos-customer-picker__loyalty">
+            <span v-if="selectedGroupName" class="pos-customer-picker__group-tag">
+                <i class="bi bi-award-fill" aria-hidden="true"></i>
+                {{ selectedGroupName }}
+                <template v-if="selectedGroupDiscountPercent > 0">
+                    (-{{ selectedGroupDiscountPercent }}%)
+                </template>
+            </span>
+            <span class="pos-customer-picker__points-tag">
+                <i class="bi bi-stars" aria-hidden="true"></i>
+                Điểm tích lũy: <strong>{{ formatNumber(selectedPoints) }} điểm</strong>
+            </span>
+        </div>
+
         <div
             v-if="isCustomCustomer && (selectedDebtAmount > 0 || isSelectedCustomerOverLimit)"
             class="pos-customer-picker__debt"
@@ -104,9 +118,17 @@
                     @mousedown.prevent="chooseCustomer(entry)"
                 >
                     <div class="pos-customer-dropdown__info">
-                        <span class="pos-customer-dropdown__name">{{ entry.customer_name }}</span>
+                        <span class="pos-customer-dropdown__name">
+                            {{ entry.customer_name }}
+                            <span v-if="entry.customer_group_name" class="pos-customer-dropdown__group">
+                                {{ entry.customer_group_name }}
+                            </span>
+                        </span>
                         <span v-if="entry.full_address" class="pos-customer-dropdown__addr">
                             {{ entry.full_address }}
+                        </span>
+                        <span v-if="Number(entry.points) > 0" class="pos-customer-dropdown__points">
+                            Điểm: {{ formatNumber(Number(entry.points)) }} điểm
                         </span>
                         <span v-if="Number(entry.debt_amount) > 0" class="pos-customer-dropdown__debt">
                             Đang nợ: {{ formatPrice(Number(entry.debt_amount)) }}
@@ -133,7 +155,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { searchPosCustomers } from '../api';
-import { formatPrice } from '../composables/useMoney';
+import { formatNumber, formatPrice } from '../composables/useMoney';
 import { DEFAULT_WALK_IN_CUSTOMER } from '../composables/useOrderTabs';
 
 const props = defineProps({
@@ -162,6 +184,13 @@ let searchToken = 0;
 
 const selectedCustomer = computed(() => props.customer || DEFAULT_WALK_IN_CUSTOMER);
 const isCustomCustomer = computed(() => Number(selectedCustomer.value?.id || 1) !== 1);
+const selectedGroupName = computed(() => selectedCustomer.value?.customer_group_name || '');
+const selectedGroupDiscountPercent = computed(() =>
+    Math.max(0, Math.min(100, Number.parseInt(selectedCustomer.value?.customer_group_discount_percent, 10) || 0))
+);
+const selectedPoints = computed(() =>
+    Math.max(0, Number.parseInt(selectedCustomer.value?.points, 10) || 0)
+);
 const selectedDebtAmount = computed(() => Math.max(0, Math.round(Number(selectedCustomer.value?.debt_amount) || 0)));
 const selectedCreditLimitAmount = computed(() => {
     const raw = selectedCustomer.value?.credit_limit_amount;

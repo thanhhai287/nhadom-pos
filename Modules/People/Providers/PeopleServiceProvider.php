@@ -30,6 +30,7 @@ class PeopleServiceProvider extends ServiceProvider
         $this->loadMigrationsFrom(module_path($this->moduleName, 'Database/Migrations'));
         $this->commands([
             \Modules\People\Console\RecalculateDebtCommand::class,
+            \Modules\People\Console\UpgradeCustomerGroupsCommand::class,
         ]);
 
         $this->registerDebtSyncHooks();

@@ -27,6 +27,7 @@ class SaveCustomerGroupRequest extends FormRequest
             ],
             'default_discount_percent' => ['nullable', 'integer', 'min:0', 'max:100'],
             'min_spend' => ['nullable', 'numeric', 'min:0'],
+            'auto_upgrade' => ['nullable', 'boolean'],
             'description' => ['nullable', 'string', 'max:500'],
         ];
     }

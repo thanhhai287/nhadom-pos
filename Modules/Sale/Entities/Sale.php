@@ -22,6 +22,8 @@ class Sale extends Model
 
     protected $casts = [
         'bank_confirmed_at' => 'datetime',
+        'points_earned' => 'integer',
+        'points_redeemed' => 'integer',
     ];
 
     public function saleDetails() {
@@ -87,6 +89,10 @@ class Sale extends Model
 
     public function getDiscountAmountAttribute($value) {
         return $value / 100;
+    }
+
+    public function getPointsRedeemedAmountAttribute($value) {
+        return ((int) $value) / 100;
     }
 
     public function getActivitylogOptions(): LogOptions {

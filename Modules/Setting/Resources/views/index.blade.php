@@ -444,6 +444,105 @@
             </div>
 
             <div class="col-lg-12">
+                <div class="card">
+                    <div class="card-header bg-primary text-white">
+                        <h5 class="mb-0">Tích điểm &amp; Đổi điểm khách hàng thân thiết (Loyalty)</h5>
+                    </div>
+                    <div class="card-body">
+                        <form action="{{ route('settings.loyalty.update') }}" method="POST">
+                            @csrf
+                            @method('patch')
+
+                            <div class="form-row mb-3">
+                                <div class="col-lg-6 mb-2">
+                                    <input type="hidden" name="loyalty_enabled" value="0">
+                                    <div class="custom-control custom-switch">
+                                        <input
+                                            type="checkbox"
+                                            class="custom-control-input"
+                                            id="loyalty_enabled"
+                                            name="loyalty_enabled"
+                                            value="1"
+                                            {{ ($settings->loyalty_enabled ?? true) ? 'checked' : '' }}
+                                        >
+                                        <label class="custom-control-label font-weight-bold" for="loyalty_enabled">
+                                            Bật tính năng tích điểm &amp; thanh toán bằng điểm trên POS
+                                        </label>
+                                    </div>
+                                </div>
+
+                                <div class="col-lg-6 mb-2">
+                                    <input type="hidden" name="loyalty_allow_on_discounted_orders" value="0">
+                                    <div class="custom-control custom-switch">
+                                        <input
+                                            type="checkbox"
+                                            class="custom-control-input"
+                                            id="loyalty_allow_on_discounted_orders"
+                                            name="loyalty_allow_on_discounted_orders"
+                                            value="1"
+                                            {{ ($settings->loyalty_allow_on_discounted_orders ?? false) ? 'checked' : '' }}
+                                        >
+                                        <label class="custom-control-label" for="loyalty_allow_on_discounted_orders">
+                                            Cho phép tích điểm cho đơn hàng có chiết khấu
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="form-row">
+                                <div class="col-lg-6">
+                                    <div class="form-group">
+                                        <label for="loyalty_earn_amount" class="font-weight-bold">
+                                            Mức chi tiêu để tích 1 điểm (₫) <span class="text-danger">*</span>
+                                        </label>
+                                        <input
+                                            type="number"
+                                            min="1"
+                                            step="1"
+                                            class="form-control"
+                                            id="loyalty_earn_amount"
+                                            name="loyalty_earn_amount"
+                                            value="{{ (int) round($settings->loyalty_earn_amount ?? 10000) }}"
+                                            required
+                                        >
+                                        <small class="form-text text-muted">
+                                            Ví dụ: <code>10000</code> nghĩa là cứ 10.000 ₫ thanh toán (không tính phần trả bằng điểm) = cộng 1 điểm (làm tròn xuống phần nguyên).
+                                        </small>
+                                    </div>
+                                </div>
+                                <div class="col-lg-6">
+                                    <div class="form-group">
+                                        <label for="loyalty_point_value" class="font-weight-bold">
+                                            Giá trị quy đổi 1 điểm khi thanh toán (₫) <span class="text-danger">*</span>
+                                        </label>
+                                        <input
+                                            type="number"
+                                            min="1"
+                                            step="1"
+                                            class="form-control"
+                                            id="loyalty_point_value"
+                                            name="loyalty_point_value"
+                                            value="{{ (int) round($settings->loyalty_point_value ?? 1000) }}"
+                                            required
+                                        >
+                                        <small class="form-text text-muted">
+                                            Ví dụ: <code>1000</code> nghĩa là 1 điểm trừ được 1.000 ₫ trên hóa đơn (không phát sinh dòng tiền Sổ quỹ).
+                                        </small>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="form-group mb-0">
+                                <button type="submit" class="btn btn-primary font-weight-bold">
+                                    <i class="bi bi-stars"></i> Lưu cài đặt tích điểm
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-12">
                 @if (session()->has('settings_smtp_message'))
                     <div class="alert alert-warning alert-dismissible fade show" role="alert">
                         <div class="alert-body">

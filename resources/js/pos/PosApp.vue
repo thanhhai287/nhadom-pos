@@ -107,6 +107,8 @@
                 :order-discount="orderDiscount"
                 :items-subtotal="itemsSubtotal"
                 :order-discount-amount="orderDiscountAmount"
+                :group-discount-percent="groupDiscountPercent"
+                :is-group-discount-applied="isGroupDiscountApplied"
                 :total-quantity="totalQuantity"
                 :total-price="totalPrice"
                 :can-discount="canDiscount"
@@ -173,6 +175,7 @@
             :can-sell-on-credit="canSellOnCredit"
             :sell-on-credit="sellOnCredit"
             :vietqr-config="resolvedVietqrConfig"
+            :loyalty-config="resolvedLoyaltyConfig"
             :payment-ref="currentPaymentRef"
             :is-polling-webhook="isPollingWebhook"
             :webhook-confirmed="webhookConfirmed"
@@ -424,6 +427,14 @@ const props = defineProps({
         type: Object,
         default: null,
     },
+    loyalty_config: {
+        type: Object,
+        default: null,
+    },
+    loyaltyConfig: {
+        type: Object,
+        default: null,
+    },
 });
 
 const resolvedProductsUrl = computed(() => props.productsUrl || props.products_url || '/app/pos/products');
@@ -445,6 +456,7 @@ const resolvedPaperSize = computed(() => {
 });
 const isAutoPrintEnabled = computed(() => Boolean(resolvedReceiptConfig.value?.auto_print));
 const resolvedShiftConfig = computed(() => props.shiftConfig || props.shift_config || {});
+const resolvedLoyaltyConfig = computed(() => props.loyaltyConfig || props.loyalty_config || null);
 const isShiftRequired = ref(Boolean(resolvedShiftConfig.value?.require_shift));
 const currentShift = ref(resolvedShiftConfig.value?.shift || null);
 const currentShiftSummary = ref(resolvedShiftConfig.value?.summary || null);
@@ -475,6 +487,8 @@ const {
     orderNote,
     orderDiscount,
     itemsSubtotal,
+    groupDiscountPercent,
+    isGroupDiscountApplied,
     orderDiscountAmount,
     hasInvalidDiscount,
     totalPrice,
@@ -937,12 +951,19 @@ function resetPaymentRowsToTotal() {
 }
 
 function handleAddPaymentRow() {
-    if (paymentRows.value.length >= 4) {
+    if (paymentRows.value.length >= 5) {
         return;
     }
 
     const usedMethods = new Set(paymentRows.value.map((r) => r.method));
-    const candidates = ['bank_transfer', 'card', 'ewallet', 'cash'];
+    const canUsePoints =
+        customer.value &&
+        Number(customer.value.id) > 1 &&
+        resolvedLoyaltyConfig.value?.enabled !== false &&
+        Number(customer.value.points) > 0;
+    const candidates = canUsePoints
+        ? ['points', 'bank_transfer', 'card', 'ewallet', 'cash']
+        : ['bank_transfer', 'card', 'ewallet', 'cash'];
     const chosenMethod = candidates.find((m) => !usedMethods.has(m)) || 'bank_transfer';
 
     const currentTotal = paymentRows.value.reduce(
@@ -950,11 +971,21 @@ function handleAddPaymentRow() {
         0
     );
     const remaining = Math.max(0, totalPrice.value - currentTotal);
+    let nextAmount = remaining;
+
+    if (chosenMethod === 'points') {
+        const ptVal = Math.max(1, Math.round(Number(resolvedLoyaltyConfig.value?.point_value) || 1000));
+        const maxPts = Math.min(
+            Math.max(0, Math.floor(Number(customer.value?.points) || 0)),
+            Math.floor(remaining / ptVal)
+        );
+        nextAmount = maxPts * ptVal;
+    }
 
     paymentRows.value.push({
         id: nextPaymentRowId++,
         method: chosenMethod,
-        amount: remaining,
+        amount: nextAmount,
     });
 }
 
@@ -1141,6 +1172,10 @@ async function submitSale() {
             paid: response.paid ?? cashTotal + nonCashTotal,
             change: response.change ?? change,
             due: response.due ?? shortfall,
+            points_earned: response.points_earned ?? 0,
+            points_redeemed: response.points_redeemed ?? 0,
+            points_redeemed_amount: response.points_redeemed_amount ?? 0,
+            customer_points: response.customer_points ?? 0,
             payment_status: response.payment_status || 'Paid',
             receipt_url: response.receipt_url || `/sales/${response.sale_id}/receipt`,
             print_url: response.print_url,

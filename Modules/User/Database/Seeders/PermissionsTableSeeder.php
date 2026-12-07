@@ -85,6 +85,7 @@ class PermissionsTableSeeder extends Seeder
             'show_customers',
             'edit_customers',
             'delete_customers',
+            'adjust_loyalty_points',
             //Suppliers
             'access_suppliers',
             'create_suppliers',

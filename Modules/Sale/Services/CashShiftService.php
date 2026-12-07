@@ -91,10 +91,17 @@ class CashShiftService
             'Card' => 0,
             'E-Wallet' => 0,
         ];
+        $pointsRedeemedVnd = 0;
 
         foreach ($paymentRows as $row) {
             $method = (string) $row->payment_method;
             $amountVnd = (int) round(((int) $row->total_cents) / 100);
+            if (in_array(strtolower(trim($method)), ['points', 'loyalty_points', 'debt credit', 'debt_credit'], true)) {
+                if (in_array(strtolower(trim($method)), ['points', 'loyalty_points'], true)) {
+                    $pointsRedeemedVnd += $amountVnd;
+                }
+                continue;
+            }
             $byMethod[$method] = ($byMethod[$method] ?? 0) + $amountVnd;
         }
 
@@ -134,6 +141,7 @@ class CashShiftService
             'gross_sales_total' => $grossSalesVnd,
             'total_due' => $totalDueVnd,
             'by_method' => $byMethod,
+            'points_redeemed_amount' => $pointsRedeemedVnd,
             'total_collected' => array_sum($byMethod),
             'opening_cash' => $openingCashVnd,
             'cash_tendered' => $cashTenderedVnd,

@@ -40,6 +40,21 @@
                         <span>Tiền thừa</span>
                         <strong class="pos-payment-success__change">{{ formatPrice(sale.change) }}</strong>
                     </div>
+                    <div v-if="Number(sale.points_redeemed) > 0" class="pos-payment-success__row">
+                        <span>Điểm đã dùng</span>
+                        <strong>-{{ formatNumber(sale.points_redeemed) }} điểm</strong>
+                    </div>
+                    <div v-if="Number(sale.points_earned) > 0" class="pos-payment-success__row">
+                        <span>Điểm cộng thêm</span>
+                        <strong class="text-success">+{{ formatNumber(sale.points_earned) }} điểm</strong>
+                    </div>
+                    <div
+                        v-if="Number(sale.customer_points) > 0 || Number(sale.points_earned) > 0 || Number(sale.points_redeemed) > 0"
+                        class="pos-payment-success__row"
+                    >
+                        <span>Tổng điểm tích lũy</span>
+                        <strong>{{ formatNumber(sale.customer_points || 0) }} điểm</strong>
+                    </div>
                 </div>
 
                 <div class="pos-payment-success__print-sizes" role="group" aria-label="Chọn khổ giấy in hóa đơn">
@@ -95,7 +110,7 @@
 
 <script setup>
 import { ref, watch } from 'vue';
-import { formatPrice } from '../composables/useMoney';
+import { formatNumber, formatPrice } from '../composables/useMoney';
 
 const paperSizes = [
     { value: 'k57', label: 'K57' },

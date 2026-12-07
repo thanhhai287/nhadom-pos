@@ -11,6 +11,7 @@ use Modules\Setting\Http\Requests\StoreSettingsRequest;
 use Modules\Setting\Http\Requests\StoreSmtpSettingsRequest;
 use Modules\Setting\Http\Requests\UpdateCashbookSettingsRequest;
 use Modules\Setting\Http\Requests\UpdateCreditLimitSettingsRequest;
+use Modules\Setting\Http\Requests\UpdateLoyaltySettingsRequest;
 use Modules\Setting\Http\Requests\UpdatePosSettingsRequest;
 use Modules\Setting\Http\Requests\UpdateReceiptSettingsRequest;
 use Modules\Setting\Http\Requests\UpdateVietQrSettingsRequest;
@@ -182,6 +183,26 @@ class SettingController extends Controller
         cache()->forget('settings');
 
         toast('Đã cập nhật hạn mức công nợ mặc định của cửa hàng!', 'success');
+
+        return redirect()->route('settings.index');
+    }
+
+    public function updateLoyalty(UpdateLoyaltySettingsRequest $request)
+    {
+        abort_if(Gate::denies('access_settings'), 403);
+
+        $validated = $request->validated();
+
+        Setting::firstOrFail()->update([
+            'loyalty_enabled' => $request->boolean('loyalty_enabled'),
+            'loyalty_earn_amount' => ((int) $validated['loyalty_earn_amount']) * 100,
+            'loyalty_point_value' => ((int) $validated['loyalty_point_value']) * 100,
+            'loyalty_allow_on_discounted_orders' => $request->boolean('loyalty_allow_on_discounted_orders'),
+        ]);
+
+        cache()->forget('settings');
+
+        toast('Đã cập nhật cài đặt tích điểm khách hàng thân thiết!', 'success');
 
         return redirect()->route('settings.index');
     }

@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 use Modules\People\Entities\Customer;
+use Modules\People\Services\LoyaltyService;
 use Modules\Product\Entities\Product;
 use Modules\Product\Entities\ProductUnit;
 use Modules\Product\Entities\ProductVariant;
@@ -28,6 +29,7 @@ class SaleService
         'bank_transfer' => 'Bank Transfer',
         'card' => 'Card',
         'ewallet' => 'E-Wallet',
+        'points' => 'Points',
     ];
 
     /**
@@ -228,7 +230,9 @@ class SaleService
                 }
 
                 $customerId = !empty($data['customer_id']) ? (int) $data['customer_id'] : 1;
-                $customer = Customer::findOrFail($customerId);
+                $customer = (int) $customerId === 1
+                    ? Customer::with('group')->findOrFail($customerId)
+                    : Customer::with('group')->whereKey($customerId)->lockForUpdate()->firstOrFail();
 
                 $pricingService = app(PricingService::class);
                 $costingService = app(CostingService::class);
@@ -237,6 +241,7 @@ class SaleService
                 $canDiscount = Gate::forUser($user)->allows('pos_discount');
                 $preparedLines = [];
                 $itemsSubtotalVnd = 0;
+                $manualLineDiscountTotalVnd = 0;
 
                 foreach (array_values($items) as $index => $item) {
                     /** @var Product $product */
@@ -360,10 +365,11 @@ class SaleService
                     ];
 
                     $itemsSubtotalVnd += $subTotalVnd;
+                    $manualLineDiscountTotalVnd += $lineDiscountVnd;
                 }
 
-                $orderDiscountPercentage = 0;
-                $orderDiscountVnd = 0;
+                $manualOrderDiscountPercentage = 0;
+                $manualOrderDiscountVnd = 0;
 
                 if (isset($data['order_discount']) && is_array($data['order_discount'])) {
                     $rawOrderType = (string) ($data['order_discount']['type'] ?? 'amount');
@@ -389,16 +395,16 @@ class SaleService
                         }
 
                         if ($rawOrderType === 'percent') {
-                            $orderDiscountPercentage = (int) round($rawOrderValue);
-                            $orderDiscountVnd = (int) round($itemsSubtotalVnd * $rawOrderValue / 100);
+                            $manualOrderDiscountPercentage = (int) round($rawOrderValue);
+                            $manualOrderDiscountVnd = (int) round($itemsSubtotalVnd * $rawOrderValue / 100);
                         } else {
-                            $orderDiscountVnd = (int) round($rawOrderValue);
-                            if ($orderDiscountVnd > $itemsSubtotalVnd) {
+                            $manualOrderDiscountVnd = (int) round($rawOrderValue);
+                            if ($manualOrderDiscountVnd > $itemsSubtotalVnd) {
                                 throw ValidationException::withMessages([
                                     'order_discount.value' => [
                                         sprintf(
                                             'Chiết khấu đơn hàng (%s ₫) không được vượt quá tổng tiền hàng (%s ₫).',
-                                            number_format($orderDiscountVnd, 0, ',', '.'),
+                                            number_format($manualOrderDiscountVnd, 0, ',', '.'),
                                             number_format($itemsSubtotalVnd, 0, ',', '.')
                                         ),
                                     ],
@@ -408,17 +414,98 @@ class SaleService
                     }
                 }
 
+                $groupDiscountPercent = ((int) $customer->id !== 1 && $customer->group)
+                    ? max(0, min(100, (int) ($customer->group->default_discount_percent ?? 0)))
+                    : 0;
+                $groupDiscountVnd = $groupDiscountPercent > 0
+                    ? (int) round($itemsSubtotalVnd * $groupDiscountPercent / 100)
+                    : 0;
+
+                if ($manualOrderDiscountVnd > 0 && $manualOrderDiscountVnd >= $groupDiscountVnd) {
+                    $orderDiscountPercentage = $manualOrderDiscountPercentage;
+                    $orderDiscountVnd = $manualOrderDiscountVnd;
+                } elseif ($groupDiscountVnd > 0) {
+                    $orderDiscountPercentage = $groupDiscountPercent;
+                    $orderDiscountVnd = $groupDiscountVnd;
+                } else {
+                    $orderDiscountPercentage = 0;
+                    $orderDiscountVnd = 0;
+                }
+
                 $totalVnd = max(0, $itemsSubtotalVnd - $orderDiscountVnd);
 
                 $paymentEntries = $this->normalizePayments($data);
                 $nonCashTotalVnd = 0;
                 $cashTenderedVnd = 0;
+                $pointsPaymentVnd = 0;
 
                 foreach ($paymentEntries as $entry) {
                     if ($entry['method'] === 'cash') {
                         $cashTenderedVnd += $entry['amount'];
                     } else {
                         $nonCashTotalVnd += $entry['amount'];
+                        if ($entry['method'] === 'points') {
+                            $pointsPaymentVnd += $entry['amount'];
+                        }
+                    }
+                }
+
+                $loyaltyService = app(LoyaltyService::class);
+                $loyaltyConfig = $loyaltyService->resolveConfig($setting);
+                $pointsRedeemed = 0;
+
+                if ($pointsPaymentVnd > 0) {
+                    if (!$loyaltyConfig['enabled']) {
+                        throw ValidationException::withMessages([
+                            'payments' => ['Tính năng thanh toán bằng điểm tích lũy hiện đang tắt.'],
+                        ]);
+                    }
+
+                    if ((int) $customer->id === 1) {
+                        throw ValidationException::withMessages([
+                            'payments' => ['Khách lẻ không thể thanh toán bằng điểm tích lũy.'],
+                        ]);
+                    }
+
+                    if ($pointsPaymentVnd > $totalVnd) {
+                        throw ValidationException::withMessages([
+                            'payments' => [
+                                sprintf(
+                                    'Số tiền thanh toán bằng điểm (%s ₫) không được vượt quá tổng tiền phải trả (%s ₫).',
+                                    number_format($pointsPaymentVnd, 0, ',', '.'),
+                                    number_format($totalVnd, 0, ',', '.')
+                                ),
+                            ],
+                        ]);
+                    }
+
+                    $pointValueVnd = $loyaltyConfig['point_value'];
+                    if ($pointsPaymentVnd % $pointValueVnd !== 0) {
+                        throw ValidationException::withMessages([
+                            'payments' => [
+                                sprintf(
+                                    'Số tiền thanh toán bằng điểm (%s ₫) phải là bội số của giá trị 1 điểm (%s ₫).',
+                                    number_format($pointsPaymentVnd, 0, ',', '.'),
+                                    number_format($pointValueVnd, 0, ',', '.')
+                                ),
+                            ],
+                        ]);
+                    }
+
+                    $pointsRedeemed = intdiv($pointsPaymentVnd, $pointValueVnd);
+                    $availableCustomerPoints = max(0, (int) ($customer->points ?? 0));
+
+                    if ($pointsRedeemed > $availableCustomerPoints) {
+                        throw ValidationException::withMessages([
+                            'payments' => [
+                                sprintf(
+                                    'Khách hàng hiện chỉ có %d điểm (tối đa %s ₫), không đủ để dùng %d điểm.',
+                                    $availableCustomerPoints,
+                                    number_format($availableCustomerPoints * $pointValueVnd, 0, ',', '.'),
+                                    $pointsRedeemed
+                                ),
+                            ],
+                        ]);
                     }
                 }
 
@@ -426,7 +513,7 @@ class SaleService
                     throw ValidationException::withMessages([
                         'payments' => [
                             sprintf(
-                                'Tổng tiền chuyển khoản/thẻ/ví (%s ₫) không được vượt quá tổng phải trả (%s ₫).',
+                                'Tổng tiền chuyển khoản/thẻ/ví/điểm (%s ₫) không được vượt quá tổng phải trả (%s ₫).',
                                 number_format($nonCashTotalVnd, 0, ',', '.'),
                                 number_format($totalVnd, 0, ',', '.')
                             ),
@@ -462,7 +549,6 @@ class SaleService
                         ]);
                     }
 
-                    $customer = Customer::query()->whereKey($customer->id)->lockForUpdate()->firstOrFail();
                     $creditCheck = app(\Modules\People\Services\DebtService::class)
                         ->evaluateCreditLimit($customer, $dueVnd, $setting);
 
@@ -494,6 +580,15 @@ class SaleService
                     $orderNote = null;
                 }
 
+                $hasAnyOrderOrLineDiscount = ($orderDiscountVnd > 0) || ($manualLineDiscountTotalVnd > 0);
+                $pointsEarned = $loyaltyService->calculateEarnedPoints(
+                    totalVnd: $totalVnd,
+                    pointsRedeemedAmountVnd: $pointsPaymentVnd,
+                    hasDiscount: $hasAnyOrderOrLineDiscount,
+                    setting: $setting,
+                    customer: $customer
+                );
+
                 $sale = Sale::create([
                     'date' => $nowFormatted,
                     'client_uuid' => $clientUuid,
@@ -511,11 +606,22 @@ class SaleService
                     'paid_amount' => $totalTenderedVnd * 100,
                     'due_amount' => $dueVnd * 100,
                     'change_amount' => $changeVnd * 100,
+                    'points_earned' => $pointsEarned,
+                    'points_redeemed' => $pointsRedeemed,
+                    'points_redeemed_amount' => $pointsPaymentVnd * 100,
                     'status' => 'Completed',
                     'payment_status' => $paymentStatus,
                     'payment_method' => $paymentMethodLabel,
                     'note' => $orderNote,
                 ]);
+
+                if ($pointsRedeemed > 0) {
+                    $loyaltyService->redeemForSale($customer, $sale, $pointsRedeemed, $user);
+                }
+
+                if ($pointsEarned > 0) {
+                    $loyaltyService->earnForSale($customer, $sale, $pointsEarned, $user);
+                }
 
                 foreach ($preparedLines as $line) {
                     $line['sale_id'] = $sale->id;

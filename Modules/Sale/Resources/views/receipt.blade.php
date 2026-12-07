@@ -544,6 +544,28 @@
             @endif
         </section>
 
+        @if($customer && (int) $customer->id !== 1 && (($pointsRedeemed ?? 0) > 0 || ($pointsEarned ?? 0) > 0 || ($customerPointsBalance ?? 0) > 0 || ($setting->loyalty_enabled ?? true)))
+            <section class="receipt-payments receipt-loyalty">
+                <div class="receipt-totals__row">
+                    <span>Điểm dùng trong đơn:</span>
+                    <span>
+                        {{ number_format((int) ($pointsRedeemed ?? 0), 0, ',', '.') }} điểm
+                        @if(($pointsRedeemedAmountVnd ?? 0) > 0)
+                            ({{ format_currency($pointsRedeemedAmountVnd) }})
+                        @endif
+                    </span>
+                </div>
+                <div class="receipt-totals__row">
+                    <span>Điểm tích lũy cộng thêm:</span>
+                    <strong>+{{ number_format((int) ($pointsEarned ?? 0), 0, ',', '.') }} điểm</strong>
+                </div>
+                <div class="receipt-totals__row">
+                    <span>Tổng điểm tích lũy hiện tại:</span>
+                    <strong>{{ number_format((int) ($customerPointsBalance ?? 0), 0, ',', '.') }} điểm</strong>
+                </div>
+            </section>
+        @endif
+
         @if(!empty($sale->note))
             <div class="receipt-words">
                 Ghi chú đơn: {{ $sale->note }}

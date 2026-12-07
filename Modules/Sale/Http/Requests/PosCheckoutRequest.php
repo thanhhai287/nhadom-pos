@@ -8,7 +8,7 @@ use Illuminate\Validation\Rule;
 
 class PosCheckoutRequest extends FormRequest
 {
-    public const ALLOWED_PAYMENT_METHODS = ['cash', 'bank_transfer', 'card', 'ewallet'];
+    public const ALLOWED_PAYMENT_METHODS = ['cash', 'bank_transfer', 'card', 'ewallet', 'points'];
 
     public function authorize(): bool
     {

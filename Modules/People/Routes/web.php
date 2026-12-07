@@ -43,6 +43,9 @@ Route::group(['middleware' => 'auth'], function () {
     Route::patch('/customer-groups/{customerGroup}', 'CustomerGroupController@update')->name('customer-groups.update');
     Route::delete('/customer-groups/{customerGroup}', 'CustomerGroupController@destroy')->name('customer-groups.destroy');
 
+    // Customer Loyalty Manual Adjustment (T24)
+    Route::post('/customers/{customer}/loyalty/adjust', 'CustomerLoyaltyController@adjust')->name('customers.loyalty.adjust');
+
     // Customers & Suppliers CRUD
     Route::resource('customers', 'CustomersController');
     Route::resource('suppliers', 'SuppliersController');

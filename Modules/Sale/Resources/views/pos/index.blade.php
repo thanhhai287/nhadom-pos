@@ -24,6 +24,7 @@
                 :vietqr-config='@json($vietqrConfig ?? [])'
                 :receipt-config='@json($receiptConfig ?? [])'
                 :shift-config='@json($shiftConfig ?? [])'
+                :loyalty-config='@json($loyaltyConfig ?? [])'
             ></pos-app>
         </div>
     </div>

@@ -17,6 +17,7 @@ class SaleReceiptController extends Controller
         'Bank Transfer' => 'Chuyển khoản',
         'Card' => 'Thẻ',
         'E-Wallet' => 'Ví điện tử',
+        'Points' => 'Điểm tích lũy',
         'Multiple' => 'Nhiều phương thức',
         'Credit' => 'Ghi nợ',
     ];
@@ -83,6 +84,12 @@ class SaleReceiptController extends Controller
         }
 
         $cashierName = $sale->user?->name ?? 'Thu ngân';
+        $pointsRedeemed = (int) ($sale->points_redeemed ?? 0);
+        $pointsRedeemedAmountVnd = (int) round($sale->points_redeemed_amount ?? 0);
+        $pointsEarned = (int) ($sale->points_earned ?? 0);
+        $customerPointsBalance = ($customer && (int) $customer->id !== 1)
+            ? (int) ($customer->points ?? 0)
+            : null;
 
         return view('sale::receipt', [
             'sale' => $sale,
@@ -97,6 +104,10 @@ class SaleReceiptController extends Controller
             'paidVnd' => $paidVnd,
             'changeVnd' => $changeVnd,
             'dueVnd' => $dueVnd,
+            'pointsRedeemed' => $pointsRedeemed,
+            'pointsRedeemedAmountVnd' => $pointsRedeemedAmountVnd,
+            'pointsEarned' => $pointsEarned,
+            'customerPointsBalance' => $customerPointsBalance,
             'amountInWords' => $amountInWords,
             'paymentLines' => $paymentLines,
             'qrImageUrl' => $qrImageUrl,

@@ -49,6 +49,7 @@ class PosCheckoutController extends Controller
             'Bank Transfer', 'bank_transfer' => 'bank_transfer',
             'Card', 'card' => 'card',
             'E-Wallet', 'ewallet' => 'ewallet',
+            'Points', 'points' => 'points',
             default => $rawMethod,
         };
 
@@ -101,6 +102,9 @@ class PosCheckoutController extends Controller
         $due = (int) round($sale->due_amount);
 
         $defaultSize = strtolower((string) (settings()->receipt_paper_size ?: 'k80'));
+        $customer = ($sale->customer_id && (int) $sale->customer_id !== 1)
+            ? \Modules\People\Entities\Customer::find($sale->customer_id)
+            : null;
 
         return response()->json([
             'sale_id' => $sale->id,
@@ -111,6 +115,10 @@ class PosCheckoutController extends Controller
             'change' => $change,
             'due' => $due,
             'discount_amount' => (int) round($sale->discount_amount),
+            'points_earned' => (int) ($sale->points_earned ?? 0),
+            'points_redeemed' => (int) ($sale->points_redeemed ?? 0),
+            'points_redeemed_amount' => (int) round($sale->points_redeemed_amount ?? 0),
+            'customer_points' => $customer ? (int) ($customer->points ?? 0) : 0,
             'payment_status' => $sale->payment_status,
             'credit_warning' => !empty($sale->creditWarnings) ? implode(' ', $sale->creditWarnings) : null,
             'credit_warnings' => $sale->creditWarnings,

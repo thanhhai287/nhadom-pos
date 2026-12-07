@@ -129,6 +129,10 @@ class SaleReturnService
             }
 
             $returnableMap = $this->buildReturnableLines($sale, true);
+            $previousRefundsVnd = array_sum(array_map(
+                static fn (array $meta): int => (int) ($meta['already_refunded_vnd'] ?? 0),
+                $returnableMap
+            ));
 
             $requestedByDetailId = [];
             foreach (($data['items'] ?? []) as $item) {
@@ -346,6 +350,14 @@ class SaleReturnService
                     'note' => 'Hoàn tiền trả hàng theo đơn ' . $sale->reference,
                 ]);
             }
+
+            app(\Modules\People\Services\LoyaltyService::class)->deductForSaleReturn(
+                sale: $sale,
+                saleReturn: $saleReturn,
+                returnRefundVnd: $totalRefundVnd,
+                previousRefundsVnd: $previousRefundsVnd,
+                user: $user
+            );
 
             return $saleReturn->fresh(['saleReturnDetails', 'saleReturnPayments', 'sale']);
         });

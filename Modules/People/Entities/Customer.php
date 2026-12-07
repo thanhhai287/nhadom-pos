@@ -25,6 +25,7 @@ class Customer extends Model
         'birthday' => 'date',
         'next_reminder_at' => 'datetime',
         'credit_limit_days' => 'integer',
+        'points' => 'integer',
     ];
 
     protected static function booted(): void
@@ -54,6 +55,11 @@ class Customer extends Model
     public function debtAdjustments(): MorphMany
     {
         return $this->morphMany(DebtAdjustment::class, 'adjustable');
+    }
+
+    public function loyaltyTransactions(): HasMany
+    {
+        return $this->hasMany(LoyaltyTransaction::class, 'customer_id', 'id');
     }
 
     public function getDebtAmountAttribute($value): int|float

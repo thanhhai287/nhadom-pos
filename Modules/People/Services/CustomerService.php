@@ -68,7 +68,11 @@ class CustomerService
 
         $customer = Customer::create($payload);
 
-        return $customer->load(['province:code,name', 'ward:code,province_code,name']);
+        return $customer->load([
+            'province:code,name',
+            'ward:code,province_code,name',
+            'group:id,name,code,default_discount_percent',
+        ]);
     }
 
     public function updateCustomer(Customer $customer, array $data): Customer
@@ -131,7 +135,11 @@ class CustomerService
 
         $customer->update($payload);
 
-        return $customer->refresh()->load(['province:code,name', 'ward:code,province_code,name']);
+        return $customer->refresh()->load([
+            'province:code,name',
+            'ward:code,province_code,name',
+            'group:id,name,code,default_discount_percent',
+        ]);
     }
 
     /**
@@ -147,7 +155,7 @@ class CustomerService
         $builder = Customer::query()->with([
             'province:code,name',
             'ward:code,province_code,name',
-            'group:id,name,code',
+            'group:id,name,code,default_discount_percent',
         ]);
 
         if ($trimmed === '') {
@@ -254,6 +262,10 @@ class CustomerService
             'note' => $customer->note,
             'customer_group_id' => $customer->customer_group_id ? (int) $customer->customer_group_id : null,
             'customer_group_name' => $customer->relationLoaded('group') ? $customer->group?->name : null,
+            'customer_group_discount_percent' => $customer->relationLoaded('group') && $customer->group
+                ? (int) ($customer->group->default_discount_percent ?? 0)
+                : 0,
+            'points' => (int) $customer->id === 1 ? 0 : (int) ($customer->points ?? 0),
             'debt_amount' => (int) round($customer->debt_amount ?? 0),
             'credit_limit_amount' => $policy['limit_amount'],
             'credit_limit_days' => $policy['limit_days'],

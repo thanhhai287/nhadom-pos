@@ -13,6 +13,8 @@ Route::group(['middleware' => 'auth'], function () {
     Route::patch('/settings/cashbook', 'SettingController@updateCashbook')->name('settings.cashbook.update');
     // Default Credit Limit Settings
     Route::patch('/settings/credit-limit', 'SettingController@updateCreditLimit')->name('settings.credit-limit.update');
+    // Loyalty Points Settings (T24)
+    Route::patch('/settings/loyalty', 'SettingController@updateLoyalty')->name('settings.loyalty.update');
     // General Settings
     Route::get('/settings', 'SettingController@index')->name('settings.index');
     Route::patch('/settings', 'SettingController@update')->name('settings.update');

@@ -14,6 +14,7 @@ class CustomerGroup extends Model
 
     protected $casts = [
         'default_discount_percent' => 'integer',
+        'auto_upgrade' => 'boolean',
     ];
 
     public function customers(): HasMany

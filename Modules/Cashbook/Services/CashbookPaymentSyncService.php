@@ -29,6 +29,14 @@ class CashbookPaymentSyncService
             return;
         }
 
+        if ($this->cashbookService->isNonCashSettlementMethod($payment->payment_method)) {
+            $this->cashbookService->voidByReference(
+                $payment,
+                'Phương thức thanh toán không phát sinh dòng tiền thực (' . $payment->payment_method . ')'
+            );
+            return;
+        }
+
         $attributes = $payment->getAttributes();
         $rawAmountCents = (int) ($attributes['amount'] ?? 0);
         $amountVnd = (int) round($rawAmountCents / 100);

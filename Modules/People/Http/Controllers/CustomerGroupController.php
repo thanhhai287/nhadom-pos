@@ -16,6 +16,7 @@ class CustomerGroupController extends Controller
 
         $groups = CustomerGroup::query()
             ->withCount(['customers', 'priceLists'])
+            ->orderBy('min_spend')
             ->orderBy('name')
             ->get();
 
@@ -32,6 +33,9 @@ class CustomerGroupController extends Controller
             'code' => Str::upper(trim((string) $validated['code'])),
             'default_discount_percent' => (int) ($validated['default_discount_percent'] ?? 0),
             'min_spend' => (float) ($validated['min_spend'] ?? 0),
+            'auto_upgrade' => array_key_exists('auto_upgrade', $validated)
+                ? (bool) $validated['auto_upgrade']
+                : true,
             'description' => isset($validated['description']) && trim((string) $validated['description']) !== ''
                 ? trim((string) $validated['description'])
                 : null,
@@ -56,6 +60,9 @@ class CustomerGroupController extends Controller
             'code' => Str::upper(trim((string) $validated['code'])),
             'default_discount_percent' => (int) ($validated['default_discount_percent'] ?? 0),
             'min_spend' => (float) ($validated['min_spend'] ?? 0),
+            'auto_upgrade' => array_key_exists('auto_upgrade', $validated)
+                ? (bool) $validated['auto_upgrade']
+                : (bool) ($customerGroup->auto_upgrade ?? true),
             'description' => isset($validated['description']) && trim((string) $validated['description']) !== ''
                 ? trim((string) $validated['description'])
                 : null,

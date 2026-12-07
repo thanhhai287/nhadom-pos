@@ -57,9 +57,16 @@ class CustomersController extends Controller
     {
         abort_if(Gate::denies('show_customers'), 403);
 
-        $customer->load(['province', 'ward']);
+        $customer->load(['province', 'ward', 'group']);
+        $loyaltyTransactions = $customer->loyaltyTransactions()
+            ->with('user:id,name')
+            ->orderByDesc('id')
+            ->limit(50)
+            ->get();
+        $netSpendVnd = app(\Modules\People\Services\LoyaltyService::class)
+            ->calculateCustomerNetSpendVnd((int) $customer->id);
 
-        return view('people::customers.show', compact('customer'));
+        return view('people::customers.show', compact('customer', 'loyaltyTransactions', 'netSpendVnd'));
     }
 
     public function edit(Customer $customer)

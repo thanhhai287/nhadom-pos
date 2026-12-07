@@ -25,6 +25,11 @@
                     <span>Tổng tiền chuyển khoản/thẻ/ví không được vượt quá tổng tiền phải trả.</span>
                 </div>
 
+                <div v-if="hasPointsInvalid" class="pos-alert pos-alert--danger pos-loyalty-error" role="alert">
+                    <i class="bi bi-exclamation-circle-fill" aria-hidden="true"></i>
+                    <span>{{ pointsValidationMessage }}</span>
+                </div>
+
                 <div class="pos-checkout-summary">
                     <div class="pos-checkout-summary__row">
                         <span>Khách hàng</span>
@@ -32,6 +37,15 @@
                             {{ customerName }}
                             <template v-if="customerPhone"> ({{ customerPhone }})</template>
                         </strong>
+                    </div>
+                    <div v-if="isRealCustomer && loyaltyEnabled" class="pos-checkout-summary__row pos-checkout-summary__loyalty">
+                        <span>Điểm tích lũy khách có</span>
+                        <span>
+                            <strong>{{ formatNumber(customerPoints) }} điểm</strong>
+                            <template v-if="customerPoints > 0">
+                                ({{ formatPrice(maxPointsAmountVnd) }})
+                            </template>
+                        </span>
                     </div>
                     <div class="pos-checkout-summary__row">
                         <span>Tổng số lượng</span>
@@ -78,6 +92,13 @@
                         <span>Còn thiếu</span>
                         <strong>{{ formatPrice(shortfallAmount) }}</strong>
                     </div>
+                    <div
+                        v-if="isRealCustomer && loyaltyEnabled && (estimatedPointsEarned > 0 || pointsRedeemedCount > 0)"
+                        class="pos-checkout-summary__row pos-checkout-summary__loyalty-earn"
+                    >
+                        <span>Điểm cộng sau đơn</span>
+                        <strong>+{{ formatNumber(estimatedPointsEarned) }} điểm</strong>
+                    </div>
                 </div>
 
                 <template v-if="isLegacyMode">
@@ -107,7 +128,7 @@
                         <div class="pos-multi-payments__header">
                             <span class="pos-multi-payments__title">Phương thức thanh toán</span>
                             <button
-                                v-if="payments.length < 4"
+                                v-if="payments.length < 5"
                                 type="button"
                                 class="pos-btn pos-btn--outline-accent pos-multi-payments__add-btn"
                                 @click="emit('add-payment')"
@@ -120,41 +141,70 @@
                         <div
                             v-for="(row, idx) in payments"
                             :key="row.id ?? idx"
-                            class="pos-multi-payments__row"
+                            class="pos-multi-payments__row-wrap"
                         >
-                            <select
-                                class="pos-input pos-multi-payments__method-select"
-                                :value="row.method"
-                                :aria-label="`Phương thức dòng ${idx + 1}`"
-                                @change="emit('update-payment', { id: row.id, method: $event.target.value, amount: row.amount })"
-                            >
-                                <option
-                                    v-for="option in paymentMethodOptions"
-                                    :key="option.value"
-                                    :value="option.value"
+                            <div class="pos-multi-payments__row">
+                                <select
+                                    class="pos-input pos-multi-payments__method-select"
+                                    :value="row.method"
+                                    :aria-label="`Phương thức dòng ${idx + 1}`"
+                                    @change="handleRowMethodChange(row, $event.target.value)"
                                 >
-                                    {{ option.label }}
-                                </option>
-                            </select>
+                                    <option
+                                        v-for="option in paymentMethodOptions"
+                                        :key="option.value"
+                                        :value="option.value"
+                                    >
+                                        {{ option.label }}
+                                    </option>
+                                </select>
 
-                            <input
-                                type="text"
-                                inputmode="numeric"
-                                class="pos-input pos-multi-payments__amount-input"
-                                :value="formatNumber(row.amount)"
-                                :aria-label="`Số tiền phương thức ${idx + 1}`"
-                                @input="handleRowAmountInput(row, $event.target.value)"
-                            >
+                                <input
+                                    type="text"
+                                    inputmode="numeric"
+                                    class="pos-input pos-multi-payments__amount-input"
+                                    :value="formatNumber(row.amount)"
+                                    :aria-label="`Số tiền phương thức ${idx + 1}`"
+                                    @input="handleRowAmountInput(row, $event.target.value)"
+                                >
 
-                            <button
-                                v-if="payments.length > 1"
-                                type="button"
-                                class="pos-btn pos-btn--icon pos-btn--outline-danger pos-multi-payments__remove-btn"
-                                :aria-label="`Xóa phương thức dòng ${idx + 1}`"
-                                @click="emit('remove-payment', row.id)"
-                            >
-                                <i class="bi bi-trash" aria-hidden="true"></i>
-                            </button>
+                                <button
+                                    v-if="payments.length > 1"
+                                    type="button"
+                                    class="pos-btn pos-btn--icon pos-btn--outline-danger pos-multi-payments__remove-btn"
+                                    :aria-label="`Xóa phương thức dòng ${idx + 1}`"
+                                    @click="emit('remove-payment', row.id)"
+                                >
+                                    <i class="bi bi-trash" aria-hidden="true"></i>
+                                </button>
+                            </div>
+
+                            <div v-if="row.method === 'points'" class="pos-points-payment-helper">
+                                <label class="pos-points-payment-helper__label">
+                                    <span>Số điểm dùng:</span>
+                                    <input
+                                        type="number"
+                                        min="0"
+                                        :max="customerPoints"
+                                        step="1"
+                                        class="pos-input pos-points-payment-helper__input"
+                                        :value="Math.floor((Number(row.amount) || 0) / pointValue)"
+                                        aria-label="Số điểm tích lũy sử dụng"
+                                        @input="handleRowPointsInput(row, $event.target.value)"
+                                    >
+                                </label>
+                                <span class="pos-points-payment-helper__rate">
+                                    (1 điểm = {{ formatPrice(pointValue) }})
+                                </span>
+                                <button
+                                    v-if="customerPoints > 0"
+                                    type="button"
+                                    class="pos-btn pos-btn--outline-accent pos-points-payment-helper__max-btn"
+                                    @click="applyMaxPointsForRow(row)"
+                                >
+                                    Tối đa
+                                </button>
+                            </div>
                         </div>
                     </div>
                 </template>
@@ -272,7 +322,7 @@ import { computed } from 'vue';
 import { formatNumber, formatPrice, parseMoney } from '../composables/useMoney';
 import VietQrBox from './VietQrBox.vue';
 
-const paymentMethodOptions = [
+const basePaymentMethodOptions = [
     { value: 'cash', label: 'Tiền mặt' },
     { value: 'bank_transfer', label: 'Chuyển khoản' },
     { value: 'card', label: 'Thẻ' },
@@ -337,6 +387,10 @@ const props = defineProps({
         default: false,
     },
     vietqrConfig: {
+        type: Object,
+        default: null,
+    },
+    loyaltyConfig: {
         type: Object,
         default: null,
     },
@@ -430,6 +484,75 @@ const customerName = computed(() => props.customer?.customer_name || 'Khách l�
 const customerPhone = computed(() => props.customer?.customer_phone || '');
 const isRealCustomer = computed(() => Boolean(props.customer && Number(props.customer.id) > 1));
 
+const loyaltyEnabled = computed(() => props.loyaltyConfig?.enabled !== false);
+const pointValue = computed(() => Math.max(1, Math.round(Number(props.loyaltyConfig?.point_value) || 1000)));
+const earnAmount = computed(() => Math.max(1, Math.round(Number(props.loyaltyConfig?.earn_amount) || 10000)));
+const allowPointsOnDiscount = computed(() => Boolean(props.loyaltyConfig?.allow_on_discounted_orders));
+const customerPoints = computed(() =>
+    isRealCustomer.value ? Math.max(0, Math.floor(Number(props.customer?.points) || 0)) : 0
+);
+const maxPointsAmountVnd = computed(() => customerPoints.value * pointValue.value);
+
+const pointsPaymentAmount = computed(() =>
+    normalizedRows.value
+        .filter((row) => row.method === 'points')
+        .reduce((sum, row) => sum + row.amount, 0)
+);
+const pointsRedeemedCount = computed(() => Math.floor(pointsPaymentAmount.value / pointValue.value));
+
+const paymentMethodOptions = computed(() => {
+    const hasExistingPointsRow = normalizedRows.value.some((row) => row.method === 'points');
+    if ((isRealCustomer.value && loyaltyEnabled.value && customerPoints.value > 0) || hasExistingPointsRow) {
+        return [...basePaymentMethodOptions, { value: 'points', label: 'Điểm tích lũy' }];
+    }
+    return basePaymentMethodOptions;
+});
+
+const pointsValidationMessage = computed(() => {
+    if (pointsPaymentAmount.value <= 0) {
+        return '';
+    }
+    if (!loyaltyEnabled.value) {
+        return 'Tính năng thanh toán bằng điểm tích lũy hiện đang tắt.';
+    }
+    if (!isRealCustomer.value) {
+        return 'Khách lẻ không thể thanh toán bằng điểm tích lũy.';
+    }
+    if (pointsPaymentAmount.value % pointValue.value !== 0) {
+        return `Số tiền thanh toán bằng điểm phải là bội số của ${formatPrice(pointValue.value)} (1 điểm).`;
+    }
+    if (pointsPaymentAmount.value > maxPointsAmountVnd.value) {
+        return `Số điểm sử dụng không được vượt quá ${formatNumber(customerPoints.value)} điểm khách đang có (${formatPrice(maxPointsAmountVnd.value)}).`;
+    }
+    if (pointsPaymentAmount.value > props.totalPrice) {
+        return 'Số tiền thanh toán bằng điểm không được vượt quá tổng tiền phải trả.';
+    }
+    return '';
+});
+
+const hasPointsInvalid = computed(() => pointsValidationMessage.value !== '');
+
+const hasOrderAnyDiscount = computed(() => {
+    if (props.orderDiscountAmount > 0) {
+        return true;
+    }
+    return (
+        Array.isArray(props.items) &&
+        props.items.some((item) => Number(item?.discount?.value) > 0)
+    );
+});
+
+const estimatedPointsEarned = computed(() => {
+    if (!isRealCustomer.value || !loyaltyEnabled.value) {
+        return 0;
+    }
+    if (hasOrderAnyDiscount.value && !allowPointsOnDiscount.value) {
+        return 0;
+    }
+    const earnBase = Math.max(0, props.totalPrice - pointsPaymentAmount.value);
+    return Math.floor(earnBase / earnAmount.value);
+});
+
 const currentCustomerDebt = computed(() => Math.max(0, Math.round(Number(props.customer?.debt_amount) || 0)));
 const projectedCustomerDebt = computed(() => currentCustomerDebt.value + shortfallAmount.value);
 
@@ -490,7 +613,7 @@ const isCreditLimitWarned = computed(
 );
 
 const canConfirmCheckout = computed(() => {
-    if (hasNonCashOverflow.value) {
+    if (hasNonCashOverflow.value || hasPointsInvalid.value) {
         return false;
     }
     if (shortfallAmount.value === 0) {
@@ -501,6 +624,50 @@ const canConfirmCheckout = computed(() => {
     }
     return props.canSellOnCredit && isRealCustomer.value && props.sellOnCredit;
 });
+
+function computeMaxPointsVndForRow(row) {
+    if (!isRealCustomer.value || !loyaltyEnabled.value || customerPoints.value <= 0) {
+        return 0;
+    }
+    const otherPaid = (props.payments || [])
+        .filter((entry) => entry.id !== row.id)
+        .reduce((sum, entry) => sum + Math.max(0, Math.round(Number(entry.amount) || 0)), 0);
+    const remaining = Math.max(0, props.totalPrice - otherPaid);
+    const maxPtsByOrder = Math.floor(remaining / pointValue.value);
+    const usablePts = Math.max(0, Math.min(customerPoints.value, maxPtsByOrder));
+    return usablePts * pointValue.value;
+}
+
+function handleRowMethodChange(row, nextMethod) {
+    const method = nextMethod || 'cash';
+    let nextAmount = Math.max(0, Math.round(Number(row.amount) || 0));
+    if (method === 'points') {
+        nextAmount = computeMaxPointsVndForRow(row);
+    }
+    emit('update-payment', {
+        id: row.id,
+        method,
+        amount: nextAmount,
+    });
+}
+
+function handleRowPointsInput(row, rawPoints) {
+    const parsed = Number.parseInt(String(rawPoints ?? '').replace(/[^0-9]/g, ''), 10);
+    const pts = Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
+    emit('update-payment', {
+        id: row.id,
+        method: 'points',
+        amount: pts * pointValue.value,
+    });
+}
+
+function applyMaxPointsForRow(row) {
+    emit('update-payment', {
+        id: row.id,
+        method: 'points',
+        amount: computeMaxPointsVndForRow(row),
+    });
+}
 
 function handleRowAmountInput(row, rawValue) {
     emit('update-payment', {

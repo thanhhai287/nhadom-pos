@@ -2346,3 +2346,105 @@
 .pos-shift-print-actions .pos-btn {
     flex: 1 1 0;
 }
+
+/* T24: Customer Group & Loyalty Points UI */
+.pos-customer-picker__loyalty {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+    margin-bottom: 0.4rem;
+    font-size: 0.8rem;
+}
+
+.pos-customer-picker__group-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.15rem 0.5rem;
+    border-radius: 999px;
+    background: var(--pos-accent-soft, #eef2ff);
+    color: var(--pos-accent, #2f5cdb);
+    font-weight: 600;
+}
+
+.pos-customer-picker__points-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.15rem 0.5rem;
+    border-radius: 999px;
+    background: #fef9c3;
+    color: #854d0e;
+    font-weight: 500;
+}
+
+.pos-customer-dropdown__group {
+    display: inline-block;
+    margin-left: 0.35rem;
+    padding: 0.08rem 0.4rem;
+    border-radius: 999px;
+    background: #eef2ff;
+    color: #2f5cdb;
+    font-size: 0.72rem;
+    font-weight: 600;
+}
+
+.pos-customer-dropdown__points {
+    font-size: 0.78rem;
+    color: #854d0e;
+    font-weight: 600;
+}
+
+.pos-multi-payments__row-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+}
+
+.pos-points-payment-helper {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    padding: 0.35rem 0.6rem;
+    border-radius: var(--pos-radius-sm);
+    background: #fefce8;
+    border: 1px dashed #eab308;
+    font-size: 0.82rem;
+}
+
+.pos-points-payment-helper__label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    margin: 0;
+    font-weight: 600;
+    color: #713f12;
+}
+
+.pos-points-payment-helper__input {
+    width: 84px !important;
+    min-height: 30px !important;
+    padding: 0.2rem 0.45rem !important;
+    text-align: right;
+    font-weight: 700;
+}
+
+.pos-points-payment-helper__rate {
+    color: var(--pos-text-muted);
+    font-size: 0.78rem;
+}
+
+.pos-app .pos-points-payment-helper__max-btn {
+    margin-left: auto;
+    min-height: 28px;
+    padding: 0.15rem 0.55rem;
+    font-size: 0.78rem;
+}
+
+.pos-checkout-summary__loyalty,
+.pos-checkout-summary__loyalty-earn {
+    color: #854d0e;
+}
+

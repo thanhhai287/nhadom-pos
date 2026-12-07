@@ -62,7 +62,15 @@ class PosController extends Controller
             'summary' => $openShift ? $shiftService->summarizeShift($openShift) : null,
         ];
 
-        return view('sale::pos.index', compact('posPermissions', 'vietqrConfig', 'receiptConfig', 'shiftConfig'));
+        $loyaltyConfig = app(\Modules\People\Services\LoyaltyService::class)->resolveConfig($s);
+
+        return view('sale::pos.index', compact(
+            'posPermissions',
+            'vietqrConfig',
+            'receiptConfig',
+            'shiftConfig',
+            'loyaltyConfig'
+        ));
     }
 
 

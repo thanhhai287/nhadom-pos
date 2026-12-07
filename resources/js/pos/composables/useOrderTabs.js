@@ -24,6 +24,15 @@ export const DEFAULT_WALK_IN_CUSTOMER = Object.freeze({
     phone_normalized: null,
     customer_group_id: null,
     customer_group_name: null,
+    customer_group_discount_percent: 0,
+    points: 0,
+    debt_amount: 0,
+    credit_limit_amount: null,
+    credit_limit_days: null,
+    credit_limit_mode: 'block',
+    has_unpaid_invoice: false,
+    oldest_debt_days: 0,
+    is_overdue: false,
 });
 
 function cloneWalkInCustomer() {
@@ -35,13 +44,33 @@ export function sanitizeTabCustomer(raw) {
         return cloneWalkInCustomer();
     }
 
+    const id = Number(raw.id) || 1;
+    const isReal = id > 1;
+
     return {
-        id: Number(raw.id) || 1,
+        id,
         customer_name: String(raw.customer_name || 'Khách lẻ'),
         customer_phone: raw.customer_phone ? String(raw.customer_phone) : '',
         phone_normalized: raw.phone_normalized ? String(raw.phone_normalized) : null,
         customer_group_id: raw.customer_group_id ? Number(raw.customer_group_id) : null,
         customer_group_name: raw.customer_group_name ? String(raw.customer_group_name) : null,
+        customer_group_discount_percent: isReal
+            ? Math.max(0, Math.min(100, Number.parseInt(raw.customer_group_discount_percent, 10) || 0))
+            : 0,
+        points: isReal ? Math.max(0, Number.parseInt(raw.points, 10) || 0) : 0,
+        debt_amount: isReal ? Math.max(0, Math.round(Number(raw.debt_amount) || 0)) : 0,
+        credit_limit_amount:
+            raw.credit_limit_amount !== null && raw.credit_limit_amount !== undefined && raw.credit_limit_amount !== ''
+                ? Math.round(Number(raw.credit_limit_amount))
+                : null,
+        credit_limit_days:
+            raw.credit_limit_days !== null && raw.credit_limit_days !== undefined && raw.credit_limit_days !== ''
+                ? Math.round(Number(raw.credit_limit_days))
+                : null,
+        credit_limit_mode: raw.credit_limit_mode === 'warn' ? 'warn' : 'block',
+        has_unpaid_invoice: Boolean(raw.has_unpaid_invoice),
+        oldest_debt_days: Math.max(0, Math.round(Number(raw.oldest_debt_days) || 0)),
+        is_overdue: Boolean(raw.is_overdue),
     };
 }
 
@@ -155,8 +184,28 @@ export function useOrderTabs(options = {}) {
         }, 0)
     );
 
-    const orderDiscountAmount = computed(() =>
+    const manualOrderDiscountAmount = computed(() =>
         calculateDiscountAmount(itemsSubtotal.value, orderDiscount.value)
+    );
+
+    const groupDiscountPercent = computed(() =>
+        Number(customer.value?.id) > 1
+            ? Math.max(0, Math.min(100, Number.parseInt(customer.value?.customer_group_discount_percent, 10) || 0))
+            : 0
+    );
+
+    const groupDiscountAmount = computed(() =>
+        groupDiscountPercent.value > 0
+            ? Math.round((itemsSubtotal.value * groupDiscountPercent.value) / 100)
+            : 0
+    );
+
+    const isGroupDiscountApplied = computed(
+        () => groupDiscountAmount.value > 0 && groupDiscountAmount.value > manualOrderDiscountAmount.value
+    );
+
+    const orderDiscountAmount = computed(() =>
+        Math.max(manualOrderDiscountAmount.value, groupDiscountAmount.value)
     );
 
     const hasInvalidDiscount = computed(() => {
@@ -691,6 +740,10 @@ export function useOrderTabs(options = {}) {
         orderNote,
         orderDiscount,
         itemsSubtotal,
+        manualOrderDiscountAmount,
+        groupDiscountPercent,
+        groupDiscountAmount,
+        isGroupDiscountApplied,
         orderDiscountAmount,
         hasInvalidDiscount,
         totalPrice,

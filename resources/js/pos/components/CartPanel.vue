@@ -96,13 +96,18 @@
                 >
             </div>
 
-            <div v-if="canDiscount && orderDiscountAmount > 0" class="pos-cart-panel__sub-summary">
+            <div v-if="orderDiscountAmount > 0" class="pos-cart-panel__sub-summary">
                 <div class="pos-cart-panel__sub-row">
                     <span>Tạm tính</span>
                     <span>{{ formatPrice(resolvedItemsSubtotal) }}</span>
                 </div>
                 <div class="pos-cart-panel__sub-row is-discount">
-                    <span>Chiết khấu đơn</span>
+                    <span>
+                        <template v-if="isGroupDiscountApplied">
+                            CK nhóm khách ({{ groupDiscountPercent }}%)
+                        </template>
+                        <template v-else>Chiết khấu đơn</template>
+                    </span>
                     <span>-{{ formatPrice(orderDiscountAmount) }}</span>
                 </div>
             </div>
@@ -169,6 +174,14 @@ const props = defineProps({
     orderDiscountAmount: {
         type: Number,
         default: 0,
+    },
+    groupDiscountPercent: {
+        type: Number,
+        default: 0,
+    },
+    isGroupDiscountApplied: {
+        type: Boolean,
+        default: false,
     },
     totalQuantity: {
         type: Number,
