@@ -1,270 +1,321 @@
 @extends('layouts.app')
 
-@section('title', 'Home')
+@section('title', 'Trang chủ — Bảng điều khiển')
 
 @section('breadcrumb')
     <ol class="breadcrumb border-0 m-0">
-        <li class="breadcrumb-item active">Home</li>
+        <li class="breadcrumb-item active">Trang chủ</li>
     </ol>
 @endsection
 
 @section('content')
-    <div class="container-fluid mt-3">
-        <div class="row">
-            <div class="col-md-6 col-lg-6 col-xl-3">
-                <div class="card border-0">
-                    <div class="card-body p-0 d-flex align-items-center shadow-sm">
-                        <div class="bg-gradient-primary p-4 mfe-3 rounded-left">
-                            <i class="bi bi-bar-chart font-2xl"></i>
-                        </div>
-                        <div>
-                            <div class="text-value text-primary">{{ format_currency($revenue_today) }}</div>
-                            <div class="text-muted text-uppercase font-weight-bold small">Doanh thu hôm nay</div>
-                        </div>
-
-                    </div>
-                </div>
-            </div>
-
-            <div class="col-md-6 col-lg-6 col-xl-3">
-                <div class="card border-0">
-                    <div class="card-body p-0 d-flex align-items-center shadow-sm">
-
-                        <div class=" p-4 mfe-3 rounded-left">
-                            <div class="text-value text-primary">{{ format_currency($revenue_today_cash) }}</div>
-                            <div class="text-muted text-uppercase font-weight-bold small">Tiền mặt</div>
-                        </div>
-                        <div class=" p-4 mfe-3 rounded-left">
-                            <div class="text-value text-primary">{{ format_currency($revenue_today_bank) }}</div>
-                            <div class="text-muted text-uppercase font-weight-bold small">Chuyển khoản</div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            @can('show_total_stats')
-                <div class="col-md-6 col-lg-6 col-xl-3">
-                    <div class="card border-0">
-                        <div class="card-body p-0 d-flex align-items-center shadow-sm">
-                            <div class="bg-gradient-warning p-4 mfe-3 rounded-left">
-                                <i class="bi bi-arrow-return-left font-2xl"></i>
-                            </div>
-                            <div>
-                                <div class="text-value text-warning">{{ format_currency($revenue) }}</div>
-                                <div class="text-muted text-uppercase font-weight-bold small">Tổng doanh thu</div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                <div class="col-md-6 col-lg-6 col-xl-3">
-                    <div class="card border-0">
-                        <div class="card-body p-0 d-flex align-items-center shadow-sm">
-                            <div class="bg-gradient-info p-4 mfe-3 rounded-left">
-                                <i class="bi bi-trophy font-2xl"></i>
-                            </div>
-                            <div>
-                                <div class="text-value text-info">{{ format_currency($profit) }}</div>
-                                <div class="text-muted text-uppercase font-weight-bold small">Lợi nhuận</div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            @endcan
+    <div class="container-fluid mt-3 mb-4">
+        {{-- 1. Thẻ Hôm nay so với Hôm qua --}}
+        <div class="d-flex flex-wrap justify-content-between align-items-center mb-2">
+            <h5 class="mb-0 font-weight-bold text-dark">
+                <i class="bi bi-speedometer2 text-primary mr-1"></i> Tổng quan hôm nay ({{ now()->format('d/m/Y') }})
+            </h5>
+            <span class="text-muted small">So sánh với hôm qua ({{ now()->subDay()->format('d/m/Y') }})</span>
         </div>
-        @can('access_products')
-        <div class="row">
-            <div class="col-md-6 col-lg-6 col-xl-3">
-                <a href="{{ route('products.index', ['stock_filter' => 'low']) }}" class="text-decoration-none">
-                    <div class="card border-0">
-                        <div class="card-body p-0 d-flex align-items-center shadow-sm">
-                            <div class="bg-gradient-warning p-4 mfe-3 rounded-left text-white">
-                                <i class="bi bi-exclamation-triangle font-2xl"></i>
-                            </div>
-                            <div>
-                                <div class="text-value text-warning" data-testid="low-stock-count">{{ number_format($low_stock_count ?? 0) }}</div>
-                                <div class="text-muted text-uppercase font-weight-bold small">Sản phẩm sắp hết hàng</div>
-                            </div>
-                        </div>
-                    </div>
-                </a>
-            </div>
-            <div class="col-md-6 col-lg-6 col-xl-3">
-                <a href="{{ route('products.index', ['stock_filter' => 'out']) }}" class="text-decoration-none">
-                    <div class="card border-0">
-                        <div class="card-body p-0 d-flex align-items-center shadow-sm">
-                            <div class="bg-gradient-danger p-4 mfe-3 rounded-left text-white">
-                                <i class="bi bi-x-octagon font-2xl"></i>
-                            </div>
-                            <div>
-                                <div class="text-value text-danger" data-testid="out-of-stock-count">{{ number_format($out_of_stock_count ?? 0) }}</div>
-                                <div class="text-muted text-uppercase font-weight-bold small">Sản phẩm đã hết hàng</div>
-                            </div>
-                        </div>
-                    </div>
-                </a>
-            </div>
-        </div>
-        @endcan
 
-        @can('show_total_stats')
+        @php
+            $cardColClass = count($today_cards) >= 5 ? 'col-xl col-lg-4 col-md-6 mb-3' : 'col-xl-3 col-md-6 mb-3';
+        @endphp
         <div class="row">
-            <div class="col-md-6 col-lg-6 col-xl-3">
-                <div class="card border-0">
-                    <div class="card-body p-0 d-flex align-items-center shadow-sm">
-                        <div class="bg-gradient-warning p-4 mfe-3 rounded-left">
-                            <i class="bi bi-arrow-return-left font-2xl"></i>
-                        </div>
-                        <div>
-                            <div class="text-value text-warning">{{ format_currency($revenue_month) }}</div>
-                            <div class="text-muted text-uppercase font-weight-bold small">Tổng doanh thu trong tháng {{ now()->format('m-Y') }}</div>
+            @foreach($today_cards as $cardKey => $card)
+                @if($cardKey !== 'gross_profit' || $can_view_profit)
+                    <div class="{{ $cardColClass }}" data-testid="today-card-{{ $card['key'] }}">
+                        <div class="card border-0 shadow-sm h-100 mb-0">
+                            <div class="card-body py-3 px-3 d-flex flex-column justify-content-between">
+                                <div class="d-flex justify-content-between align-items-start mb-2">
+                                    <span class="text-muted text-uppercase font-weight-bold small">{{ $card['label'] }}</span>
+                                    <span class="badge badge-{{ $card['direction'] === 'up' ? 'success' : 'danger' }} px-2 py-1"
+                                          data-testid="today-card-{{ $card['key'] }}-trend">
+                                        {{ $card['arrow'] }} {{ $card['formatted_percent'] }}
+                                    </span>
+                                </div>
+                                <div class="h4 font-weight-bold text-{{ $card['accent'] }} mb-1"
+                                     data-testid="today-card-{{ $card['key'] }}-today">
+                                    {{ $card['is_currency'] ? format_currency($card['today']) : number_format($card['today'], 0, ',', '.') }}
+                                </div>
+                                <div class="small text-muted" data-testid="today-card-{{ $card['key'] }}-yesterday">
+                                    Hôm qua:
+                                    <strong>
+                                        {{ $card['is_currency'] ? format_currency($card['yesterday']) : number_format($card['yesterday'], 0, ',', '.') }}
+                                    </strong>
+                                </div>
+                            </div>
                         </div>
                     </div>
-                </div>
-            </div>
-            <div class="col-md-6 col-lg-6 col-xl-3">
-                <div class="card border-0">
-                    <div class="card-body p-0 d-flex align-items-center shadow-sm">
-                        <div class="bg-gradient-info p-4 mfe-3 rounded-left">
-                            <i class="bi bi-trophy font-2xl"></i>
-                        </div>
-                        <div>
-                            <div class="text-value text-info">{{ format_currency($profit_month) }}</div>
-                            <div class="text-muted text-uppercase font-weight-bold small">Lợi nhuận trong tháng {{ now()->format('m-Y') }}</div>
-                        </div>
-                    </div>
-                </div>
-            </div>
+                @endif
+            @endforeach
         </div>
-        @endcan
-        @can('show_weekly_sales_purchases|show_month_overview')
+
+        {{-- 2. Khối Cần chú ý & Biểu đồ 7 / 30 ngày --}}
         <div class="row mb-4">
-            @can('show_weekly_sales_purchases')
-            <div class="col-xl-9 col-lg-12 col-md-12 col-sm-12">
-                <div class="card border-0 shadow-sm h-100">
-                    <div class="card-header d-flex justify-content-start">
-                        <div class="mr-3 align-content-center text-center align-self-center"> Doanh thu</div>
-                       <div>
-                           <select class="form-control" name="revenue" id="revenue" required>
-                               <option value="Daily">Theo ngày trong tháng {{ now()->format('m-Y') }}</option>
-                               <option value="Monthly">Theo tháng trong năm
-                                   {{ now()->format('Y') }}
-                               </option>
-                               <option value="Yearly">Theo năm </option>
-                           </select>
-                       </div>
-                        <input type="month" id="monthInput" name="monthInput" class="ml-3" lang="vi">
-                        <label for="datepicker">Choose a date:</label>
-                        <input type="date" id="datepicker">
+            <div class="col-xl-8 col-lg-7 mb-3 mb-lg-0">
+                <div class="card border-0 shadow-sm h-100 mb-0">
+                    <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center py-3">
+                        <div>
+                            <strong class="text-dark">
+                                <i class="bi bi-graph-up text-primary mr-1"></i> Biểu đồ doanh thu thuần &amp; dòng tiền
+                            </strong>
+                            <div class="small text-muted">Đơn vị tính: Đồng Việt Nam (₫)</div>
+                        </div>
+                        <div class="btn-group btn-group-sm mt-2 mt-sm-0" role="group" aria-label="Chọn khoảng ngày biểu đồ">
+                            <button type="button"
+                                    class="btn btn-primary js-dashboard-chart-range active"
+                                    data-chart-days="7">
+                                7 ngày gần nhất
+                            </button>
+                            <button type="button"
+                                    class="btn btn-outline-primary js-dashboard-chart-range"
+                                    data-chart-days="30">
+                                30 ngày gần nhất
+                            </button>
+                        </div>
                     </div>
                     <div class="card-body">
-                        <canvas id="salesPurchasesChart"></canvas>
-                    </div>
-                </div>
-            </div>
-            <div class="col-xl-3 col-lg-12 col-md-12 col-sm-12">
-                <div class="card border-0 shadow-sm h-100">
-                    <div class="card-header">
-                        Tổng quan trong hôm nay
-                    </div>
-                    <div class="card-body d-flex justify-content-center">
-                        <div class="chart-container" style="position: relative; height:auto; width:280px">
-                            <canvas id="currentDailyChart"></canvas>
-                        </div>
-                    </div>
-                    <div class="card-header d-flex">
-                        <div>
-                            Tổng quan trong tháng
-                        </div>
-                        <input type="month" id="monthInputDoughnut" name="monthInputDoughnut" class="ml-3">
-                    </div>
-                    <div class="card-body d-flex justify-content-center">
-                        <div class="chart-container" style="position: relative; height:auto; width:280px">
-                            <canvas id="currentMonthChart"></canvas>
+                        <div style="position: relative; min-height: 310px;">
+                            <canvas id="dashboardRevenueCashflowChart"
+                                    data-chart-endpoint="{{ route('dashboard.chart-data') }}"></canvas>
                         </div>
                     </div>
                 </div>
             </div>
-            @endcan
+
+            <div class="col-xl-4 col-lg-5">
+                <div class="card border-0 shadow-sm h-100 mb-0" data-testid="attention-block">
+                    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                        <strong class="text-dark">
+                            <i class="bi bi-exclamation-diamond-fill text-warning mr-1"></i> Cần chú ý
+                        </strong>
+                        <span class="badge badge-light border text-muted">Cảnh báo vận hành</span>
+                    </div>
+                    <div class="list-group list-group-flush">
+                        {{-- Mục 1: Hàng sắp hết / đã hết hàng --}}
+                        <div class="list-group-item py-3" data-testid="attention-stock">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <span class="font-weight-bold text-dark">
+                                    <i class="bi bi-box-seam text-warning mr-1"></i> Tồn kho cảnh báo
+                                </span>
+                                <span class="badge badge-{{ $attention['stock']['count'] > 0 ? 'warning' : 'secondary' }} badge-pill">
+                                    {{ number_format($attention['stock']['count'], 0, ',', '.') }}
+                                </span>
+                            </div>
+                            <div class="d-flex flex-wrap justify-content-between small">
+                                <a href="{{ $attention['stock']['low_url'] }}" class="text-warning font-weight-bold mr-2">
+                                    Sản phẩm sắp hết hàng:
+                                    <span data-testid="low-stock-count">{{ number_format($low_stock_count ?? 0) }}</span>
+                                </a>
+                                <a href="{{ $attention['stock']['out_url'] }}" class="text-danger font-weight-bold">
+                                    Sản phẩm đã hết hàng:
+                                    <span data-testid="out-of-stock-count">{{ number_format($out_of_stock_count ?? 0) }}</span>
+                                </a>
+                            </div>
+                        </div>
+
+                        {{-- Mục 2: Công nợ quá hạn / đến hạn nhắc nợ --}}
+                        <a href="{{ $attention['overdue_debts']['url'] }}"
+                           class="list-group-item list-group-item-action py-3 d-flex justify-content-between align-items-center"
+                           data-testid="attention-overdue-debts">
+                            <div>
+                                <div class="font-weight-bold text-dark">
+                                    <i class="bi bi-person-exclamation text-danger mr-1"></i> Công nợ quá hạn / đến hạn nhắc
+                                </div>
+                                <div class="small text-muted">
+                                    @if($attention['overdue_debts']['count'] > 0)
+                                        Tổng dư nợ cần nhắc: <strong>{{ format_currency($attention['overdue_debts']['total_amount']) }}</strong>
+                                    @else
+                                        Không có khách hàng quá hạn công nợ
+                                    @endif
+                                </div>
+                            </div>
+                            <span class="badge badge-{{ $attention['overdue_debts']['count'] > 0 ? 'danger' : 'secondary' }} badge-pill"
+                                  data-testid="overdue-debts-count">
+                                {{ number_format($attention['overdue_debts']['count'], 0, ',', '.') }}
+                            </span>
+                        </a>
+
+                        {{-- Mục 3: Ca bán hàng đang mở chưa đóng / mở quá lâu --}}
+                        <a href="{{ $attention['open_shifts']['url'] }}"
+                           class="list-group-item list-group-item-action py-3 d-flex justify-content-between align-items-center"
+                           data-testid="attention-open-shifts">
+                            <div>
+                                <div class="font-weight-bold text-dark">
+                                    <i class="bi bi-clock-history text-info mr-1"></i> Ca bán hàng chưa đóng
+                                </div>
+                                <div class="small text-muted">
+                                    @if($attention['open_shifts']['long_open_count'] > 0)
+                                        <span class="text-danger font-weight-bold">
+                                            {{ $attention['open_shifts']['long_open_count'] }} ca mở quá 12 giờ chưa kết ca
+                                        </span>
+                                    @elseif($attention['open_shifts']['count'] > 0)
+                                        Đang có ca làm việc mở tại quầy
+                                    @else
+                                        Tất cả ca bán hàng đã đóng
+                                    @endif
+                                </div>
+                            </div>
+                            <span class="badge badge-{{ $attention['open_shifts']['long_open_count'] > 0 ? 'danger' : ($attention['open_shifts']['count'] > 0 ? 'info' : 'secondary') }} badge-pill"
+                                  data-testid="open-shifts-count">
+                                {{ number_format($attention['open_shifts']['count'], 0, ',', '.') }}
+                            </span>
+                        </a>
+
+                        {{-- Mục 4: Đơn hàng còn nợ (due_amount > 0) --}}
+                        <a href="{{ $attention['unpaid_orders']['url'] }}"
+                           class="list-group-item list-group-item-action py-3 d-flex justify-content-between align-items-center"
+                           data-testid="attention-unpaid-orders">
+                            <div>
+                                <div class="font-weight-bold text-dark">
+                                    <i class="bi bi-receipt-cutoff text-primary mr-1"></i> Đơn hàng còn nợ
+                                </div>
+                                <div class="small text-muted">
+                                    @if($attention['unpaid_orders']['count'] > 0)
+                                        Tổng còn phải thu: <strong>{{ format_currency($attention['unpaid_orders']['total_due_amount']) }}</strong>
+                                    @else
+                                        Không có hóa đơn nợ chưa thanh toán
+                                    @endif
+                                </div>
+                            </div>
+                            <span class="badge badge-{{ $attention['unpaid_orders']['count'] > 0 ? 'primary' : 'secondary' }} badge-pill"
+                                  data-testid="unpaid-orders-count">
+                                {{ number_format($attention['unpaid_orders']['count'], 0, ',', '.') }}
+                            </span>
+                        </a>
+
+                        {{-- Mục 5: Chương trình khuyến mãi & Voucher sắp hết hạn (7 ngày tới) --}}
+                        <div class="list-group-item py-3" data-testid="attention-expiring-offers">
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <span class="font-weight-bold text-dark">
+                                    <i class="bi bi-gift text-success mr-1"></i> Khuyến mãi &amp; Voucher sắp hết hạn
+                                </span>
+                                <span class="badge badge-{{ $attention['expiring_offers']['count'] > 0 ? 'warning' : 'secondary' }} badge-pill"
+                                      data-testid="expiring-offers-count">
+                                    {{ number_format($attention['expiring_offers']['count'], 0, ',', '.') }}
+                                </span>
+                            </div>
+                            <div class="d-flex flex-wrap justify-content-between small">
+                                <a href="{{ $attention['expiring_offers']['promotions_url'] }}" class="text-primary mr-2">
+                                    Chương trình KM (7 ngày tới): <strong>{{ $attention['expiring_offers']['promotions_count'] }}</strong>
+                                </a>
+                                <a href="{{ $attention['expiring_offers']['vouchers_url'] }}" class="text-primary">
+                                    Voucher (7 ngày tới): <strong>{{ $attention['expiring_offers']['vouchers_count'] }}</strong>
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
         </div>
-    @endcan
 
-    @can('show_total_stats')
-            <div class="row " style="width: 100%; margin: 0!important;">
-                <div class="col-lg-6 col-md-6 col-sm 12 " style="padding-right: 0">
-                    <div class="card border-0 shadow-sm h-100">
-                        <div class="card-header">
-                            Tổng ly bán được trong hôm nay: <span class="font-weight-bold text-danger">{{$total_statistics_day}}</span>
-                        </div>
-                        <div class="card-body p-0 align-items-center shadow-sm d-flex flex-column justify-content-start flex-wrap">
-                            <div class="row"  style="width: 100%">
-                                <div class="col-6 p-0" style="padding: 0px 0px 0px 10px!important;">
-                                    @for($i = 0; $i < count($statistics_day) / 2; $i += 1)
-                                        @php
-                                            $statistic = $statistics_day->get($i);
-                                        @endphp
-                                        @if($statistic != null && $statistic->count != null && $statistic->count > 0)
-                                        <div class="mr-3  d-flex justify-content-between">
-                                            <div class="text-muted" style="font-weight: 600;">{{$statistic->product_name}}: </div>
-                                            <div class="text-danger" style="font-weight: 500;">{{$statistic->count}}</div>
-                                        </div>
-                                        @endif
-                                    @endfor
-                                </div>
-                                <div class="col-6 p-0" style="padding: 0px 0px 0px 10px!important;">
-                                    @for($i = count($statistics_day) / 2; $i < count($statistics_month); $i += 1)
-                                        @php
-                                            $statistic = $statistics_day->get($i);
-                                        @endphp
-                                        @if($statistic != null && $statistic->count != null  && $statistic->count > 0)
-                                        <div class="mr-3 d-flex justify-content-between">
-                                            <div class="text-muted" style="font-weight: 600;">{{$statistic->product_name}}: </div>
-                                            <div class="text-danger" style="font-weight: 500;">{{$statistic->count}}</div>
-                                        </div>
-                                        @endif
-                                    @endfor
-                                </div>
-                            </div>
-
-                        </div>
+        {{-- 3. Top 10 sản phẩm & Top 10 khách hàng trong tháng --}}
+        <div class="row">
+            <div class="col-lg-6 mb-3 mb-lg-0">
+                <div class="card border-0 shadow-sm h-100 mb-0" data-testid="top-products-card">
+                    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                        <strong class="text-dark">
+                            <i class="bi bi-trophy text-warning mr-1"></i> Top 10 sản phẩm bán chạy tháng {{ $month_label }}
+                        </strong>
                     </div>
-                </div>
-                <div class="col-lg-6 col-md-6 col-sm 12" style="padding-right: 0">
-                    <div class="card border-0 shadow-sm h-100">
-                        <div class="card-header">
-                            Tổng ly bán được trong tháng {{ now()->format('m-Y') }}: <span class="text-danger font-weight-bold">{{$total_statistics_month}}</span>
-                        </div>
-                        <div class="card-body p-0 align-items-center shadow-sm d-flex flex-column justify-content-start flex-wrap">
-                            <div class="row" style="width: 100%">
-                                <div class="col-6 p-0" style="padding: 0px 0px 0px 10px!important;">
-                                    @for($i = 0; $i < count($statistics_month) / 2; $i += 1)
-                                        @php
-                                            $statistic = $statistics_month->get($i);
-                                        @endphp
-
-                                        <div class="mr-3  d-flex justify-content-between">
-                                            <div class="text-muted" style="font-weight: 600;">{{$statistic->product_name}}: </div>
-                                            <div class="text-danger" style="font-weight: 500;">{{$statistic->count}}</div>
-                                        </div>
-                                    @endfor
-                                </div>
-                                <div class="col-6 p-0" style="padding: 0px 0px 0px 10px!important;">
-                                    @for($i = round(count($statistics_month) / 2); $i < count($statistics_month); $i += 1)
-                                        @php
-                                            $statistic = $statistics_month->get($i);
-                                        @endphp
-                                        <div class="mr-3 d-flex justify-content-between">
-                                            <div class="text-muted" style="font-weight: 600;">{{$statistic->product_name}}: </div>
-                                            <div class="text-danger" style="font-weight: 500;">{{$statistic->count}}</div>
-                                        </div>
-                                    @endfor
-                                </div>
-                            </div>
-
+                    <div class="card-body p-0">
+                        <div class="table-responsive">
+                            <table class="table table-hover table-striped mb-0">
+                                <thead class="thead-light">
+                                    <tr>
+                                        <th style="width: 48px;" class="text-center">#</th>
+                                        <th>Sản phẩm</th>
+                                        <th class="text-right">Số lượng</th>
+                                        <th class="text-right">Doanh thu</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @forelse($top_products as $idx => $prod)
+                                        <tr>
+                                            <td class="text-center font-weight-bold text-muted">{{ $idx + 1 }}</td>
+                                            <td>
+                                                <div class="font-weight-bold text-dark">{{ $prod['product_name'] }}</div>
+                                                @if(!empty($prod['product_code']))
+                                                    <div class="small text-muted">{{ $prod['product_code'] }}</div>
+                                                @endif
+                                            </td>
+                                            <td class="text-right font-weight-bold">
+                                                {{ number_format($prod['quantity'], 0, ',', '.') }}
+                                                <span class="small text-muted">{{ $prod['product_unit'] }}</span>
+                                            </td>
+                                            <td class="text-right text-primary font-weight-bold">
+                                                {{ format_currency($prod['revenue']) }}
+                                            </td>
+                                        </tr>
+                                    @empty
+                                        <tr>
+                                            <td colspan="4" class="text-center text-muted py-4">
+                                                Chưa có dữ liệu bán hàng trong tháng {{ $month_label }}.
+                                            </td>
+                                        </tr>
+                                    @endforelse
+                                </tbody>
+                            </table>
                         </div>
                     </div>
                 </div>
             </div>
-    @endcan
+
+            <div class="col-lg-6">
+                <div class="card border-0 shadow-sm h-100 mb-0" data-testid="top-customers-card">
+                    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                        <strong class="text-dark">
+                            <i class="bi bi-people-fill text-info mr-1"></i> Top 10 khách hàng chi tiêu tháng {{ $month_label }}
+                        </strong>
+                    </div>
+                    <div class="card-body p-0">
+                        <div class="table-responsive">
+                            <table class="table table-hover table-striped mb-0">
+                                <thead class="thead-light">
+                                    <tr>
+                                        <th style="width: 48px;" class="text-center">#</th>
+                                        <th>Khách hàng</th>
+                                        <th class="text-right">Số đơn</th>
+                                        <th class="text-right">Chi tiêu thuần</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @forelse($top_customers as $idx => $cust)
+                                        <tr>
+                                            <td class="text-center font-weight-bold text-muted">{{ $idx + 1 }}</td>
+                                            <td>
+                                                <div class="font-weight-bold text-dark">{{ $cust['customer_name'] }}</div>
+                                                @if(!empty($cust['customer_phone']))
+                                                    <div class="small text-muted">{{ $cust['customer_phone'] }}</div>
+                                                @endif
+                                            </td>
+                                            <td class="text-right font-weight-bold">
+                                                {{ number_format($cust['orders_count'], 0, ',', '.') }}
+                                            </td>
+                                            <td class="text-right text-success font-weight-bold">
+                                                {{ format_currency($cust['total_spent']) }}
+                                            </td>
+                                        </tr>
+                                    @empty
+                                        <tr>
+                                            <td colspan="4" class="text-center text-muted py-4">
+                                                Chưa có giao dịch khách hàng định danh trong tháng {{ $month_label }}.
+                                            </td>
+                                        </tr>
+                                    @endforelse
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
     </div>
+
+    <script type="application/json" id="dashboard-initial-chart-data">
+        {!! json_encode($initial_chart, JSON_UNESCAPED_UNICODE) !!}
+    </script>
 @endsection
 
 @section('third_party_scripts')

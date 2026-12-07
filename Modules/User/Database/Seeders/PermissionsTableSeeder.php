@@ -20,12 +20,13 @@ class PermissionsTableSeeder extends Seeder
             //User Mangement
             'edit_own_profile',
             'access_user_management',
-            //Dashboard
+            //Dashboard & Profit Visibility
             'show_total_stats',
             'show_month_overview',
             'show_weekly_sales_purchases',
             'show_monthly_cashflow',
             'show_notifications',
+            'view_cost_and_profit',
             //Products
             'access_products',
             'create_products',

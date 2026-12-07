@@ -18,6 +18,9 @@ Route::group(['middleware' => 'auth'], function () {
     Route::get('/home', 'HomeController@index')
         ->name('home');
 
+    Route::get('/dashboard/chart-data', 'HomeController@chartData')
+        ->name('dashboard.chart-data');
+
     Route::get('/sales-purchases/chart-data', 'HomeController@salesPurchasesChart')
         ->name('sales-purchases.chart');
 

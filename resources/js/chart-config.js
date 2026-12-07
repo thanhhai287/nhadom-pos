@@ -1,469 +1,185 @@
-$(document).ready(function () {
-    const currentDate = new Date();
+const vndFormatter = new Intl.NumberFormat('vi-VN', {
+    maximumFractionDigits: 0,
+});
 
-    // Get the year and month
-    const year = currentDate.getFullYear();
-    const month = (currentDate.getMonth() + 1).toString().padStart(2, '0'); // Month is zero-indexed,
+export function formatVndChartValue(value) {
+    const numeric = Number.isFinite(Number(value)) ? Math.round(Number(value)) : 0;
+    return `${vndFormatter.format(numeric)} ₫`;
+}
 
+export function buildDashboardChartDatasets(payload) {
+    const datasets = [
+        {
+            type: 'bar',
+            label: 'Doanh thu thuần',
+            data: Array.isArray(payload?.net_revenue) ? payload.net_revenue : [],
+            backgroundColor: 'rgba(37, 99, 235, 0.78)',
+            borderColor: '#2563EB',
+            borderWidth: 1,
+            borderRadius: 3,
+        },
+        {
+            type: 'line',
+            label: 'Thực thu sổ quỹ',
+            data: Array.isArray(payload?.cash_in) ? payload.cash_in : [],
+            borderColor: '#059669',
+            backgroundColor: 'rgba(5, 150, 105, 0.15)',
+            borderWidth: 2,
+            tension: 0.25,
+            pointRadius: 3,
+        },
+        {
+            type: 'line',
+            label: 'Thực chi sổ quỹ',
+            data: Array.isArray(payload?.cash_out) ? payload.cash_out : [],
+            borderColor: '#DC2626',
+            backgroundColor: 'rgba(220, 38, 38, 0.12)',
+            borderWidth: 2,
+            tension: 0.25,
+            pointRadius: 3,
+        },
+    ];
 
-    // Set the value of the month input to the current year and month
-    document.getElementById('monthInput').value = `${year}-${month}`;
-    document.getElementById('monthInputDoughnut').value = `${year}-${month}`;
+    if (Array.isArray(payload?.gross_profit)) {
+        datasets.splice(1, 0, {
+            type: 'line',
+            label: 'Lãi gộp',
+            data: payload.gross_profit,
+            borderColor: '#D97706',
+            backgroundColor: 'rgba(217, 119, 6, 0.15)',
+            borderWidth: 2,
+            borderDash: [4, 3],
+            tension: 0.25,
+            pointRadius: 3,
+        });
+    }
 
+    return datasets;
+}
 
-    const drawColumnDataNumber = {
-        id: 'drawColumnDataNumber',
-        afterDatasetsDraw: function (chart, args, options) {
-            // To only draw at the end of animation, check for easing === 1
-            var ctx = chart.ctx;
-            chart.data.datasets.forEach(function (dataset, i) {
-                var meta = chart.getDatasetMeta(i);
-                if (!meta.hidden) {
-                    meta.data.forEach(function (element, index) {
-                        if (dataset.data[index] <= 0) return;
-                        // Draw the text in black, with the specified font
-                        ctx.fillStyle = 'rgb(0,0,0)';
-                        var fontSize = 16;
-                        var fontStyle = 'normal';
-                        var fontFamily = 'Helvetica Neue';
-                        ctx.font = Chart.helpers.fontString(fontSize, fontStyle, fontFamily);
-                        // Just naively convert to string for now
-                        var dataString = formatPrice(dataset.data[index]).toString();
-                        // Make sure alignment settings are correct
-                        ctx.textAlign = 'center';
-                        ctx.textBaseline = 'middle';
-                        var padding = 5;
-                        var position = element.tooltipPosition();
-                        ctx.fillText(dataString, position.x , position.y);
-                    });
-                }
+export function buildDashboardChartConfig(payload) {
+    return {
+        type: 'bar',
+        data: {
+            labels: Array.isArray(payload?.labels) ? payload.labels : [],
+            datasets: buildDashboardChartDatasets(payload),
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: {
+                mode: 'index',
+                intersect: false,
+            },
+            scales: {
+                x: {
+                    grid: {
+                        display: false,
+                    },
+                },
+                y: {
+                    beginAtZero: true,
+                    ticks: {
+                        callback(value) {
+                            return formatVndChartValue(value);
+                        },
+                    },
+                },
+            },
+            plugins: {
+                legend: {
+                    position: 'top',
+                },
+                tooltip: {
+                    callbacks: {
+                        label(context) {
+                            const label = context.dataset?.label || '';
+                            const value = context.parsed?.y ?? context.raw ?? 0;
+                            return `${label}: ${formatVndChartValue(value)}`;
+                        },
+                    },
+                },
+            },
+        },
+    };
+}
+
+export function initDashboardChart() {
+    if (typeof document === 'undefined') {
+        return null;
+    }
+
+    const canvas = document.getElementById('dashboardRevenueCashflowChart');
+    if (!canvas || typeof window === 'undefined' || typeof window.Chart === 'undefined') {
+        return null;
+    }
+
+    let initialPayload = { labels: [], net_revenue: [], cash_in: [], cash_out: [] };
+    const initialScript = document.getElementById('dashboard-initial-chart-data');
+    if (initialScript && initialScript.textContent) {
+        try {
+            initialPayload = JSON.parse(initialScript.textContent);
+        } catch (_err) {
+            // Keep fallback empty payload
+        }
+    }
+
+    const chart = new window.Chart(canvas, buildDashboardChartConfig(initialPayload));
+    const endpoint = canvas.getAttribute('data-chart-endpoint') || '/dashboard/chart-data';
+    const buttons = Array.from(document.querySelectorAll('.js-dashboard-chart-range'));
+
+    const setActiveButton = (selectedDays) => {
+        buttons.forEach((btn) => {
+            const btnDays = Number(btn.getAttribute('data-chart-days'));
+            const isActive = btnDays === selectedDays;
+            btn.classList.toggle('active', isActive);
+            btn.classList.toggle('btn-primary', isActive);
+            btn.classList.toggle('btn-outline-primary', !isActive);
+        });
+    };
+
+    const loadRange = (days) => {
+        const normalizedDays = Number(days) === 30 ? 30 : 7;
+        setActiveButton(normalizedDays);
+
+        const url = `${endpoint}?days=${normalizedDays}`;
+        if (typeof window.fetch === 'function') {
+            window.fetch(url, {
+                headers: {
+                    Accept: 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                },
+                credentials: 'same-origin',
+            })
+                .then((res) => (res.ok ? res.json() : Promise.reject(new Error('Chart load failed'))))
+                .then((payload) => {
+                    chart.data.labels = Array.isArray(payload.labels) ? payload.labels : [];
+                    chart.data.datasets = buildDashboardChartDatasets(payload);
+                    chart.update();
+                })
+                .catch(() => {});
+        } else if (typeof window.$ !== 'undefined' && typeof window.$.getJSON === 'function') {
+            window.$.getJSON(url, (payload) => {
+                chart.data.labels = Array.isArray(payload.labels) ? payload.labels : [];
+                chart.data.datasets = buildDashboardChartDatasets(payload);
+                chart.update();
             });
         }
     };
 
-    var formatPrice = function (value) {
-        let val = (value/1).toFixed(0).replace('.', ',')
-        return  val.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".")
+    buttons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+            loadRange(Number(btn.getAttribute('data-chart-days')));
+        });
+    });
+
+    return chart;
+}
+
+if (typeof document !== 'undefined') {
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initDashboardChart);
+    } else {
+        initDashboardChart();
     }
-
-    let salesPurchasesBar = document.getElementById('salesPurchasesChart');
-    let overviewChart = document.getElementById('currentDailyChart');
-    let overviewChartMonth = document.getElementById('currentMonthChart');
-
-    let salesPurchasesChart = new Chart(salesPurchasesBar, {
-        type: 'bar',
-        options: {
-            animation: {
-                duration: 500,
-                easing: "easeOutQuart",
-                onComplete: function({ chart }) {
-                    const ctx = chart.ctx;
-                    ctx.textAlign = 'center';
-                    ctx.textBaseline = 'bottom';
-                    chart.config.data.datasets.forEach(function(dataset, i) {
-                        const meta = chart.getDatasetMeta(i);
-
-                        meta.data.forEach(function(bar, index) {
-                            const data = dataset.data[index];
-                            if (data > 0 ) {
-                                ctx.fillText(formatPrice(data), bar.x, bar.y - 5);
-                            }
-                        });
-                    });
-                }
-            },
-            scales: {
-                x: {
-                    display: true
-                },
-                y: {
-                    stacked: true
-                }
-            }
-            ,
-            plugins: {
-                tooltip: {
-                    callbacks: {
-                        label: function(context) {
-                            var data = context.dataset.customData[context.dataIndex];
-                            var datatotal = context.dataset.data[context.dataIndex];
-                            return `Tổng: ${formatPrice(datatotal)} | Tiền mặt: ${formatPrice(data["Cash"])} | Chuyển khoản: ${formatPrice(data["Bank Transfer"])} | Tổng số ly : ${data['Count']}`;
-                        }
-                    }
-                }
-            }
-        },
-
-    });
-
-    let currentMonthChart = new Chart(overviewChartMonth, {
-        type: 'doughnut',
-        plugins: [drawColumnDataNumber]
-    });
-
-    $.get('/sales-purchases/chart-data', function (response) {
-        var label = [];
-        var setdataProduct = [];
-        var end = new Date().getDate();
-        var month = new Date().getMonth();
-        for (var i = 1; i<=end;i++){
-            label.push(i);
-        }
-
-        var datas = [];
-        var lables = [];
-        var datas_custom = [];
-        var dataset = [];
-        var dataset_custom = [];
-
-
-        $.each(label, function (i, item) {
-            datas[" " + item] = 0;
-            datas_custom[" " + item] = {
-                "Bank Transfer": 0,
-                "Cash": 0,
-                "Count": 0
-            };
-        })
-        response.sales.original.statistics_data.forEach(function (item, idx) {
-            if (item.statistic_day !== 0) {
-                var date = new Date(item.statistic_day).getDate();
-                if (!datas_custom[" " +date]) {
-                    datas_custom[" " +date] = {};
-                }
-                datas_custom[" " + date]['Count'] = parseInt(item.count);
-            }
-        });
-
-        var total = 0;
-        response.sales.original.data.forEach(function (item, idx) {
-            var date = item.date;
-            date = new Date(item.date).getDate();
-            total += parseInt(item.count) / 100;
-            if (!datas[" " + date]) {
-                datas[" " + date] = parseInt(item.count) / 100;
-            } else {
-                datas[" " + date] += parseInt(item.count) / 100;
-            }
-            if (!datas_custom[" " + date]) {
-                datas_custom[" " + date] = {};
-            }
-            datas_custom[" " + date][item.payment_method] = parseInt(item.count) / 100;
-        });
-
-        $.each(label, function (i, item) {
-            var label_item =  item;
-            lables.push(label_item)
-            dataset[i] = datas[" " + item] || 0;
-            dataset_custom[i] = datas_custom[" " + item] || {
-                "Bank Transfer": 0,
-                "Cash": 0,
-                "Count": 0
-            };
-        })
-
-        var  data = {
-            labels: lables,
-            datasets: [{
-                label: 'Doanh thu',
-                data: dataset,
-                customData: dataset_custom,
-                backgroundColor: [
-                    '#6366F1',
-                ],
-                borderColor: [
-                    '#6366F1',
-                ],
-                borderWidth: 1
-            }
-            ]
-        }
-
-        salesPurchasesChart.data = data;
-        salesPurchasesChart.update();
-    });
-
-
-    $.get('/current-month/chart-data', function (response) {
-        let currentDailyChart = new Chart(overviewChart, {
-            type: 'doughnut',
-            data: {
-                labels: ['Ca sáng', 'Ca chiều', 'Ca tối'],
-                datasets: [{
-                    data: [response.morning, response.afternoon, response.night],
-                    backgroundColor: [
-                        '#F59E0B',
-                        '#0284C7',
-                        '#EF4444',
-                    ],
-                    hoverBackgroundColor: [
-                        '#F59E0B',
-                        '#0284C7',
-                        '#EF4444',
-                    ],
-                }]
-            },
-            plugins: [drawColumnDataNumber]
-        });
-
-        var data =  {
-            labels: ['Ca sáng', 'Ca chiều', 'Ca tối'],
-                datasets: [{
-                data: [response.morningMonth, response.afternoonMonth, response.nightMonth],
-                backgroundColor: [
-                    '#F59E0B',
-                    '#0284C7',
-                    '#EF4444',
-                ],
-                hoverBackgroundColor: [
-                    '#F59E0B',
-                    '#0284C7',
-                    '#EF4444',
-                ],
-            }]
-        }
-        currentMonthChart.data = data;
-        currentMonthChart.update();
-
-    });
-
-    $(function() {
-        $("#revenue").change(function() {
-            var picker_value = $(this).val();
-            if(!picker_value) return;
-            $.ajaxSetup({
-                headers: {
-                    'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
-                }
-            });
-            $.post('/sales-purchases/chart-data', {picker_value : picker_value}).done(
-              function (response) {
-                  var label = [];
-
-                  if (picker_value == 'Monthly'){
-                      var start = 1;
-                      var end = new Date().getMonth();
-                      var year = new Date().getFullYear();
-                      for (i = start;i<=end+1;i++){
-                          label.push(i);
-                      }
-                  } else if (picker_value == 'Yearly'){
-                      var start = 2024;
-                      var end = new Date().getFullYear();
-                      for (i = start;i<=end;i++){
-                          label.push(i);
-                      }
-                  } else  {
-                      var end = new Date().getDate();
-                      var month = new Date().getMonth();
-                      for (var i = 1; i<=end;i++){
-                          label.push(i);
-                      }
-                  };
-
-                  var datas = [];
-                  var lables = [];
-                  var datas_custom = [];
-
-                  var dataset = [];
-                  var dataset_custom = [];
-
-                  $.each(label, function (i, item) {
-                      datas[" " + item] = 0;
-                      datas_custom[" " + item] = {
-                          "Bank Transfer": 0,
-                          "Cash": 0
-                      };
-                  })
-
-                  response.sales.original.statistics_data.forEach(function (item, idx) {
-                      if (item.statistic_day !== 0) {
-                          var date = item.statistic_day;
-                          if(picker_value != 'Monthly' && picker_value != 'Yearly') {
-                              date = new Date(item.statistic_day).getDate();
-                          }
-                          if (!datas_custom[" " +date]) {
-                              datas_custom[" " +date] = {};
-                          }
-                          datas_custom[" " + date]['Count'] = parseInt(item.count);
-                      }
-                  });
-
-                  response.sales.original.data.forEach(function (item, idx) {
-                      var date = item.date;
-                      if(picker_value != 'Monthly' && picker_value != 'Yearly') {
-                           date = new Date(item.date).getDate();
-                      }
-
-                      if (!datas[" " + date]) {
-                          datas[" " + date] = parseInt(item.count) / 100;
-                      } else {
-                          datas[" " + date] += parseInt(item.count) / 100;
-                      }
-                      if (!datas_custom[" " + date]) {
-                          datas_custom[" " + date] = {};
-                      }
-                      datas_custom[" " + date][item.payment_method] = parseInt(item.count) / 100;
-                  });
-
-                  $.each(label, function (i, item) {
-                      var label_item = picker_value == 'Monthly' ? "Tháng " + item : item;
-                      lables.push(label_item)
-                      dataset[i] = datas[" " + item] || 0;
-                      dataset_custom[i] = datas_custom[" " + item] || {
-                          "Bank Transfer": 0,
-                          "Cash": 0
-                      };
-                  })
-                  var  data = {
-                              labels: lables,
-                              datasets: [{
-                                  label: 'Doanh thu',
-                                  data: dataset,
-                                  customData: dataset_custom,
-                                  backgroundColor: [
-                                      '#6366F1',
-                                  ],
-                                  borderColor: [
-                                      '#6366F1',
-                                  ],
-                                  borderWidth: 1
-                              }
-                              ]
-                          }
-                  salesPurchasesChart.data = data;
-                  salesPurchasesChart.update();
-              }
-            );
-        });
-
-        $('#monthInput').change(function (){
-            var inputString = $('#monthInput').val();
-            if(!inputString) return;
-            const parts = inputString.split('-');
-            const year = parseInt(parts[0], 10); // Convert year part to a number
-            const month = parseInt(parts[1], 10); // Convert month part to a number
-            $.ajaxSetup({
-                headers: {
-                    'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
-                }
-            });
-            $.post('/sales-purchases/chart-data', {picker_value : 'Daily_Month', month, year}).done(
-                function (response) {
-                    var label = [];
-                    var end = new Date(year, month, 0).getDate();
-
-                    for (var i = 1; i<=end;i++){
-                        label.push(i);
-                    }
-
-                    var datas = [];
-                    var lables = [];
-                    var datas_custom = [];
-
-                    var dataset = [];
-                    var dataset_custom = [];
-
-                    $.each(label, function (i, item) {
-                        datas[" " + item] = 0;
-                        datas_custom[" " + item] = {
-                            "Bank Transfer": 0,
-                            "Cash": 0,
-                            "Count": 0
-                        };
-                    })
-
-                    response.sales.original.statistics_data.forEach(function (item, idx) {
-                        if (item.statistic_day !== 0) {
-                            var date = new Date(item.statistic_day).getDate();
-                            if (!datas_custom[" " +date]) {
-                                datas_custom[" " +date] = {};
-                            }
-                            datas_custom[" " + date]['Count'] = parseInt(item.count);
-                        }
-                    });
-
-                    var total = 0;
-                    response.sales.original.data.forEach(function (item, idx) {
-                        var date = item.date;
-                        date = new Date(item.date).getDate();
-                        total += parseInt(item.count) / 100;
-                        if (!datas[" " + date]) {
-                            datas[" " + date] = parseInt(item.count) / 100;
-                        } else {
-                            datas[" " + date] += parseInt(item.count) / 100;
-                        }
-                        if (!datas_custom[" " + date]) {
-                            datas_custom[" " + date] = {};
-                        }
-                        datas_custom[" " + date][item.payment_method] = parseInt(item.count) / 100;
-                    });
-
-                    $.each(label, function (i, item) {
-                        var label_item =  item;
-                        lables.push(label_item)
-                        dataset[i] = datas[" " + item] || 0;
-                        dataset_custom[i] = datas_custom[" " + item] || {
-                            "Bank Transfer": 0,
-                            "Cash": 0,
-                            "Count": 0
-                        };
-                    })
-                    var  data = {
-                        labels: lables,
-                        datasets: [{
-                            label: 'Doanh thu tổng trong tháng ' + month + "-" + year +" là: " + formatPrice(total),
-                            data: dataset,
-                            customData: dataset_custom,
-                            backgroundColor: [
-                                '#6366F1',
-                            ],
-                            borderColor: [
-                                '#6366F1',
-                            ],
-                            borderWidth: 1
-                        }
-                        ]
-                    }
-                    salesPurchasesChart.data = data;
-                    salesPurchasesChart.update();
-                }
-            );
-        });
-
-        $('#monthInputDoughnut').change(function (){
-            var inputString = $('#monthInputDoughnut').val();
-            if(!inputString) return;
-            const parts = inputString.split('-');
-            const year = parseInt(parts[0], 10); // Convert year part to a number
-            const month = parseInt(parts[1], 10); // Convert month part to a number
-            $.ajaxSetup({
-                headers: {
-                    'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
-                }
-            });
-            $.post('/current-month/chart-data', {month, year}).done(
-                function (response) {
-                    var data =  {
-                        labels: ['Ca sáng', 'Ca chiều', 'Ca tối'],
-                        datasets: [{
-                            data: [response.morningMonth, response.afternoonMonth, response.nightMonth],
-                            backgroundColor: [
-                                '#F59E0B',
-                                '#0284C7',
-                                '#EF4444',
-                            ],
-                            hoverBackgroundColor: [
-                                '#F59E0B',
-                                '#0284C7',
-                                '#EF4444',
-                            ],
-                        }]
-                    }
-                    currentMonthChart.data = data;
-                    currentMonthChart.update();
-                }
-            );
-        });
-    });
-});
+}

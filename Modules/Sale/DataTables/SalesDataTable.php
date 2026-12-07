@@ -39,7 +39,15 @@ class SalesDataTable extends DataTable
     }
 
     public function query(Sale $model) {
-        $start_date = request()->start_date ?  Carbon::parse(request()->start_date)->startOfDay()->format('Y-m-d H:i:s')  : now()->startOfDay()->format('Y-m-d H:i:s');
+        if (request()->boolean('due_only')) {
+            return $model->newQuery()
+                ->where('status', '!=', 'Cancelled')
+                ->where('due_amount', '>', 0)
+                ->orderBy('date', 'desc')
+                ->orderBy('id', 'desc');
+        }
+
+        $start_date = request()->start_date ? Carbon::parse(request()->start_date)->startOfDay()->format('Y-m-d H:i:s') : now()->startOfDay()->format('Y-m-d H:i:s');
         $end_date = request()->end_date ? Carbon::parse(request()->end_date)->endOfDay()->format('Y-m-d H:i:s') : now()->format('Y-m-d H:i:s');
 
         return $model->newQuery()->where('created_at', '>=', $start_date)
@@ -48,10 +56,14 @@ class SalesDataTable extends DataTable
     }
 
     public function html() {
+        $ajaxUrl = request()->boolean('due_only')
+            ? route('sales.index', ['due_only' => 1])
+            : '';
+
         return $this->builder()
             ->setTableId('sales-table')
             ->columns($this->getColumns())
-            ->minifiedAjax()
+            ->minifiedAjax($ajaxUrl)
             ->orderBy(1)->paging(false);
 
     }
