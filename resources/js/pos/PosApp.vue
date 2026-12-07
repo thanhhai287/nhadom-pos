@@ -58,6 +58,16 @@
                     <span v-else-if="offlineSessionExpired">Cần đăng nhập đồng bộ</span>
                     <span v-else>Lệch giá ({{ priceDiscrepancyAlerts.length }})</span>
                 </button>
+                <button
+                    type="button"
+                    class="pos-btn pos-btn--outline-accent pos-shift-pill"
+                    data-testid="pos-open-customer-display"
+                    title="Mở màn hình phụ hướng về khách hàng"
+                    @click="openCustomerDisplayWindow"
+                >
+                    <i class="bi bi-display" aria-hidden="true"></i>
+                    <span>Màn hình khách</span>
+                </button>
                 <a
                     v-if="canCreateSaleReturns"
                     href="/sale-returns/create"
@@ -466,6 +476,10 @@ import {
 import { playBeep, vibrateSuccess } from './composables/useSound';
 import { makePaymentRefFromUuid } from './composables/useVietQr';
 import {
+    buildCustomerDisplaySnapshot,
+    createPosCustomerDisplayBroadcaster,
+} from './composables/useCustomerDisplayChannel';
+import {
     loadCatalogFromIndexedDb,
     saveCatalogToIndexedDb,
     updateCachedProductsStock,
@@ -513,6 +527,10 @@ const props = defineProps({
         type: String,
         default: '',
     },
+    customer_display_url: {
+        type: String,
+        default: '',
+    },
     productsUrl: {
         type: String,
         default: '',
@@ -546,6 +564,10 @@ const props = defineProps({
         default: '',
     },
     csrfTokenUrl: {
+        type: String,
+        default: '',
+    },
+    customerDisplayUrl: {
         type: String,
         default: '',
     },
@@ -609,6 +631,9 @@ const resolvedProvincesUrl = computed(
 const resolvedCheckoutUrl = computed(() => props.saleStore || props.sale_store || '/app/pos/checkout');
 const resolvedCsrfTokenUrl = computed(
     () => props.csrfTokenUrl || props.csrf_token_url || '/app/pos/csrf-token'
+);
+const resolvedCustomerDisplayUrl = computed(
+    () => props.customerDisplayUrl || props.customer_display_url || '/app/pos/customer-display'
 );
 const resolvedPaymentStatusBaseUrl = computed(
     () => props.paymentStatusBaseUrl || props.payment_status_base_url || '/app/pos/payment-status'
@@ -796,6 +821,48 @@ const {
     },
 });
 let detachNetworkListeners = null;
+let customerDisplayBroadcaster = null;
+
+const customerDisplaySnapshot = computed(() =>
+    buildCustomerDisplaySnapshot({
+        items: items.value,
+        giftItems: promotionGiftItems.value,
+        itemsSubtotal: itemsSubtotal.value,
+        orderDiscountAmount: orderDiscountAmount.value,
+        promotionDiscountAmount: promotionDiscountAmount.value,
+        voucherDiscountAmount: voucherDiscountAmount.value,
+        appliedPromotions: appliedPromotions.value,
+        appliedVoucher: appliedVoucher.value,
+        totalQuantity: totalQuantity.value,
+        totalPrice: totalPrice.value,
+        customer: customer.value,
+        isCheckoutOpen: isShowCheckout.value,
+        bankTransferAmount: bankTransferPaymentTotal.value,
+        paymentRef: currentPaymentRef.value,
+        vietqrConfig: resolvedVietqrConfig.value,
+        webhookConfirmed: webhookConfirmed.value,
+        completedSale: completedSale.value,
+    })
+);
+
+watch(
+    customerDisplaySnapshot,
+    (snapshot) => {
+        customerDisplayBroadcaster?.broadcastSnapshot(snapshot);
+    },
+    { deep: true }
+);
+
+function openCustomerDisplayWindow() {
+    if (typeof window === 'undefined') {
+        return;
+    }
+    window.open(
+        resolvedCustomerDisplayUrl.value,
+        'nhadom_pos_customer_display',
+        'noopener,width=1080,height=768'
+    );
+}
 
 const searchRef = ref(null);
 const customerInputRef = ref(null);
@@ -2041,6 +2108,10 @@ function handleGlobalKeydown(event) {
 
 onMounted(async () => {
     sanitizeDiscountsForUnauthorizedUser();
+    customerDisplayBroadcaster = createPosCustomerDisplayBroadcaster({
+        getSnapshot: () => customerDisplaySnapshot.value,
+    });
+    customerDisplayBroadcaster.broadcastSnapshot(customerDisplaySnapshot.value);
     detachNetworkListeners = attachNetworkListeners();
     await refreshOfflineQueue();
     loadCatalog();
@@ -2052,6 +2123,8 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
     stopWebhookPolling();
+    customerDisplayBroadcaster?.close();
+    customerDisplayBroadcaster = null;
     if (typeof detachNetworkListeners === 'function') {
         detachNetworkListeners();
         detachNetworkListeners = null;

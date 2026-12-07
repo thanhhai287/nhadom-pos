@@ -1,6 +1,7 @@
 import './bootstrap.js';
 import '@coreui/coreui/dist/js/coreui.bundle.min.js';
 import { createApp } from 'vue';
+import CustomerDisplayApp from './pos/CustomerDisplayApp.vue';
 import PosApp from './pos/PosApp.vue';
 import {
     formatVndInputDigits,
@@ -37,6 +38,7 @@ if (mountElement) {
     const app = createApp({});
     app.component('pos', PosApp);
     app.component('pos-app', PosApp);
+    app.component('customer-display-app', CustomerDisplayApp);
     app.mount(mountElement);
 }
 

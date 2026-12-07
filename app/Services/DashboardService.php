@@ -52,9 +52,16 @@ class DashboardService
             default => 'dashboard:summary:no_profit',
         };
 
-        return Cache::remember($cacheKey, self::CACHE_TTL_SECONDS, function () use ($canViewProfit, $effectiveTotalStats): array {
+        $wasCached = Cache::has($cacheKey);
+        $summary = Cache::remember($cacheKey, self::CACHE_TTL_SECONDS, function () use ($canViewProfit, $effectiveTotalStats): array {
             return $this->buildSummary($canViewProfit, null, $effectiveTotalStats);
         });
+
+        if ($wasCached) {
+            $summary['onboarding'] = $this->buildOnboardingChecklist();
+        }
+
+        return $summary;
     }
 
     /**
@@ -172,6 +179,7 @@ class DashboardService
             'can_view_total_stats' => $effectiveTotalStats,
             'generated_at' => $now->format('d/m/Y H:i:s'),
             'month_label' => $now->format('m/Y'),
+            'onboarding' => $this->buildOnboardingChecklist(),
             'today_cards' => $todayCards,
             'tax_threshold_widget' => $taxThresholdWidget,
             'top_products' => $topProducts,
@@ -179,6 +187,81 @@ class DashboardService
             'attention' => $attention,
             'low_stock_count' => $attention['stock']['low_stock_count'],
             'out_of_stock_count' => $attention['stock']['out_of_stock_count'],
+        ];
+    }
+
+    /**
+     * Build the 3-step "Bắt đầu" onboarding checklist from live store data (T36).
+     *
+     * @return array<string, mixed>
+     */
+    public function buildOnboardingChecklist(): array
+    {
+        $setting = Schema::hasTable('settings') ? Setting::without(['currency'])->first() : null;
+
+        $companyName = trim((string) ($setting->company_name ?? ''));
+        $companyEmail = trim((string) ($setting->company_email ?? ''));
+        $companyPhone = trim((string) ($setting->company_phone ?? ''));
+        $companyAddress = trim((string) ($setting->company_address ?? ''));
+        $bankBin = trim((string) ($setting->bank_bin ?? ''));
+        $bankAccountNo = preg_replace('/\s+/', '', (string) ($setting->bank_account_no ?? '')) ?? '';
+
+        $hasBankAccount = $bankBin !== '' && $bankAccountNo !== '';
+
+        $defaultNames = ['', 'triangle pos', 'nhà đòm pos', 'nha dom pos'];
+        $defaultEmails = ['', 'company@test.com', 'company@nhadom.local'];
+        $defaultPhones = ['', '012345678901', '0900000000'];
+        $defaultAddresses = ['', 'tangail, bangladesh', 'tp. hồ chí minh', 'tp. ho chi minh'];
+
+        $hasCustomStoreInfo = $setting !== null && (
+            !in_array(mb_strtolower($companyName), $defaultNames, true)
+            || !in_array(mb_strtolower($companyEmail), $defaultEmails, true)
+            || !in_array($companyPhone, $defaultPhones, true)
+            || !in_array(mb_strtolower($companyAddress), $defaultAddresses, true)
+        );
+
+        $step1Completed = $hasBankAccount || $hasCustomStoreInfo;
+        $step2Completed = Schema::hasTable('products') && Product::without(['media'])->count() > 0;
+        $step3Completed = Schema::hasTable('sales') && DB::table('sales')->where('status', 'Completed')->exists();
+
+        $steps = [
+            [
+                'key' => 'store_info',
+                'title' => 'Nhập thông tin cửa hàng và tài khoản nhận tiền',
+                'description' => 'Cập nhật tên, địa chỉ, số điện thoại cửa hàng và tài khoản ngân hàng nhận VietQR.',
+                'url' => url('/settings'),
+                'action_label' => 'Thiết lập cửa hàng',
+                'completed' => $step1Completed,
+            ],
+            [
+                'key' => 'first_product',
+                'title' => 'Thêm sản phẩm đầu tiên',
+                'description' => 'Khai báo tên hàng, giá bán, mã vạch và tồn kho ban đầu để sẵn sàng bán hàng.',
+                'url' => url('/products/create'),
+                'action_label' => 'Thêm sản phẩm',
+                'completed' => $step2Completed,
+            ],
+            [
+                'key' => 'first_sale',
+                'title' => 'Bán đơn hàng đầu tiên',
+                'description' => 'Mở màn hình thu ngân POS, chọn sản phẩm vào giỏ và hoàn tất thanh toán đơn đầu tiên.',
+                'url' => url('/app/pos'),
+                'action_label' => 'Mở màn hình POS',
+                'completed' => $step3Completed,
+            ],
+        ];
+
+        $completedCount = collect($steps)->where('completed', true)->count();
+        $totalCount = count($steps);
+        $percent = (int) round(($completedCount / $totalCount) * 100);
+
+        return [
+            'steps' => $steps,
+            'completed_count' => $completedCount,
+            'total_count' => $totalCount,
+            'progress_label' => "{$completedCount}/{$totalCount} bước hoàn thành",
+            'percent' => $percent,
+            'all_completed' => $completedCount === $totalCount,
         ];
     }
 

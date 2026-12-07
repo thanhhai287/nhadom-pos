@@ -10,6 +10,95 @@
 
 @section('content')
     <div class="container-fluid mt-3 mb-4">
+        {{-- 0. Checklist Onboarding "Bắt đầu" (T36) --}}
+        @if(!empty($onboarding))
+            <div class="card border-0 shadow-sm mb-3"
+                 data-testid="onboarding-checklist"
+                 data-completed-steps="{{ $onboarding['completed_count'] }}"
+                 data-total-steps="{{ $onboarding['total_count'] }}">
+                <div class="card-body py-3 px-3">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center">
+                        <div class="d-flex align-items-center flex-wrap" style="gap: 8px;">
+                            <strong class="text-dark h6 mb-0 font-weight-bold">
+                                <i class="bi bi-stars text-success mr-1" aria-hidden="true"></i> Bắt đầu
+                            </strong>
+                            <span class="badge badge-{{ $onboarding['all_completed'] ? 'success' : 'primary' }} px-2 py-1"
+                                  data-testid="onboarding-progress-text">
+                                {{ $onboarding['progress_label'] }}
+                            </span>
+                            @if($onboarding['all_completed'])
+                                <span class="small text-success font-weight-bold">
+                                    — Cửa hàng đã sẵn sàng vận hành!
+                                </span>
+                            @endif
+                        </div>
+
+                        @if($onboarding['all_completed'])
+                            <button class="btn btn-sm btn-outline-secondary mt-2 mt-sm-0"
+                                    type="button"
+                                    data-toggle="collapse"
+                                    data-target="#onboardingChecklistBody"
+                                    aria-expanded="false"
+                                    aria-controls="onboardingChecklistBody"
+                                    data-testid="onboarding-collapse-toggle">
+                                <i class="bi bi-chevron-expand mr-1" aria-hidden="true"></i> Thu gọn / Xem các bước
+                            </button>
+                        @endif
+                    </div>
+
+                    <div class="progress mt-2" style="height: 8px;">
+                        <div class="progress-bar bg-success"
+                             role="progressbar"
+                             style="width: {{ $onboarding['percent'] }}%;"
+                             aria-valuenow="{{ $onboarding['completed_count'] }}"
+                             aria-valuemin="0"
+                             aria-valuemax="{{ $onboarding['total_count'] }}"
+                             data-testid="onboarding-progress-bar">
+                        </div>
+                    </div>
+
+                    <div id="onboardingChecklistBody"
+                         class="collapse {{ $onboarding['all_completed'] ? '' : 'show' }} mt-3"
+                         data-testid="onboarding-steps-container">
+                        <div class="row">
+                            @foreach($onboarding['steps'] as $stepIdx => $step)
+                                <div class="col-lg-4 mb-2 mb-lg-0">
+                                    <div class="border rounded p-3 h-100 d-flex flex-column justify-content-between {{ $step['completed'] ? 'bg-light border-success' : 'bg-white' }}"
+                                         data-testid="onboarding-step-{{ $step['key'] }}"
+                                         data-completed="{{ $step['completed'] ? 'true' : 'false' }}">
+                                        <div>
+                                            <div class="d-flex align-items-start justify-content-between mb-1">
+                                                <span class="badge {{ $step['completed'] ? 'badge-success' : 'badge-light border text-dark' }}">
+                                                    @if($step['completed'])
+                                                        <i class="bi bi-check-circle-fill mr-1" aria-hidden="true"></i> Hoàn thành
+                                                    @else
+                                                        Bước {{ $stepIdx + 1 }}
+                                                    @endif
+                                                </span>
+                                            </div>
+                                            <div class="font-weight-bold text-dark mt-1">
+                                                {{ $step['title'] }}
+                                            </div>
+                                            <p class="small text-muted mb-2 mt-1">
+                                                {{ $step['description'] }}
+                                            </p>
+                                        </div>
+                                        <div>
+                                            <a href="{{ $step['url'] }}"
+                                               class="btn btn-sm {{ $step['completed'] ? 'btn-outline-success' : 'btn-primary' }}">
+                                                <span>{{ $step['action_label'] }}</span>
+                                                <i class="bi bi-arrow-right ml-1" aria-hidden="true"></i>
+                                            </a>
+                                        </div>
+                                    </div>
+                                </div>
+                            @endforeach
+                        </div>
+                    </div>
+                </div>
+            </div>
+        @endif
+
         {{-- 1. Thẻ Hôm nay so với Hôm qua --}}
         <div class="d-flex flex-wrap justify-content-between align-items-center mb-2">
             <h5 class="mb-0 font-weight-bold text-dark">

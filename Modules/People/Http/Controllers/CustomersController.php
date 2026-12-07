@@ -24,8 +24,9 @@ class CustomersController extends Controller
         abort_if(Gate::denies('access_customers'), 403);
 
         $provinces = Province::query()->orderBy('name')->get(['code', 'name']);
+        $hasNamedCustomers = Customer::query()->where('id', '!=', 1)->exists();
 
-        return $dataTable->render('people::customers.index', compact('provinces'));
+        return $dataTable->render('people::customers.index', compact('provinces', 'hasNamedCustomers'));
     }
 
     public function create()

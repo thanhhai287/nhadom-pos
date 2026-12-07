@@ -38,7 +38,27 @@
                         </form>
                         <hr>
 
-                        <div class="table-responsive">
+                        @if(!($hasAnySales ?? true))
+                            <x-empty-state
+                                data-testid="empty-state-sales"
+                                icon="bi bi-receipt"
+                                title="Chưa có đơn bán hàng nào"
+                                description="Mở màn hình thu ngân POS để quét mã vạch, thêm sản phẩm vào giỏ và thanh toán đơn hàng đầu tiên."
+                            >
+                                @can('create_pos_sales')
+                                    <a href="{{ route('app.pos.index') }}" class="btn btn-primary mr-2">
+                                        <i class="bi bi-shop mr-1" aria-hidden="true"></i> Mở màn hình bán hàng POS
+                                    </a>
+                                @endcan
+                                @can('create_sales')
+                                    <a href="{{ route('sales.create') }}" class="btn btn-outline-primary">
+                                        <i class="bi bi-plus-lg mr-1" aria-hidden="true"></i> Tạo đơn bán thủ công
+                                    </a>
+                                @endcan
+                            </x-empty-state>
+                        @endif
+
+                        <div class="table-responsive {{ !($hasAnySales ?? true) ? 'd-none' : '' }}">
                             {!! $dataTable->table() !!}
                         </div>
                     </div>

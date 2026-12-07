@@ -22,6 +22,7 @@
                 provinces-url="{{ route('app.pos.locations.provinces', [], false) }}"
                 sale-store="{{ route('app.pos.checkout', [], false) }}"
                 csrf-token-url="{{ route('app.pos.csrf-token', [], false) }}"
+                customer-display-url="{{ route('app.pos.customer-display', [], false) }}"
                 payment-status-base-url="/app/pos/payment-status"
                 :permissions='@json($posPermissions ?? [])'
                 :vietqr-config='@json($vietqrConfig ?? [])'

@@ -74,6 +74,28 @@ class PosController extends Controller
         ));
     }
 
+    public function customerDisplay(): Renderable
+    {
+        abort_if(Gate::denies('create_pos_sales'), 403);
+
+        $s = settings();
+        $rawStoreName = trim((string) ($s->company_name ?? ''));
+        $storeName = ($rawStoreName !== '' && strcasecmp($rawStoreName, 'Triangle POS') !== 0)
+            ? $rawStoreName
+            : 'Nha Dom POS';
+
+        $vietqrConfig = [
+            'enabled' => (bool) ($s->vietqr_enabled ?? true),
+            'bank_bin' => (string) ($s->bank_bin ?? ''),
+            'bank_short_name' => (string) ($s->bank_short_name ?? ''),
+            'bank_account_no' => (string) ($s->bank_account_no ?? ''),
+            'bank_account_name' => (string) ($s->bank_account_name ?? ''),
+            'template' => (string) ($s->vietqr_template ?: 'compact2'),
+        ];
+
+        return view('sale::pos.customer-display', compact('storeName', 'vietqrConfig'));
+    }
+
     public function csrfToken(Request $request): JsonResponse
     {
         if (!auth()->check()) {

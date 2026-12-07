@@ -91,7 +91,25 @@
 
                         <hr>
 
-                        <div class="table-responsive" style="height: 100%; overflow: auto">
+                        @if(($stockCounts['all'] ?? 0) === 0)
+                            <x-empty-state
+                                data-testid="empty-state-products"
+                                icon="bi bi-box-seam"
+                                title="Chưa có sản phẩm nào trong cửa hàng"
+                                description="Hãy thêm sản phẩm đầu tiên hoặc nhập danh sách hàng hóa từ file Excel để bắt đầu quản lý tồn kho và bán hàng tại quầy."
+                            >
+                                @can('create_products')
+                                    <a href="{{ route('products.create') }}" class="btn btn-primary mr-2">
+                                        <i class="bi bi-plus-lg mr-1" aria-hidden="true"></i> Thêm sản phẩm đầu tiên
+                                    </a>
+                                    <a href="{{ route('products.import.index') }}" class="btn btn-outline-primary">
+                                        <i class="bi bi-file-earmark-arrow-up mr-1" aria-hidden="true"></i> Nhập từ Excel
+                                    </a>
+                                @endcan
+                            </x-empty-state>
+                        @endif
+
+                        <div class="table-responsive {{ ($stockCounts['all'] ?? 0) === 0 ? 'd-none' : '' }}" style="height: 100%; overflow: auto">
                             {!! $dataTable->table() !!}
                         </div>
                     </div>

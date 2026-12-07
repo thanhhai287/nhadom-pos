@@ -55,6 +55,26 @@
 
                         <hr>
 
+                        @if(!($hasNamedCustomers ?? true))
+                            <div class="mb-3">
+                                <x-empty-state
+                                    data-testid="empty-state-customers"
+                                    icon="bi bi-people"
+                                    title="Chưa có khách hàng thân thiết nào"
+                                    description="Thêm thông tin khách hàng để tích điểm thưởng, áp dụng ưu đãi theo nhóm khách và theo dõi công nợ rõ ràng."
+                                >
+                                    @can('create_customers')
+                                        <a href="{{ route('customers.create') }}" class="btn btn-primary mr-2">
+                                            <i class="bi bi-person-plus mr-1" aria-hidden="true"></i> Thêm khách hàng đầu tiên
+                                        </a>
+                                        <a href="{{ route('customers.import.index') }}" class="btn btn-outline-primary">
+                                            <i class="bi bi-file-earmark-arrow-up mr-1" aria-hidden="true"></i> Nhập từ Excel
+                                        </a>
+                                    @endcan
+                                </x-empty-state>
+                            </div>
+                        @endif
+
                         <div class="table-responsive">
                             {!! $dataTable->table() !!}
                         </div>

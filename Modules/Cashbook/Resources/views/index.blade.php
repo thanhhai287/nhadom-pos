@@ -145,91 +145,105 @@
         {{-- Voucher Table --}}
         <div class="card">
             <div class="card-body p-0">
-                <div class="table-responsive">
-                    <table class="table table-hover table-striped mb-0">
-                        <thead class="thead-light">
-                            <tr>
-                                <th>Mã phiếu</th>
-                                <th>Thời gian</th>
-                                <th>Loại / Lý do</th>
-                                <th>Quỹ / Tài khoản</th>
-                                <th>Đối tượng</th>
-                                <th>Diễn giải</th>
-                                <th class="text-right">Số tiền</th>
-                                <th>Người lập</th>
-                                <th class="text-right">Thao tác</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @forelse($vouchers as $voucher)
-                                <tr class="{{ $voucher->trashed() ? 'text-muted bg-light' : '' }}">
-                                    <td class="font-weight-bold">
-                                        {{ $voucher->code }}
-                                        @if($voucher->trashed())
-                                            <span class="badge badge-secondary ml-1">Đã hủy</span>
-                                        @endif
-                                    </td>
-                                    <td class="small">{{ $voucher->voucher_date?->format('d/m/Y H:i') }}</td>
-                                    <td>
-                                        @if($voucher->kind === 'receipt')
-                                            <span class="badge badge-success">Phiếu thu</span>
-                                        @else
-                                            <span class="badge badge-danger">Phiếu chi</span>
-                                        @endif
-                                        <div class="small mt-1">{{ $voucher->type?->name }}</div>
-                                    </td>
-                                    <td>{{ $voucher->account?->name }}</td>
-                                    <td class="small">{{ $voucher->counterparty_display_name }}</td>
-                                    <td class="small">
-                                        {{ $voucher->note ?: '—' }}
-                                        @if($voucher->trashed() && $voucher->void_reason)
-                                            <div class="text-danger mt-1">
-                                                <strong>Lý do hủy:</strong> {{ $voucher->void_reason }}
-                                            </div>
-                                        @endif
-                                    </td>
-                                    <td class="text-right font-weight-bold {{ $voucher->trashed() ? '' : ($voucher->kind === 'receipt' ? 'text-success' : 'text-danger') }}">
-                                        @if($voucher->trashed())
-                                            <del>{{ format_currency($voucher->amount) }}</del>
-                                        @else
-                                            {{ $voucher->kind === 'receipt' ? '+' : '-' }}{{ format_currency($voucher->amount) }}
-                                        @endif
-                                    </td>
-                                    <td class="small">{{ $voucher->user?->name ?? 'Hệ thống' }}</td>
-                                    <td class="text-right text-nowrap">
-                                        <a
-                                            href="{{ route('cashbook.vouchers.print', $voucher->id) }}"
-                                            target="_blank"
-                                            class="btn btn-sm btn-outline-primary"
-                                            title="In phiếu khổ A5"
-                                        >
-                                            <i class="bi bi-printer"></i> In A5
-                                        </a>
-                                        @if(!$voucher->trashed())
-                                            @can('void_cash_vouchers')
-                                                <button
-                                                    type="button"
-                                                    class="btn btn-sm btn-outline-danger ml-1 js-open-void-modal"
-                                                    data-url="{{ route('cashbook.vouchers.void', $voucher->id) }}"
-                                                    data-code="{{ $voucher->code }}"
-                                                    title="Hủy phiếu"
-                                                >
-                                                    <i class="bi bi-x-circle"></i> Hủy
-                                                </button>
-                                            @endcan
-                                        @endif
-                                    </td>
-                                </tr>
-                            @empty
+                @if($vouchers->isEmpty())
+                    <div class="p-3">
+                        <x-empty-state
+                            data-testid="empty-state-cashbook"
+                            icon="bi bi-wallet2"
+                            title="Chưa có phiếu thu chi nào trong sổ quỹ"
+                            description="Dòng tiền thu bán hàng tại POS sẽ tự động ghi nhận vào sổ quỹ, hoặc bạn có thể lập phiếu thu, phiếu chi thủ công ngay bên dưới."
+                        >
+                            @can('create_cash_vouchers')
+                                <button type="button" class="btn btn-success mr-2" data-toggle="modal" data-target="#createReceiptModal">
+                                    <i class="bi bi-plus-circle mr-1" aria-hidden="true"></i> Lập phiếu thu
+                                </button>
+                                <button type="button" class="btn btn-outline-danger" data-toggle="modal" data-target="#createPaymentModal">
+                                    <i class="bi bi-dash-circle mr-1" aria-hidden="true"></i> Lập phiếu chi
+                                </button>
+                            @endcan
+                        </x-empty-state>
+                    </div>
+                @else
+                    <div class="table-responsive">
+                        <table class="table table-hover table-striped mb-0">
+                            <thead class="thead-light">
                                 <tr>
-                                    <td colspan="9" class="text-center py-4 text-muted">
-                                        Chưa có phiếu thu/chi nào khớp với bộ lọc hiện tại.
-                                    </td>
+                                    <th>Mã phiếu</th>
+                                    <th>Thời gian</th>
+                                    <th>Loại / Lý do</th>
+                                    <th>Quỹ / Tài khoản</th>
+                                    <th>Đối tượng</th>
+                                    <th>Diễn giải</th>
+                                    <th class="text-right">Số tiền</th>
+                                    <th>Người lập</th>
+                                    <th class="text-right">Thao tác</th>
                                 </tr>
-                            @endforelse
-                        </tbody>
-                    </table>
-                </div>
+                            </thead>
+                            <tbody>
+                                @foreach($vouchers as $voucher)
+                                    <tr class="{{ $voucher->trashed() ? 'text-muted bg-light' : '' }}">
+                                        <td class="font-weight-bold">
+                                            {{ $voucher->code }}
+                                            @if($voucher->trashed())
+                                                <span class="badge badge-secondary ml-1">Đã hủy</span>
+                                            @endif
+                                        </td>
+                                        <td class="small">{{ $voucher->voucher_date?->format('d/m/Y H:i') }}</td>
+                                        <td>
+                                            @if($voucher->kind === 'receipt')
+                                                <span class="badge badge-success">Phiếu thu</span>
+                                            @else
+                                                <span class="badge badge-danger">Phiếu chi</span>
+                                            @endif
+                                            <div class="small mt-1">{{ $voucher->type?->name }}</div>
+                                        </td>
+                                        <td>{{ $voucher->account?->name }}</td>
+                                        <td class="small">{{ $voucher->counterparty_display_name }}</td>
+                                        <td class="small">
+                                            {{ $voucher->note ?: '—' }}
+                                            @if($voucher->trashed() && $voucher->void_reason)
+                                                <div class="text-danger mt-1">
+                                                    <strong>Lý do hủy:</strong> {{ $voucher->void_reason }}
+                                                </div>
+                                            @endif
+                                        </td>
+                                        <td class="text-right font-weight-bold {{ $voucher->trashed() ? '' : ($voucher->kind === 'receipt' ? 'text-success' : 'text-danger') }}">
+                                            @if($voucher->trashed())
+                                                <del>{{ format_currency($voucher->amount) }}</del>
+                                            @else
+                                                {{ $voucher->kind === 'receipt' ? '+' : '-' }}{{ format_currency($voucher->amount) }}
+                                            @endif
+                                        </td>
+                                        <td class="small">{{ $voucher->user?->name ?? 'Hệ thống' }}</td>
+                                        <td class="text-right text-nowrap">
+                                            <a
+                                                href="{{ route('cashbook.vouchers.print', $voucher->id) }}"
+                                                target="_blank"
+                                                class="btn btn-sm btn-outline-primary"
+                                                title="In phiếu khổ A5"
+                                            >
+                                                <i class="bi bi-printer"></i> In A5
+                                            </a>
+                                            @if(!$voucher->trashed())
+                                                @can('void_cash_vouchers')
+                                                    <button
+                                                        type="button"
+                                                        class="btn btn-sm btn-outline-danger ml-1 js-open-void-modal"
+                                                        data-url="{{ route('cashbook.vouchers.void', $voucher->id) }}"
+                                                        data-code="{{ $voucher->code }}"
+                                                        title="Hủy phiếu"
+                                                    >
+                                                        <i class="bi bi-x-circle"></i> Hủy
+                                                    </button>
+                                                @endcan
+                                            @endif
+                                        </td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                @endif
             </div>
             @if($vouchers->hasPages())
                 <div class="card-footer">

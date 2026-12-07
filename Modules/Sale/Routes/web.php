@@ -13,6 +13,7 @@ Route::group(['middleware' => 'auth'], function () {
 
     //POS
     Route::get('/app/pos', 'PosController@index')->name('app.pos.index');
+    Route::get('/app/pos/customer-display', 'PosController@customerDisplay')->name('app.pos.customer-display');
     Route::post('/app/pos', 'PosController@store')->name('app.pos.store');
     Route::get('/app/pos/products', 'PosCatalogController@products')->name('app.pos.products');
     Route::get('/app/pos/categories', 'PosCatalogController@categories')->name('app.pos.categories');

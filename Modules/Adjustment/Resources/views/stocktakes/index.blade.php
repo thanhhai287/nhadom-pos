@@ -59,61 +59,68 @@
 
         <div class="card">
             <div class="card-body p-0">
-                <div class="table-responsive">
-                    <table class="table table-bordered table-hover mb-0">
-                        <thead class="thead-light">
-                            <tr>
-                                <th>Mã phiếu</th>
-                                <th>Ngày tạo</th>
-                                <th>Trạng thái</th>
-                                <th class="text-right">Số dòng SP</th>
-                                <th class="text-right">Tổng SL lệch</th>
-                                <th class="text-right">Giá trị chênh lệch</th>
-                                <th>Người tạo / Người chốt</th>
-                                <th>Ghi chú</th>
-                                <th class="text-center">Thao tác</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @forelse($stocktakes as $st)
+                @if($stocktakes->isEmpty())
+                    <div class="p-3">
+                        <x-empty-state
+                            data-testid="empty-state-stocktakes"
+                            icon="bi bi-clipboard-check"
+                            title="Chưa có phiếu kiểm kho nào"
+                            description="Tạo phiếu kiểm kho để kiểm đếm tồn kho thực tế bằng máy quét hoặc điện thoại và tự động cân bằng số liệu kho."
+                            :action-label="Gate::allows('create_stocktakes') ? 'Tạo phiếu kiểm kho đầu tiên' : null"
+                            :action-url="Gate::allows('create_stocktakes') ? route('stocktakes.create') : null"
+                        />
+                    </div>
+                @else
+                    <div class="table-responsive">
+                        <table class="table table-bordered table-hover mb-0">
+                            <thead class="thead-light">
                                 <tr>
-                                    <td class="font-weight-bold text-nowrap">
-                                        <a href="{{ route('stocktakes.show', $st->id) }}">{{ $st->reference }}</a>
-                                    </td>
-                                    <td class="text-nowrap">{{ optional($st->created_at)->format('d/m/Y H:i') }}</td>
-                                    <td>
-                                        <span class="badge badge-{{ $st->status_badge }}">{{ $st->status_label }}</span>
-                                    </td>
-                                    <td class="text-right">{{ number_format($st->total_items) }}</td>
-                                    <td class="text-right font-weight-bold {{ $st->total_difference_qty > 0 ? 'text-success' : ($st->total_difference_qty < 0 ? 'text-danger' : 'text-muted') }}">
-                                        {{ $st->total_difference_qty > 0 ? '+' . number_format($st->total_difference_qty) : number_format($st->total_difference_qty) }}
-                                    </td>
-                                    <td class="text-right font-weight-bold {{ $st->total_difference_value > 0 ? 'text-success' : ($st->total_difference_value < 0 ? 'text-danger' : 'text-muted') }}">
-                                        {{ $st->total_difference_value > 0 ? '+' . format_currency($st->total_difference_value) : format_currency($st->total_difference_value) }}
-                                    </td>
-                                    <td class="small">
-                                        <div>Tạo: {{ $st->creator?->name ?? '—' }}</div>
-                                        @if($st->balanced_at)
-                                            <div class="text-success">Chốt: {{ $st->balancer?->name ?? '—' }} ({{ $st->balanced_at->format('d/m/Y H:i') }})</div>
-                                        @endif
-                                    </td>
-                                    <td>{{ $st->note ?: '—' }}</td>
-                                    <td class="text-center text-nowrap">
-                                        <a href="{{ route('stocktakes.show', $st->id) }}" class="btn btn-sm btn-primary">
-                                            <i class="bi bi-eye"></i> {{ $st->isDraft() ? 'Kiểm đếm' : 'Xem phiếu' }}
-                                        </a>
-                                    </td>
+                                    <th>Mã phiếu</th>
+                                    <th>Ngày tạo</th>
+                                    <th>Trạng thái</th>
+                                    <th class="text-right">Số dòng SP</th>
+                                    <th class="text-right">Tổng SL lệch</th>
+                                    <th class="text-right">Giá trị chênh lệch</th>
+                                    <th>Người tạo / Người chốt</th>
+                                    <th>Ghi chú</th>
+                                    <th class="text-center">Thao tác</th>
                                 </tr>
-                            @empty
-                                <tr>
-                                    <td colspan="9" class="text-center text-muted py-4">
-                                        Chưa có phiếu kiểm kho nào.
-                                    </td>
-                                </tr>
-                            @endforelse
-                        </tbody>
-                    </table>
-                </div>
+                            </thead>
+                            <tbody>
+                                @foreach($stocktakes as $st)
+                                    <tr>
+                                        <td class="font-weight-bold text-nowrap">
+                                            <a href="{{ route('stocktakes.show', $st->id) }}">{{ $st->reference }}</a>
+                                        </td>
+                                        <td class="text-nowrap">{{ optional($st->created_at)->format('d/m/Y H:i') }}</td>
+                                        <td>
+                                            <span class="badge badge-{{ $st->status_badge }}">{{ $st->status_label }}</span>
+                                        </td>
+                                        <td class="text-right">{{ number_format($st->total_items) }}</td>
+                                        <td class="text-right font-weight-bold {{ $st->total_difference_qty > 0 ? 'text-success' : ($st->total_difference_qty < 0 ? 'text-danger' : 'text-muted') }}">
+                                            {{ $st->total_difference_qty > 0 ? '+' . number_format($st->total_difference_qty) : number_format($st->total_difference_qty) }}
+                                        </td>
+                                        <td class="text-right font-weight-bold {{ $st->total_difference_value > 0 ? 'text-success' : ($st->total_difference_value < 0 ? 'text-danger' : 'text-muted') }}">
+                                            {{ $st->total_difference_value > 0 ? '+' . format_currency($st->total_difference_value) : format_currency($st->total_difference_value) }}
+                                        </td>
+                                        <td class="small">
+                                            <div>Tạo: {{ $st->creator?->name ?? '—' }}</div>
+                                            @if($st->balanced_at)
+                                                <div class="text-success">Chốt: {{ $st->balancer?->name ?? '—' }} ({{ $st->balanced_at->format('d/m/Y H:i') }})</div>
+                                            @endif
+                                        </td>
+                                        <td>{{ $st->note ?: '—' }}</td>
+                                        <td class="text-center text-nowrap">
+                                            <a href="{{ route('stocktakes.show', $st->id) }}" class="btn btn-sm btn-primary">
+                                                <i class="bi bi-eye"></i> {{ $st->isDraft() ? 'Kiểm đếm' : 'Xem phiếu' }}
+                                            </a>
+                                        </td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                @endif
             </div>
             @if($stocktakes->hasPages())
                 <div class="card-footer">

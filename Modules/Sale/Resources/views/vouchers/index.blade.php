@@ -74,103 +74,119 @@
                 <span class="badge badge-info">{{ $vouchers->total() }} mã</span>
             </div>
             <div class="card-body p-0">
-                <div class="table-responsive">
-                    <table class="table table-bordered table-hover mb-0">
-                        <thead class="thead-light">
-                            <tr>
-                                <th>Mã Voucher</th>
-                                <th>Tên chương trình</th>
-                                <th class="text-right">Mức giảm</th>
-                                <th class="text-right">Đơn tối thiểu</th>
-                                <th class="text-right">Lượt dùng</th>
-                                <th>Thời hạn</th>
-                                <th class="text-center">Cộng dồn</th>
-                                <th class="text-center">Trạng thái</th>
-                                @can('manage_vouchers')
-                                    <th class="text-center">Thao tác</th>
-                                @endcan
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @forelse($vouchers as $voucher)
-                                @php
-                                    $isExpired = $voucher->ends_at !== null && $voucher->ends_at->isPast();
-                                    $isExhausted = $voucher->usage_limit_total !== null && (int) $voucher->used_count >= (int) $voucher->usage_limit_total;
-                                @endphp
+                @if($vouchers->isEmpty())
+                    <div class="p-3">
+                        <x-empty-state
+                            data-testid="empty-state-vouchers"
+                            icon="bi bi-ticket-perforated"
+                            title="Chưa có mã giảm giá nào"
+                            description="Phát hành mã giảm giá lẻ hoặc sinh hàng loạt mã voucher để tri ân và thu hút khách hàng mua sắm tại cửa hàng."
+                        >
+                            @can('manage_vouchers')
+                                <button type="button" class="btn btn-primary mr-2" data-toggle="modal" data-target="#createVoucherModal">
+                                    <i class="bi bi-plus-circle mr-1" aria-hidden="true"></i> Tạo mã voucher đầu tiên
+                                </button>
+                                <button type="button" class="btn btn-outline-primary" data-toggle="modal" data-target="#bulkVoucherModal">
+                                    <i class="bi bi-layers mr-1" aria-hidden="true"></i> Sinh mã hàng loạt
+                                </button>
+                            @endcan
+                        </x-empty-state>
+                    </div>
+                @else
+                    <div class="table-responsive">
+                        <table class="table table-bordered table-hover mb-0">
+                            <thead class="thead-light">
                                 <tr>
-                                    <td class="font-weight-bold">
-                                        <code>{{ $voucher->code }}</code>
-                                    </td>
-                                    <td>{{ $voucher->name }}</td>
-                                    <td class="text-right font-weight-bold text-primary">
-                                        @if($voucher->discount_type === 'percent')
-                                            {{ (int) $voucher->discount_value }}%
-                                            @if($voucher->max_discount_amount !== null)
-                                                <div class="small text-muted font-weight-normal">Tối đa {{ format_currency($voucher->max_discount_amount) }}</div>
-                                            @endif
-                                        @else
-                                            {{ format_currency($voucher->discount_value) }}
-                                        @endif
-                                    </td>
-                                    <td class="text-right">{{ format_currency($voucher->min_order_amount) }}</td>
-                                    <td class="text-right">
-                                        <strong>{{ number_format($voucher->used_count, 0, ',', '.') }}</strong>
-                                        / {{ $voucher->usage_limit_total !== null ? number_format($voucher->usage_limit_total, 0, ',', '.') : '∞' }}
-                                        @if($voucher->usage_limit_per_customer !== null)
-                                            <div class="small text-muted">Tối đa {{ $voucher->usage_limit_per_customer }} lượt/khách</div>
-                                        @endif
-                                    </td>
-                                    <td class="small">
-                                        {{ $voucher->starts_at ? $voucher->starts_at->format('d/m/Y H:i') : 'Ngay lập tức' }}
-                                        &rarr;
-                                        {{ $voucher->ends_at ? $voucher->ends_at->format('d/m/Y H:i') : 'Không giới hạn' }}
-                                    </td>
-                                    <td class="text-center">
-                                        <span class="badge {{ $voucher->is_stackable ? 'badge-info' : 'badge-secondary' }}">
-                                            {{ $voucher->is_stackable ? 'Có' : 'Không' }}
-                                        </span>
-                                    </td>
-                                    <td class="text-center">
-                                        @if(!$voucher->is_active)
-                                            <span class="badge badge-secondary">Tạm ngưng</span>
-                                        @elseif($isExpired)
-                                            <span class="badge badge-danger">Hết hạn</span>
-                                        @elseif($isExhausted)
-                                            <span class="badge badge-warning">Hết lượt</span>
-                                        @else
-                                            <span class="badge badge-success">Hoạt động</span>
-                                        @endif
-                                    </td>
+                                    <th>Mã Voucher</th>
+                                    <th>Tên chương trình</th>
+                                    <th class="text-right">Mức giảm</th>
+                                    <th class="text-right">Đơn tối thiểu</th>
+                                    <th class="text-right">Lượt dùng</th>
+                                    <th>Thời hạn</th>
+                                    <th class="text-center">Cộng dồn</th>
+                                    <th class="text-center">Trạng thái</th>
                                     @can('manage_vouchers')
-                                        <td class="text-center text-nowrap">
-                                            <button type="button" class="btn btn-sm btn-outline-primary mr-1" data-toggle="modal" data-target="#editVoucherModal-{{ $voucher->id }}" title="Chỉnh sửa">
-                                                <i class="bi bi-pencil"></i>
-                                            </button>
-                                            <form action="{{ route('vouchers.toggle', $voucher->id) }}" method="POST" class="d-inline mr-1">
-                                                @csrf
-                                                @method('PATCH')
-                                                <button type="submit" class="btn btn-sm btn-outline-warning" title="Bật / Tạm ngưng">
-                                                    <i class="bi {{ $voucher->is_active ? 'bi-pause-circle' : 'bi-play-circle' }}"></i>
-                                                </button>
-                                            </form>
-                                            <form action="{{ route('vouchers.destroy', $voucher->id) }}" method="POST" class="d-inline" onsubmit="return confirm('Xóa mã voucher {{ $voucher->code }}?');">
-                                                @csrf
-                                                @method('DELETE')
-                                                <button type="submit" class="btn btn-sm btn-outline-danger" title="Xóa">
-                                                    <i class="bi bi-trash"></i>
-                                                </button>
-                                            </form>
-                                        </td>
+                                        <th class="text-center">Thao tác</th>
                                     @endcan
                                 </tr>
-                            @empty
-                                <tr>
-                                    <td colspan="9" class="text-center text-muted py-4">Chưa có mã giảm giá nào.</td>
-                                </tr>
-                            @endforelse
-                        </tbody>
-                    </table>
-                </div>
+                            </thead>
+                            <tbody>
+                                @foreach($vouchers as $voucher)
+                                    @php
+                                        $isExpired = $voucher->ends_at !== null && $voucher->ends_at->isPast();
+                                        $isExhausted = $voucher->usage_limit_total !== null && (int) $voucher->used_count >= (int) $voucher->usage_limit_total;
+                                    @endphp
+                                    <tr>
+                                        <td class="font-weight-bold">
+                                            <code>{{ $voucher->code }}</code>
+                                        </td>
+                                        <td>{{ $voucher->name }}</td>
+                                        <td class="text-right font-weight-bold text-primary">
+                                            @if($voucher->discount_type === 'percent')
+                                                {{ (int) $voucher->discount_value }}%
+                                                @if($voucher->max_discount_amount !== null)
+                                                    <div class="small text-muted font-weight-normal">Tối đa {{ format_currency($voucher->max_discount_amount) }}</div>
+                                                @endif
+                                            @else
+                                                {{ format_currency($voucher->discount_value) }}
+                                            @endif
+                                        </td>
+                                        <td class="text-right">{{ format_currency($voucher->min_order_amount) }}</td>
+                                        <td class="text-right">
+                                            <strong>{{ number_format($voucher->used_count, 0, ',', '.') }}</strong>
+                                            / {{ $voucher->usage_limit_total !== null ? number_format($voucher->usage_limit_total, 0, ',', '.') : '∞' }}
+                                            @if($voucher->usage_limit_per_customer !== null)
+                                                <div class="small text-muted">Tối đa {{ $voucher->usage_limit_per_customer }} lượt/khách</div>
+                                            @endif
+                                        </td>
+                                        <td class="small">
+                                            {{ $voucher->starts_at ? $voucher->starts_at->format('d/m/Y H:i') : 'Ngay lập tức' }}
+                                            &rarr;
+                                            {{ $voucher->ends_at ? $voucher->ends_at->format('d/m/Y H:i') : 'Không giới hạn' }}
+                                        </td>
+                                        <td class="text-center">
+                                            <span class="badge {{ $voucher->is_stackable ? 'badge-info' : 'badge-secondary' }}">
+                                                {{ $voucher->is_stackable ? 'Có' : 'Không' }}
+                                            </span>
+                                        </td>
+                                        <td class="text-center">
+                                            @if(!$voucher->is_active)
+                                                <span class="badge badge-secondary">Tạm ngưng</span>
+                                            @elseif($isExpired)
+                                                <span class="badge badge-danger">Hết hạn</span>
+                                            @elseif($isExhausted)
+                                                <span class="badge badge-warning">Hết lượt</span>
+                                            @else
+                                                <span class="badge badge-success">Hoạt động</span>
+                                            @endif
+                                        </td>
+                                        @can('manage_vouchers')
+                                            <td class="text-center text-nowrap">
+                                                <button type="button" class="btn btn-sm btn-outline-primary mr-1" data-toggle="modal" data-target="#editVoucherModal-{{ $voucher->id }}" title="Chỉnh sửa">
+                                                    <i class="bi bi-pencil"></i>
+                                                </button>
+                                                <form action="{{ route('vouchers.toggle', $voucher->id) }}" method="POST" class="d-inline mr-1">
+                                                    @csrf
+                                                    @method('PATCH')
+                                                    <button type="submit" class="btn btn-sm btn-outline-warning" title="Bật / Tạm ngưng">
+                                                        <i class="bi {{ $voucher->is_active ? 'bi-pause-circle' : 'bi-play-circle' }}"></i>
+                                                    </button>
+                                                </form>
+                                                <form action="{{ route('vouchers.destroy', $voucher->id) }}" method="POST" class="d-inline" onsubmit="return confirm('Xóa mã voucher {{ $voucher->code }}?');">
+                                                    @csrf
+                                                    @method('DELETE')
+                                                    <button type="submit" class="btn btn-sm btn-outline-danger" title="Xóa">
+                                                        <i class="bi bi-trash"></i>
+                                                    </button>
+                                                </form>
+                                            </td>
+                                        @endcan
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                @endif
             </div>
             @if($vouchers->hasPages())
                 <div class="card-footer">

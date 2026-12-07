@@ -27,7 +27,8 @@ class SaleController extends Controller
         abort_if(Gate::denies('access_sales'), 403);
         $start_date = request()->start_date ?  Carbon::parse(request()->start_date)->startOfDay()->format('Y-m-d')  : now()->startOfDay()->format('Y-m-d');
         $end_date = request()->end_date ? Carbon::parse(request()->end_date)->endOfDay()->format('Y-m-d') : now()->format('Y-m-d');
-        return $dataTable->render('sale::index', compact(['start_date', 'end_date']));
+        $hasAnySales = Sale::query()->exists();
+        return $dataTable->render('sale::index', compact(['start_date', 'end_date', 'hasAnySales']));
     }
 
 
