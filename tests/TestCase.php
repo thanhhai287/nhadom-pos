@@ -28,13 +28,31 @@ abstract class TestCase extends BaseTestCase
 
         $this->seed(PermissionsTableSeeder::class);
 
-        if (Currency::query()->count() === 0) {
-            $this->seed(CurrencyDatabaseSeeder::class);
-        }
+        $currency = Currency::firstOrCreate(
+            ['id' => 1],
+            [
+                'currency_name' => 'Việt Nam Đồng',
+                'code' => 'VND',
+                'symbol' => '₫',
+                'thousand_separator' => '.',
+                'decimal_separator' => ',',
+                'exchange_rate' => null,
+            ]
+        );
 
-        if (Setting::query()->count() === 0) {
-            $this->seed(SettingDatabaseSeeder::class);
-        }
+        Setting::firstOrCreate(
+            ['id' => 1],
+            [
+                'company_name' => 'Nhà Đòm POS',
+                'company_email' => 'company@nhadom.local',
+                'company_phone' => '0900000000',
+                'notification_email' => 'notification@nhadom.local',
+                'default_currency_id' => $currency->id,
+                'default_currency_position' => 'suffix',
+                'footer_text' => 'Nhà Đòm POS',
+                'company_address' => 'TP. Hồ Chí Minh',
+            ]
+        );
 
         $this->seed(WalkInCustomerSeeder::class);
     }

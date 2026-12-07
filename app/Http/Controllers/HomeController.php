@@ -240,14 +240,14 @@ class HomeController extends Controller
 	SELECT now as statistic_day, SUM(count) as count FROM sales_count_temp GROUP BY statistic_day;'
                 , [$request->month,  $request->year]));
             $query = collect(DB::select('WITH sales_temp AS (SELECT * FROM sales where month(date) = ? and year(date) = ?)
-        select date, SUM(total_amount) AS count, payment_method from sales_temp group by date, payment_method order by date asc;', [$request->month, $request->year]));
+        select DATE(date) as date, SUM(total_amount) AS count, payment_method from sales_temp group by DATE(date), payment_method order by date asc;', [$request->month, $request->year]));
         } else {
             $statistics = collect(DB::select('	WITH sales_temp AS (SELECT * FROM sale_details where month(created_at) = ? and year(created_at) = ?),
 	sales_count_temp AS (SELECT IFNULL(date(s.created_at), 0) as now,  IFNULL(SUM(s.quantity), 0) as count FROM sales_temp s RIGHT JOIN products p on p.id = s.product_id GROUP BY now ORDER BY count DESC)
 	SELECT now as statistic_day, SUM(count) as count FROM sales_count_temp GROUP BY statistic_day;'
                 , [Carbon::now()->format('m'), Carbon::now()->format('Y')]));
             $query = collect(DB::select('WITH sales_temp AS (SELECT * FROM sales where month(date) = ? and year(date) = ?)
-        select date, SUM(total_amount) AS count, payment_method from sales_temp group by date, payment_method order by date asc;', [Carbon::now()->format('m'), Carbon::now()->format('Y')]));
+        select DATE(date) as date, SUM(total_amount) AS count, payment_method from sales_temp group by DATE(date), payment_method order by date asc;', [Carbon::now()->format('m'), Carbon::now()->format('Y')]));
         }
 
 

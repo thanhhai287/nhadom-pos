@@ -37,7 +37,7 @@
                                     <div class="from-group">
                                         <div class="form-group">
                                             <label for="date">Date <span class="text-danger">*</span></label>
-                                            <input type="date" class="form-control" name="date" required value="{{ $sale->date }}">
+                                            <input type="date" class="form-control" name="date" required value="{{ \Carbon\Carbon::parse($sale->date)->format('Y-m-d') }}">
                                         </div>
                                     </div>
                                 </div>

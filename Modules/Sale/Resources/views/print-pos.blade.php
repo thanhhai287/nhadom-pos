@@ -66,7 +66,7 @@
             </p>
         </div>
         <p>
-            Date: {{ \Carbon\Carbon::parse($sale->date)->format('d M, Y') }}<br>
+            Date: {{ \Carbon\Carbon::parse($sale->date)->format('d/m/Y H:i') }}<br>
             Reference: {{ $sale->reference }}<br>
             Name: {{ $sale->customer_name }}
         </p>

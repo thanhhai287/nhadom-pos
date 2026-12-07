@@ -49,6 +49,14 @@ class Product extends Model implements HasMedia
         return ($value / 100);
     }
 
+    public function setProductDiscountAmountAttribute($value) {
+        $this->attributes['product_discount_amount'] = ((int) $value * 100);
+    }
+
+    public function getProductDiscountAmountAttribute($value) {
+        return ($value / 100);
+    }
+
     protected static function newFactory() {
         return \Modules\Product\Database\factories\ProductFactory::new();
     }

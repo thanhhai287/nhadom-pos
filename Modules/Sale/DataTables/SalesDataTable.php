@@ -29,7 +29,7 @@ class SalesDataTable extends DataTable
 //                return view('sale::partials.payment-status', compact('data'));
 //            })
             ->addColumn('date', function ($data) {
-                return $data->created_at;
+                return Carbon::parse($data->date)->format('d/m/Y H:i');
             })
             ->addColumn('detail', function ($data) {
                 return view('sale::partials.actions', compact('data'));

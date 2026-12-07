@@ -83,7 +83,7 @@
                         <tbody>
                         @forelse($sales as $sale)
                             <tr>
-                                <td>{{ \Carbon\Carbon::parse()->format('d/m/Y H:i:s') }}</td>
+                                <td>{{ \Carbon\Carbon::parse($sale->date)->format('d/m/Y H:i') }}</td>
                                 <td>
                                     @if ($sale->status == 'Pending')
                                         <span class="badge badge-info">
