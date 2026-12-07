@@ -2,10 +2,13 @@ import { computed, ref, watch } from 'vue';
 import {
     CART_STORAGE_KEY,
     LEGACY_CART_STORAGE_KEY,
+    buildCartLineKey,
     calculateDiscountAmount,
     calculateLineSubtotal,
+    findCartItemIndex,
     generateClientUuid,
     isDiscountInvalid,
+    resolveDefaultSaleUnit,
     sanitizeCartItem,
     sanitizeDiscount,
 } from './useCart';
@@ -62,7 +65,7 @@ function createBlankTab(number = 1, overrides = {}) {
         client_uuid: overrides.client_uuid || generateClientUuid(),
         selectedItemId:
             overrides.selectedItemId ??
-            (sanitizedItems.length > 0 ? sanitizedItems[sanitizedItems.length - 1].id : null),
+            (sanitizedItems.length > 0 ? sanitizedItems[sanitizedItems.length - 1].line_key : null),
     };
 }
 
@@ -157,7 +160,7 @@ export function useOrderTabs(options = {}) {
     const quantityByProductId = computed(() => {
         const map = {};
         for (const item of items.value) {
-            map[item.id] = item.quantity;
+            map[item.id] = (map[item.id] || 0) + (Number(item.quantity) || 0);
         }
         return map;
     });
@@ -345,34 +348,43 @@ export function useOrderTabs(options = {}) {
         target.client_uuid = generateClientUuid();
     }
 
-    function findItemIndexInActive(itemOrId) {
+    function findItemIndexInActive(itemOrKeyOrId) {
         if (!activeTab.value) {
             return -1;
         }
-        const targetId =
-            typeof itemOrId === 'object' && itemOrId !== null
-                ? Number(itemOrId.id)
-                : Number(itemOrId);
-        return activeTab.value.items.findIndex((entry) => entry.id === targetId);
+        return findCartItemIndex(activeTab.value.items, itemOrKeyOrId);
     }
 
-    function addProduct(product, step = 1) {
+    function addProduct(product, step = 1, addOptions = {}) {
         if (!activeTab.value || !product || product.id === undefined || product.id === null) {
             return null;
         }
 
         const increment = Math.max(1, Number.parseInt(step, 10) || 1);
         const productId = Number(product.id);
-        const existingIndex = findItemIndexInActive(productId);
+        const chosenUnit = addOptions.unit || resolveDefaultSaleUnit(product);
+        const unitId = chosenUnit && chosenUnit.id ? Number(chosenUnit.id) : null;
+        const unitName = chosenUnit ? String(chosenUnit.unit_name || '') : String(product.unit || '');
+        const unitRatio = chosenUnit ? Math.max(1, Number.parseInt(chosenUnit.ratio, 10) || 1) : 1;
+        const resolvedPrice = chosenUnit
+            ? Number(chosenUnit.effective_price ?? chosenUnit.price) || 0
+            : Number(product.product_price) || 0;
+
+        const targetKey = buildCartLineKey(productId, unitId, null);
+        const existingIndex = activeTab.value.items.findIndex((entry) => entry.line_key === targetKey);
 
         if (existingIndex === -1) {
             const created = sanitizeCartItem({
                 id: productId,
                 quantity: increment,
-                product_price: product.product_price,
+                product_price: resolvedPrice,
                 product_name: product.product_name,
                 product_code: product.product_code,
-                unit: product.unit,
+                unit: unitName,
+                product_unit_id: unitId,
+                unit_name: unitName,
+                unit_ratio: unitRatio,
+                units: Array.isArray(product.units) ? product.units : [],
                 isShowNote: false,
                 note: '',
                 isShowDiscount: false,
@@ -382,21 +394,66 @@ export function useOrderTabs(options = {}) {
                 product_discount_amount: product.product_discount_amount || 0,
             });
             activeTab.value.items.push(created);
-            activeTab.value.selectedItemId = productId;
+            activeTab.value.selectedItemId = created.line_key;
             refreshActiveTabClientUuid();
             return created;
         }
 
         activeTab.value.items[existingIndex].quantity += increment;
-        activeTab.value.selectedItemId = productId;
+        if (Array.isArray(product.units) && product.units.length > 0) {
+            activeTab.value.items[existingIndex].units = product.units;
+        }
+        activeTab.value.selectedItemId = activeTab.value.items[existingIndex].line_key;
         refreshActiveTabClientUuid();
         return activeTab.value.items[existingIndex];
+    }
+
+    function changeItemUnit(itemOrKeyOrId, nextUnitId) {
+        const index = findItemIndexInActive(itemOrKeyOrId);
+        if (index === -1 || !activeTab.value) {
+            return null;
+        }
+
+        const current = activeTab.value.items[index];
+        const availableUnits = Array.isArray(current.units) ? current.units : [];
+        const targetUnit = availableUnits.find((u) => Number(u.id) === Number(nextUnitId));
+        if (!targetUnit) {
+            return current;
+        }
+
+        const nextKey = buildCartLineKey(current.id, targetUnit.id, current.variant_id);
+        if (nextKey === current.line_key) {
+            return current;
+        }
+
+        const duplicateIndex = activeTab.value.items.findIndex(
+            (entry, idx) => idx !== index && entry.line_key === nextKey
+        );
+
+        if (duplicateIndex !== -1) {
+            activeTab.value.items[duplicateIndex].quantity += current.quantity;
+            const merged = activeTab.value.items[duplicateIndex];
+            activeTab.value.items.splice(index, 1);
+            activeTab.value.selectedItemId = merged.line_key;
+            refreshActiveTabClientUuid();
+            return merged;
+        }
+
+        current.product_unit_id = Number(targetUnit.id);
+        current.unit = String(targetUnit.unit_name || '');
+        current.unit_name = String(targetUnit.unit_name || '');
+        current.unit_ratio = Math.max(1, Number.parseInt(targetUnit.ratio, 10) || 1);
+        current.product_price = Number(targetUnit.effective_price ?? targetUnit.price) || 0;
+        current.line_key = nextKey;
+        activeTab.value.selectedItemId = nextKey;
+        refreshActiveTabClientUuid();
+        return current;
     }
 
     function selectItem(itemOrId) {
         const index = findItemIndexInActive(itemOrId);
         if (index !== -1 && activeTab.value) {
-            activeTab.value.selectedItemId = activeTab.value.items[index].id;
+            activeTab.value.selectedItemId = activeTab.value.items[index].line_key;
         }
     }
 
@@ -406,7 +463,7 @@ export function useOrderTabs(options = {}) {
             return;
         }
         activeTab.value.items[index].quantity += 1;
-        activeTab.value.selectedItemId = activeTab.value.items[index].id;
+        activeTab.value.selectedItemId = activeTab.value.items[index].line_key;
         refreshActiveTabClientUuid();
     }
 
@@ -418,10 +475,10 @@ export function useOrderTabs(options = {}) {
 
         const nextQty = activeTab.value.items[index].quantity - 1;
         if (nextQty <= 0) {
-            removeItem(activeTab.value.items[index].id);
+            removeItem(activeTab.value.items[index]);
         } else {
             activeTab.value.items[index].quantity = nextQty;
-            activeTab.value.selectedItemId = activeTab.value.items[index].id;
+            activeTab.value.selectedItemId = activeTab.value.items[index].line_key;
             refreshActiveTabClientUuid();
         }
     }
@@ -434,7 +491,7 @@ export function useOrderTabs(options = {}) {
 
         const parsed = Number.parseInt(nextQty, 10);
         activeTab.value.items[index].quantity = Number.isFinite(parsed) && parsed > 0 ? parsed : 1;
-        activeTab.value.selectedItemId = activeTab.value.items[index].id;
+        activeTab.value.selectedItemId = activeTab.value.items[index].line_key;
         refreshActiveTabClientUuid();
     }
 
@@ -444,13 +501,14 @@ export function useOrderTabs(options = {}) {
             return;
         }
 
+        const removedKey = activeTab.value.items[index].line_key;
         const removedId = activeTab.value.items[index].id;
         activeTab.value.items.splice(index, 1);
 
-        if (activeTab.value.selectedItemId === removedId) {
+        if (activeTab.value.selectedItemId === removedKey || activeTab.value.selectedItemId === removedId) {
             const remaining = activeTab.value.items;
             activeTab.value.selectedItemId =
-                remaining.length > 0 ? remaining[Math.min(index, remaining.length - 1)].id : null;
+                remaining.length > 0 ? remaining[Math.min(index, remaining.length - 1)].line_key : null;
         }
         refreshActiveTabClientUuid();
     }
@@ -461,7 +519,7 @@ export function useOrderTabs(options = {}) {
             return;
         }
         activeTab.value.items[index].isShowNote = !activeTab.value.items[index].isShowNote;
-        activeTab.value.selectedItemId = activeTab.value.items[index].id;
+        activeTab.value.selectedItemId = activeTab.value.items[index].line_key;
     }
 
     function updateNote(itemOrId, note) {
@@ -478,7 +536,7 @@ export function useOrderTabs(options = {}) {
             return;
         }
         activeTab.value.items[index].isShowDiscount = !activeTab.value.items[index].isShowDiscount;
-        activeTab.value.selectedItemId = activeTab.value.items[index].id;
+        activeTab.value.selectedItemId = activeTab.value.items[index].line_key;
     }
 
     function updateItemDiscount(itemOrId, nextDiscount) {
@@ -529,6 +587,14 @@ export function useOrderTabs(options = {}) {
                 quantity: item.quantity,
                 note: item.note && item.note.trim() !== '' ? item.note.trim() : null,
             };
+
+            if (item.product_unit_id) {
+                payload.product_unit_id = Number(item.product_unit_id);
+            }
+
+            if (item.variant_id) {
+                payload.variant_id = Number(item.variant_id);
+            }
 
             if (includeDiscounts && item.discount && Number(item.discount.value) > 0) {
                 payload.discount = {
@@ -584,6 +650,7 @@ export function useOrderTabs(options = {}) {
         cancelCloseTab,
         clearTabAfterCheckout,
         addProduct,
+        changeItemUnit,
         selectItem,
         increaseItem,
         decreaseItem,

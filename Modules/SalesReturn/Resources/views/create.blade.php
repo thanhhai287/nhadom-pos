@@ -125,11 +125,15 @@
                                                     </div>
                                                 @endif
                                             </td>
-                                            <td class="text-center align-middle">{{ $line['purchased_quantity'] }}</td>
-                                            <td class="text-center align-middle">{{ $line['returned_quantity'] }}</td>
+                                            <td class="text-center align-middle">
+                                                {{ $line['purchased_quantity'] }}{{ !empty($line['unit_name']) ? ' ' . $line['unit_name'] : '' }}
+                                            </td>
+                                            <td class="text-center align-middle">
+                                                {{ $line['returned_quantity'] }}{{ !empty($line['unit_name']) ? ' ' . $line['unit_name'] : '' }}
+                                            </td>
                                             <td class="text-center align-middle">
                                                 <strong class="{{ $line['remaining_quantity'] > 0 ? 'text-success' : 'text-muted' }}">
-                                                    {{ $line['remaining_quantity'] }}
+                                                    {{ $line['remaining_quantity'] }}{{ !empty($line['unit_name']) ? ' ' . $line['unit_name'] : '' }}
                                                 </strong>
                                             </td>
                                             <td class="text-right align-middle">

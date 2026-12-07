@@ -3,25 +3,28 @@
 namespace App\Http\Livewire;
 
 use Gloudemans\Shoppingcart\Facades\Cart;
-use Illuminate\Support\Facades\Request;
 use Livewire\Component;
+use Modules\Product\Entities\Product;
+use Modules\Product\Entities\ProductUnit;
 
 class ProductCart extends Component
 {
-
     public $listeners = ['productSelected', 'discountModalRefresh'];
 
     public $cart_instance;
     public $global_discount;
     public $global_tax;
     public $shipping;
-    public $quantity;
-    public $check_quantity;
-    public $discount_type;
-    public $item_discount;
+    public $quantity = [];
+    public $unit_price_input = [];
+    public $selected_unit_id = [];
+    public $check_quantity = [];
+    public $discount_type = [];
+    public $item_discount = [];
     public $data;
 
-    public function mount($cartInstance, $data = null) {
+    public function mount($cartInstance, $data = null)
+    {
         $this->cart_instance = $cartInstance;
 
         if ($data) {
@@ -37,13 +40,16 @@ class ProductCart extends Component
             $cart_items = Cart::instance($this->cart_instance)->content();
 
             foreach ($cart_items as $cart_item) {
-                $this->check_quantity[$cart_item->id] = [$cart_item->options->stock];
-                $this->quantity[$cart_item->id] = $cart_item->qty;
-                $this->discount_type[$cart_item->id] = $cart_item->options->product_discount_type;
-                if ($cart_item->options->product_discount_type == 'fixed') {
-                    $this->item_discount[$cart_item->id] = $cart_item->options->product_discount;
-                } elseif ($cart_item->options->product_discount_type == 'percentage') {
-                    $this->item_discount[$cart_item->id] = round(100 * ($cart_item->options->product_discount / $cart_item->price));
+                $rowKey = $cart_item->rowId;
+                $this->check_quantity[$rowKey] = (int) ($cart_item->options->stock ?? 0);
+                $this->quantity[$rowKey] = (int) $cart_item->qty;
+                $this->unit_price_input[$rowKey] = (int) round((float) $cart_item->price);
+                $this->selected_unit_id[$rowKey] = $cart_item->options->product_unit_id ?? null;
+                $this->discount_type[$rowKey] = $cart_item->options->product_discount_type ?? 'fixed';
+                if (($cart_item->options->product_discount_type ?? 'fixed') == 'fixed') {
+                    $this->item_discount[$rowKey] = $cart_item->options->product_discount ?? 0;
+                } elseif (($cart_item->options->product_discount_type ?? '') == 'percentage' && $cart_item->price > 0) {
+                    $this->item_discount[$rowKey] = round(100 * (($cart_item->options->product_discount ?? 0) / $cart_item->price));
                 }
             }
         } else {
@@ -52,220 +58,331 @@ class ProductCart extends Component
             $this->shipping = 0.00;
             $this->check_quantity = [];
             $this->quantity = [];
+            $this->unit_price_input = [];
+            $this->selected_unit_id = [];
             $this->discount_type = [];
             $this->item_discount = [];
         }
     }
 
-    public function render() {
+    public function render()
+    {
         $cart_items = Cart::instance($this->cart_instance)->content();
+        $productIds = $cart_items->pluck('id')->map(fn ($id) => (int) $id)->unique()->values()->all();
+
+        $unitsByProduct = empty($productIds)
+            ? collect()
+            : ProductUnit::query()
+                ->whereIn('product_id', $productIds)
+                ->orderBy('ratio')
+                ->orderBy('id')
+                ->get()
+                ->groupBy('product_id');
+
+        foreach ($cart_items as $item) {
+            if (!isset($this->quantity[$item->rowId])) {
+                $this->quantity[$item->rowId] = (int) $item->qty;
+            }
+            if (!isset($this->unit_price_input[$item->rowId])) {
+                $this->unit_price_input[$item->rowId] = (int) round((float) $item->price);
+            }
+            if (!array_key_exists($item->rowId, $this->selected_unit_id)) {
+                $this->selected_unit_id[$item->rowId] = $item->options->product_unit_id ?? null;
+            }
+        }
 
         return view('livewire.product-cart', [
-            'cart_items' => $cart_items
+            'cart_items' => $cart_items,
+            'units_by_product' => $unitsByProduct,
         ]);
     }
 
-    public function productSelected($product) {
-        $cart = Cart::instance($this->cart_instance);
-
-        $exists = $cart->search(function ($cartItem, $rowId) use ($product) {
-            return $cartItem->id == $product['id'];
-        });
-
-        if ($exists->isNotEmpty()) {
-            session()->flash('message', 'Product exists in the cart!');
-
+    public function productSelected($productPayload)
+    {
+        $productId = (int) ($productPayload['id'] ?? 0);
+        $productModel = Product::with('units')->find($productId);
+        if (!$productModel) {
             return;
         }
 
-        $cart->add([
-            'id'      => $product['id'],
-            'name'    => $product['product_name'],
+        $cart = Cart::instance($this->cart_instance);
+        $isPurchaseFlow = in_array($this->cart_instance, ['purchase', 'purchase_return'], true);
+
+        /** @var ProductUnit|null $defaultUnit */
+        $defaultUnit = $isPurchaseFlow
+            ? ($productModel->units->firstWhere('is_default_purchase', true) ?? $productModel->units->firstWhere('ratio', 1))
+            : ($productModel->units->firstWhere('is_default_sale', true) ?? $productModel->units->firstWhere('ratio', 1));
+
+        $unitId = $defaultUnit?->id;
+        $unitRatio = $defaultUnit ? max(1, (int) $defaultUnit->ratio) : 1;
+        $unitName = $defaultUnit ? (string) $defaultUnit->unit_name : ((string) ($productModel->product_unit ?: 'Cái'));
+
+        $exists = $cart->search(function ($cartItem) use ($productModel, $unitId) {
+            return (int) $cartItem->id === (int) $productModel->id
+                && (int) ($cartItem->options->product_unit_id ?? 0) === (int) ($unitId ?? 0);
+        });
+
+        if ($exists->isNotEmpty()) {
+            $existingItem = $exists->first();
+            $this->increment($existingItem->rowId, $productModel->id);
+            return;
+        }
+
+        $calc = $this->calculateForUnit($productModel, $defaultUnit);
+
+        $added = $cart->add([
+            'id'      => $productModel->id,
+            'name'    => $productModel->product_name,
             'qty'     => 1,
-            'price'   => $this->calculate($product)['price'],
+            'price'   => $calc['price'],
             'weight'  => 1,
             'options' => [
                 'product_discount'      => 0.00,
                 'product_discount_type' => 'fixed',
-                'sub_total'             => $this->calculate($product)['sub_total'],
-                'code'                  => $product['product_code'],
-                'stock'                 => $product['product_quantity'],
-                'unit'                  => $product['product_unit'],
-                'product_tax'           => $this->calculate($product)['product_tax'],
-                'unit_price'            => $this->calculate($product)['unit_price']
-            ]
+                'sub_total'             => $calc['sub_total'],
+                'code'                  => $productModel->product_code,
+                'stock'                 => (int) $productModel->product_quantity,
+                'unit'                  => $unitName,
+                'product_unit_id'       => $unitId,
+                'unit_name'             => $unitName,
+                'unit_ratio'            => $unitRatio,
+                'product_tax'           => $calc['product_tax'],
+                'unit_price'            => $calc['unit_price'],
+            ],
         ]);
 
-        $this->check_quantity[$product['id']] = $product['product_quantity'];
-        $this->quantity[$product['id']] = 1;
-        $this->discount_type[$product['id']] = 'fixed';
-        $this->item_discount[$product['id']] = 0;
+        $rowKey = $added->rowId;
+        $this->check_quantity[$rowKey] = (int) $productModel->product_quantity;
+        $this->quantity[$rowKey] = 1;
+        $this->unit_price_input[$rowKey] = (int) round($calc['price']);
+        $this->selected_unit_id[$rowKey] = $unitId;
+        $this->discount_type[$rowKey] = 'fixed';
+        $this->item_discount[$rowKey] = 0;
     }
 
-    public function removeItem($row_id) {
-        if ( Cart::instance($this->cart_instance)->get($row_id) != null) {
+    public function changeUnit($row_id, $unit_id)
+    {
+        $cart = Cart::instance($this->cart_instance);
+        $cart_item = $cart->get($row_id);
+        if (!$cart_item) {
+            return;
+        }
+
+        $productModel = Product::with('units')->find((int) $cart_item->id);
+        if (!$productModel) {
+            return;
+        }
+
+        /** @var ProductUnit|null $targetUnit */
+        $targetUnit = $productModel->units->firstWhere('id', (int) $unit_id)
+            ?? $productModel->units->firstWhere('ratio', 1);
+
+        $unitId = $targetUnit?->id;
+        $unitRatio = $targetUnit ? max(1, (int) $targetUnit->ratio) : 1;
+        $unitName = $targetUnit ? (string) $targetUnit->unit_name : ((string) ($productModel->product_unit ?: 'Cái'));
+
+        $calc = $this->calculateForUnit($productModel, $targetUnit);
+
+        $updated = $cart->update($row_id, [
+            'price' => $calc['price'],
+            'options' => $this->mergeCartOptions($cart_item, [
+                'sub_total' => $calc['price'] * $cart_item->qty,
+                'unit' => $unitName,
+                'product_unit_id' => $unitId,
+                'unit_name' => $unitName,
+                'unit_ratio' => $unitRatio,
+                'product_tax' => $calc['product_tax'],
+                'unit_price' => $calc['unit_price'],
+            ]),
+        ]);
+
+        $newRowKey = $updated ? $updated->rowId : $row_id;
+        $this->selected_unit_id[$newRowKey] = $unitId;
+        $this->unit_price_input[$newRowKey] = (int) round($calc['price']);
+        $this->quantity[$newRowKey] = (int) ($updated ? $updated->qty : $cart_item->qty);
+    }
+
+    public function updateUnitPrice($row_id)
+    {
+        $cart = Cart::instance($this->cart_instance);
+        $cart_item = $cart->get($row_id);
+        if (!$cart_item) {
+            return;
+        }
+
+        $nextPrice = max(0, (int) round((float) ($this->unit_price_input[$row_id] ?? $cart_item->price)));
+
+        $updated = $cart->update($row_id, [
+            'price' => $nextPrice,
+            'options' => $this->mergeCartOptions($cart_item, [
+                'unit_price' => $nextPrice,
+                'sub_total' => $nextPrice * $cart_item->qty,
+            ]),
+        ]);
+
+        $newRowKey = $updated ? $updated->rowId : $row_id;
+        $this->unit_price_input[$newRowKey] = $nextPrice;
+    }
+
+    public function removeItem($row_id)
+    {
+        if (Cart::instance($this->cart_instance)->get($row_id) !== null) {
             Cart::instance($this->cart_instance)->remove($row_id);
         }
     }
 
-    public function updatedGlobalTax() {
-        Cart::instance($this->cart_instance)->setGlobalTax((integer)$this->global_tax);
+    public function updatedGlobalTax()
+    {
+        Cart::instance($this->cart_instance)->setGlobalTax((int) $this->global_tax);
     }
 
-    public function updatedGlobalDiscount() {
-        Cart::instance($this->cart_instance)->setGlobalDiscount((integer)$this->global_discount);
+    public function updatedGlobalDiscount()
+    {
+        Cart::instance($this->cart_instance)->setGlobalDiscount((int) $this->global_discount);
     }
 
-    public function updateQuantity($row_id, $product_id) {
-        if  ($this->cart_instance == 'sale' || $this->cart_instance == 'purchase_return') {
-            if ($this->check_quantity[$product_id] < $this->quantity[$product_id]) {
-                session()->flash('message', 'The requested quantity is not available in stock.');
+    public function updateQuantity($row_id, $product_id = null)
+    {
+        $cart = Cart::instance($this->cart_instance);
+        $cart_item = $cart->get($row_id);
+        if (!$cart_item) {
+            return;
+        }
+
+        $desiredQty = max(1, (int) ($this->quantity[$row_id] ?? $this->quantity[$product_id] ?? $cart_item->qty));
+        $unitRatio = max(1, (int) ($cart_item->options->unit_ratio ?? 1));
+        $availableStock = (int) ($this->check_quantity[$row_id] ?? $cart_item->options->stock ?? 0);
+
+        if ($this->cart_instance == 'sale' || $this->cart_instance == 'purchase_return') {
+            if ($availableStock < ($desiredQty * $unitRatio)) {
+                session()->flash('message', 'Số lượng yêu cầu vượt quá tồn kho hiện có.');
                 return;
             }
         }
 
-        Cart::instance($this->cart_instance)->update($row_id, $this->quantity[$product_id]);
-
-        $cart_item = Cart::instance($this->cart_instance)->get($row_id);
-
-        Cart::instance($this->cart_instance)->update($row_id, [
-            'options' => [
-                'sub_total'             => $cart_item->price * $cart_item->qty,
-                'code'                  => $cart_item->options->code,
-                'stock'                 => $cart_item->options->stock,
-                'unit'                  => $cart_item->options->unit,
-                'product_tax'           => $cart_item->options->product_tax,
-                'unit_price'            => $cart_item->options->unit_price,
-                'product_discount'      => $cart_item->options->product_discount,
-                'product_discount_type' => $cart_item->options->product_discount_type,
-            ]
-        ]);
+        $cart->update($row_id, $desiredQty);
+        $refreshed = $cart->get($row_id);
+        if ($refreshed) {
+            $cart->update($row_id, [
+                'options' => $this->mergeCartOptions($refreshed, [
+                    'sub_total' => $refreshed->price * $refreshed->qty,
+                ]),
+            ]);
+            $this->quantity[$row_id] = (int) $refreshed->qty;
+        }
     }
 
-    public function increment($row_id, $product_id) {
-        $cart = Cart::instance($this->cart_instance)->content()->where('rowId',$row_id);
-        if($cart->isEmpty()){
+    public function increment($row_id, $product_id = null)
+    {
+        $cart = Cart::instance($this->cart_instance);
+        $cart_item = $cart->get($row_id);
+        if (!$cart_item) {
             return;
         }
 
-        $this->quantity[$product_id] = $this->quantity[$product_id] + 1;
-        Cart::instance($this->cart_instance)->update($row_id, $this->quantity[$product_id]);
+        $nextQty = ((int) $cart_item->qty) + 1;
+        $this->quantity[$row_id] = $nextQty;
+        $cart->update($row_id, $nextQty);
 
-        $cart_item = Cart::instance($this->cart_instance)->get($row_id);
-
-        Cart::instance($this->cart_instance)->update($row_id, [
-            'options' => [
-                'sub_total'             => $cart_item->price * $cart_item->qty,
-                'code'                  => $cart_item->options->code,
-                'stock'                 => $cart_item->options->stock,
-                'unit'                  => $cart_item->options->unit,
-                'product_tax'           => $cart_item->options->product_tax,
-                'unit_price'            => $cart_item->options->unit_price,
-                'product_discount'      => $cart_item->options->product_discount,
-                'product_discount_type' => $cart_item->options->product_discount_type,
-            ]
-        ]);
+        $refreshed = $cart->get($row_id);
+        if ($refreshed) {
+            $cart->update($row_id, [
+                'options' => $this->mergeCartOptions($refreshed, [
+                    'sub_total' => $refreshed->price * $refreshed->qty,
+                ]),
+            ]);
+        }
     }
 
-    public function decrement($row_id, $product_id) {
-        $cart = Cart::instance($this->cart_instance)->content()->where('rowId',$row_id);
-        if($cart->isEmpty()){
+    public function decrement($row_id, $product_id = null)
+    {
+        $cart = Cart::instance($this->cart_instance);
+        $cart_item = $cart->get($row_id);
+        if (!$cart_item) {
             return;
         }
 
-        $this->quantity[$product_id] = max($this->quantity[$product_id] - 1, 1);
+        $nextQty = max(((int) $cart_item->qty) - 1, 1);
+        $this->quantity[$row_id] = $nextQty;
+        $cart->update($row_id, $nextQty);
 
-        Cart::instance($this->cart_instance)->update($row_id, $this->quantity[$product_id]);
-
-        $cart_item = Cart::instance($this->cart_instance)->get($row_id);
-        Cart::instance($this->cart_instance)->update($row_id, [
-            'options' => [
-                'sub_total' => $cart_item->price * $cart_item->qty,
-                'code' => $cart_item->options->code,
-                'stock' => $cart_item->options->stock,
-                'unit' => $cart_item->options->unit,
-                'product_tax' => $cart_item->options->product_tax,
-                'unit_price' => $cart_item->options->unit_price,
-                'product_discount' => $cart_item->options->product_discount,
-                'product_discount_type' => $cart_item->options->product_discount_type,
-            ]
-        ]);
+        $refreshed = $cart->get($row_id);
+        if ($refreshed) {
+            $cart->update($row_id, [
+                'options' => $this->mergeCartOptions($refreshed, [
+                    'sub_total' => $refreshed->price * $refreshed->qty,
+                ]),
+            ]);
+        }
     }
 
-    public function updatedDiscountType($value, $name) {
+    public function updatedDiscountType($value, $name)
+    {
         $this->item_discount[$name] = 0;
     }
 
-    public function discountModalRefresh($product_id, $row_id) {
+    public function discountModalRefresh($product_id, $row_id)
+    {
         $this->updateQuantity($row_id, $product_id);
     }
 
-    public function setProductDiscount($row_id, $product_id) {
-        $cart_item = Cart::instance($this->cart_instance)->get($row_id);
+    private function calculateForUnit(Product $product, ?ProductUnit $unit): array
+    {
+        $ratio = $unit ? max(1, (int) $unit->ratio) : 1;
+        $isPurchaseFlow = in_array($this->cart_instance, ['purchase', 'purchase_return'], true);
 
-        if ($this->discount_type[$product_id] == 'fixed') {
-            Cart::instance($this->cart_instance)
-                ->update($row_id, [
-                    'price' => ($cart_item->price + $cart_item->options->product_discount) - $this->item_discount[$product_id]
-                ]);
-
-            $discount_amount = $this->item_discount[$product_id];
-
-            $this->updateCartOptions($row_id, $product_id, $cart_item, $discount_amount);
-        } elseif ($this->discount_type[$product_id] == 'percentage') {
-            $discount_amount = ($cart_item->price + $cart_item->options->product_discount) * ($this->item_discount[$product_id] / 100);
-
-            Cart::instance($this->cart_instance)
-                ->update($row_id, [
-                    'price' => ($cart_item->price + $cart_item->options->product_discount) - $discount_amount
-                ]);
-
-            $this->updateCartOptions($row_id, $product_id, $cart_item, $discount_amount);
-        }
-
-        session()->flash('discount_message' . $product_id, 'Discount added to the product!');
-    }
-
-    public function calculate($product) {
-        $product_price = $product['product_price'];
-        if ($this->cart_instance == 'purchase' || $this->cart_instance == 'purchase_return') {
-            $product_price = $product['product_cost'];
-        }
-        $price = 0;
-        $unit_price = 0;
-        $product_tax = 0;
-        $sub_total = 0;
-
-        if ($product['product_tax_type'] == 1) {
-            $price = $product_price + ($product_price * ($product['product_order_tax'] / 100));
-            $unit_price = $product_price;
-            $product_tax = $product_price * ($product['product_order_tax'] / 100);
-            $sub_total = $product_price + ($product_price * ($product['product_order_tax'] / 100));
-        } elseif ($product['product_tax_type'] == 2) {
-            $price = $product_price;
-            $unit_price = $product_price - ($product_price * ($product['product_order_tax'] / 100));
-            $product_tax = $product_price * ($product['product_order_tax'] / 100);
-            $sub_total = $product_price;
+        if ($isPurchaseFlow) {
+            $baseAmount = ((int) round($product->product_cost)) * $ratio;
         } else {
-            $price = $product_price;
-            $unit_price = $product_price;
-            $product_tax = 0.00;
-            $sub_total = $product_price;
+            $baseAmount = $unit ? (int) round($unit->price) : (int) round($product->product_price);
         }
 
-        return ['price' => $price, 'unit_price' => $unit_price, 'product_tax' => $product_tax, 'sub_total' => $sub_total];
+        $orderTax = (float) ($product->product_order_tax ?? 0);
+        $taxType = (int) ($product->product_tax_type ?? 0);
+
+        if ($taxType === 1 && $orderTax > 0) {
+            $productTax = $baseAmount * ($orderTax / 100);
+            $price = $baseAmount + $productTax;
+            $unitPrice = $baseAmount;
+            $subTotal = $price;
+        } elseif ($taxType === 2 && $orderTax > 0) {
+            $productTax = $baseAmount * ($orderTax / 100);
+            $price = $baseAmount;
+            $unitPrice = $baseAmount - $productTax;
+            $subTotal = $baseAmount;
+        } else {
+            $price = $baseAmount;
+            $unitPrice = $baseAmount;
+            $productTax = 0.00;
+            $subTotal = $baseAmount;
+        }
+
+        return [
+            'price' => $price,
+            'unit_price' => $unitPrice,
+            'product_tax' => $productTax,
+            'sub_total' => $subTotal,
+        ];
     }
 
-    public function updateCartOptions($row_id, $product_id, $cart_item, $discount_amount) {
-        Cart::instance($this->cart_instance)->update($row_id, ['options' => [
-            'sub_total'             => $cart_item->price * $cart_item->qty,
-            'code'                  => $cart_item->options->code,
-            'stock'                 => $cart_item->options->stock,
-            'unit'                  => $cart_item->options->unit,
-            'product_tax'           => $cart_item->options->product_tax,
-            'unit_price'            => $cart_item->options->unit_price,
-            'product_discount'      => $discount_amount,
-            'product_discount_type' => $this->discount_type[$product_id],
-        ]]);
+    private function mergeCartOptions($cartItem, array $overrides): array
+    {
+        $existing = [
+            'sub_total'             => $cartItem->options->sub_total ?? ($cartItem->price * $cartItem->qty),
+            'code'                  => $cartItem->options->code ?? '',
+            'stock'                 => $cartItem->options->stock ?? 0,
+            'unit'                  => $cartItem->options->unit ?? '',
+            'product_unit_id'       => $cartItem->options->product_unit_id ?? null,
+            'unit_name'             => $cartItem->options->unit_name ?? ($cartItem->options->unit ?? ''),
+            'unit_ratio'            => $cartItem->options->unit_ratio ?? 1,
+            'variant_id'            => $cartItem->options->variant_id ?? null,
+            'variant_label'         => $cartItem->options->variant_label ?? null,
+            'product_tax'           => $cartItem->options->product_tax ?? 0,
+            'unit_price'            => $cartItem->options->unit_price ?? $cartItem->price,
+            'product_discount'      => $cartItem->options->product_discount ?? 0,
+            'product_discount_type' => $cartItem->options->product_discount_type ?? 'fixed',
+        ];
+
+        return array_merge($existing, $overrides);
     }
 }

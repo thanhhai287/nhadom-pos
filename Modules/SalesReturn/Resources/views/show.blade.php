@@ -97,7 +97,9 @@
                                             <span class="badge badge-light ml-1">{{ $item->product_code }}</span>
                                         @endif
                                     </td>
-                                    <td class="text-center">{{ $item->quantity }}</td>
+                                    <td class="text-center">
+                                        {{ $item->quantity }}{{ !empty($item->unit_name) ? ' ' . $item->unit_name : '' }}
+                                    </td>
                                     <td class="text-right">{{ format_currency($item->unit_price) }}</td>
                                     <td class="text-right">{{ format_currency($item->product_discount_amount) }}</td>
                                     <td class="text-right"><strong>{{ format_currency($item->sub_total) }}</strong></td>

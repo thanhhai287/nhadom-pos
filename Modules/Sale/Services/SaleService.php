@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 use Modules\People\Entities\Customer;
 use Modules\Product\Entities\Product;
+use Modules\Product\Entities\ProductUnit;
 use Modules\Product\Entities\StockMovement;
 use Modules\Product\Services\StockService;
 use Modules\Sale\Entities\Sale;
@@ -72,11 +73,50 @@ class SaleService
                     ]);
                 }
 
+                $unitsByProduct = ProductUnit::query()
+                    ->whereIn('product_id', $productIds)
+                    ->orderBy('ratio')
+                    ->orderBy('id')
+                    ->get()
+                    ->groupBy('product_id');
+
+                $resolvedLineUnits = [];
                 $requestedQtyByProduct = [];
-                foreach ($items as $item) {
+
+                foreach (array_values($items) as $index => $item) {
                     $pid = (int) $item['product_id'];
                     $qty = (int) $item['quantity'];
-                    $requestedQtyByProduct[$pid] = ($requestedQtyByProduct[$pid] ?? 0) + $qty;
+                    /** @var Product $product */
+                    $product = $products->get($pid);
+                    $productUnits = $unitsByProduct->get($pid, collect());
+
+                    /** @var ProductUnit|null $resolvedUnit */
+                    $resolvedUnit = null;
+                    if (!empty($item['product_unit_id'])) {
+                        $unitId = (int) $item['product_unit_id'];
+                        $resolvedUnit = $productUnits->firstWhere('id', $unitId);
+                        if ($resolvedUnit === null) {
+                            throw ValidationException::withMessages([
+                                "items.{$index}.product_unit_id" => ['Đơn vị tính đã chọn không hợp lệ hoặc không thuộc sản phẩm này.'],
+                            ]);
+                        }
+                    } else {
+                        $resolvedUnit = $productUnits->firstWhere('ratio', 1);
+                    }
+
+                    $unitRatio = $resolvedUnit ? max(1, (int) $resolvedUnit->ratio) : 1;
+                    $unitName = $resolvedUnit
+                        ? (string) $resolvedUnit->unit_name
+                        : trim((string) ($product->product_unit ?: 'Cái'));
+
+                    $resolvedLineUnits[$index] = [
+                        'unit' => $resolvedUnit,
+                        'product_unit_id' => $resolvedUnit?->id,
+                        'unit_name' => $unitName !== '' ? $unitName : 'Cái',
+                        'unit_ratio' => $unitRatio,
+                    ];
+
+                    $requestedQtyByProduct[$pid] = ($requestedQtyByProduct[$pid] ?? 0) + ($qty * $unitRatio);
                 }
 
                 $setting = Setting::without(['currency'])->first();
@@ -128,8 +168,14 @@ class SaleService
                     /** @var Product $product */
                     $product = $products->get((int) $item['product_id']);
                     $quantity = (int) $item['quantity'];
-                    $basePriceVnd = (int) round($product->product_price);
-                    $unitPriceVnd = $product->getEffectivePrice();
+                    $unitMeta = $resolvedLineUnits[$index];
+                    /** @var ProductUnit|null $resolvedUnit */
+                    $resolvedUnit = $unitMeta['unit'];
+
+                    $basePriceVnd = $resolvedUnit !== null
+                        ? (int) round($resolvedUnit->price)
+                        : (int) round($product->product_price);
+                    $unitPriceVnd = $product->getEffectivePriceForUnit($resolvedUnit);
                     $catalogDiscountDiffVnd = max(0, $basePriceVnd - $unitPriceVnd);
                     $lineGrossVnd = $unitPriceVnd * $quantity;
 
@@ -203,6 +249,9 @@ class SaleService
                         'product_id' => $product->id,
                         'product_name' => $product->product_name,
                         'product_code' => (string) ($product->product_code ?? ''),
+                        'product_unit_id' => $unitMeta['product_unit_id'],
+                        'unit_name' => $unitMeta['unit_name'],
+                        'unit_ratio' => $unitMeta['unit_ratio'],
                         'quantity' => $quantity,
                         'price' => $basePriceVnd * 100,
                         'unit_price' => $unitPriceVnd * 100,
@@ -371,12 +420,18 @@ class SaleService
                 foreach ($preparedLines as $line) {
                     /** @var Product $product */
                     $product = $products->get((int) $line['product_id']);
+                    $lineRatio = max(1, (int) ($line['unit_ratio'] ?? 1));
+                    $baseDeduction = ((int) $line['quantity']) * $lineRatio;
+                    $unitNoteSuffix = $lineRatio > 1
+                        ? sprintf(' (%d %s x%d)', (int) $line['quantity'], (string) $line['unit_name'], $lineRatio)
+                        : sprintf(' (%d %s)', (int) $line['quantity'], (string) $line['unit_name']);
+
                     $stockService->move(
                         product: $product,
-                        quantityDelta: -((int) $line['quantity']),
+                        quantityDelta: -$baseDeduction,
                         type: StockMovement::TYPE_SALE,
                         reference: $sale,
-                        note: 'Xuất bán POS đơn ' . $sale->reference,
+                        note: 'Xuất bán POS đơn ' . $sale->reference . $unitNoteSuffix,
                         unitCostVnd: (int) round($product->product_cost),
                         userId: $user->id,
                         enforceStockCheck: true

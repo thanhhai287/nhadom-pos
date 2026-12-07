@@ -27,14 +27,15 @@
             <div v-else class="pos-cart-panel__lines">
                 <CartLine
                     v-for="item in items"
-                    :key="item.id"
+                    :key="item.line_key || item.id"
                     :item="item"
-                    :selected="selectedItemId === item.id"
+                    :selected="isLineSelected(item)"
                     :can-discount="canDiscount"
                     @select="emit('select-item', $event)"
                     @increase="emit('increase-item', $event)"
                     @decrease="emit('decrease-item', $event)"
                     @update-quantity="emit('update-quantity', $event)"
+                    @change-unit="emit('change-unit', $event)"
                     @remove="emit('remove-item', $event)"
                     @toggle-note="emit('toggle-note', $event)"
                     @update-note="emit('update-note', $event)"
@@ -150,7 +151,7 @@ const props = defineProps({
         default: () => [],
     },
     selectedItemId: {
-        type: Number,
+        type: [Number, String],
         default: null,
     },
     orderNote: {
@@ -192,6 +193,7 @@ const emit = defineEmits([
     'increase-item',
     'decrease-item',
     'update-quantity',
+    'change-unit',
     'remove-item',
     'toggle-note',
     'update-note',
@@ -203,6 +205,16 @@ const emit = defineEmits([
     'copy-receipt',
     'close-mobile',
 ]);
+
+function isLineSelected(item) {
+    if (props.selectedItemId === null || props.selectedItemId === undefined) {
+        return false;
+    }
+    if (typeof props.selectedItemId === 'string' && item.line_key) {
+        return props.selectedItemId === item.line_key;
+    }
+    return props.selectedItemId === item.id;
+}
 
 const resolvedItemsSubtotal = computed(() =>
     props.itemsSubtotal !== null && props.itemsSubtotal !== undefined

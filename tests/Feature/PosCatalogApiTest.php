@@ -138,9 +138,9 @@ class PosCatalogApiTest extends TestCase
         $response->assertOk();
         $this->assertCount(50, $response->json('data'));
         $this->assertLessThanOrEqual(
-            5,
+            7,
             count($queries),
-            'Expected <= 5 SQL queries when loading 50 products with media, got ' . count($queries)
+            'Expected <= 7 O(1) SQL queries when loading 50 products with media and units, got ' . count($queries)
         );
     }
 

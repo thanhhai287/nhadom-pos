@@ -7,6 +7,28 @@
         <div class="pos-cart-line__header">
             <div class="pos-cart-line__title-wrap">
                 <span class="pos-cart-line__name">{{ item.product_name }}</span>
+                <span v-if="item.variant_label" class="pos-cart-line__variant-badge">
+                    {{ item.variant_label }}
+                </span>
+                <select
+                    v-if="hasMultipleUnits"
+                    class="pos-input pos-cart-line__unit-select"
+                    :value="item.product_unit_id"
+                    :aria-label="`Đơn vị tính cho ${item.product_name}`"
+                    @click.stop
+                    @change="handleUnitChange($event.target.value)"
+                >
+                    <option
+                        v-for="unitOpt in item.units"
+                        :key="unitOpt.id"
+                        :value="unitOpt.id"
+                    >
+                        {{ unitOpt.unit_name }}{{ unitOpt.ratio > 1 ? ` (x${unitOpt.ratio})` : '' }}
+                    </option>
+                </select>
+                <span v-else-if="item.unit_name || item.unit" class="pos-cart-line__unit-tag">
+                    {{ item.unit_name || item.unit }}
+                </span>
                 <span v-if="catalogDiscountDescription" class="pos-cart-line__discount">
                     (Đã giảm giá {{ catalogDiscountDescription }})
                 </span>
@@ -173,12 +195,17 @@ const emit = defineEmits([
     'increase',
     'decrease',
     'update-quantity',
+    'change-unit',
     'remove',
     'toggle-note',
     'update-note',
     'toggle-discount',
     'update-discount',
 ]);
+
+const hasMultipleUnits = computed(
+    () => Array.isArray(props.item.units) && props.item.units.length > 1
+);
 
 const lineGross = computed(() => calculateLineGross(props.item));
 const manualDiscountType = computed(() =>
@@ -222,6 +249,13 @@ function handleQuantityChange(rawValue) {
     const parsed = Number.parseInt(rawValue, 10);
     const nextQty = Number.isFinite(parsed) && parsed > 0 ? parsed : 1;
     emit('update-quantity', { item: props.item, quantity: nextQty });
+}
+
+function handleUnitChange(rawUnitId) {
+    const parsedId = Number.parseInt(rawUnitId, 10);
+    if (Number.isFinite(parsedId) && parsedId > 0) {
+        emit('change-unit', { item: props.item, unitId: parsedId });
+    }
 }
 
 function changeDiscountType(type) {

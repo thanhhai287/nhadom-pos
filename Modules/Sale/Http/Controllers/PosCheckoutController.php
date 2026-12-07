@@ -56,6 +56,7 @@ class PosCheckoutController extends Controller
         $mappedItems = array_map(static function ($item) {
             return [
                 'product_id' => $item['product_id'] ?? $item['id'] ?? null,
+                'product_unit_id' => $item['product_unit_id'] ?? null,
                 'quantity' => $item['quantity'] ?? null,
                 'note' => $item['note'] ?? null,
                 'discount' => $item['discount'] ?? null,

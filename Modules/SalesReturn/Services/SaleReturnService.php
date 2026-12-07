@@ -80,6 +80,8 @@ class SaleReturnService
                 'product_id' => $detail->product_id,
                 'product_name' => $detail->product_name,
                 'product_code' => $detail->product_code,
+                'unit_name' => $detail->unit_name,
+                'unit_ratio' => max(1, (int) ($detail->unit_ratio ?? 1)),
                 'purchased_quantity' => $purchasedQty,
                 'returned_quantity' => $returnedQty,
                 'remaining_quantity' => $remainingQty,
@@ -194,11 +196,16 @@ class SaleReturnService
                     ? (int) round($lineRefundVnd / $returnQty)
                     : 0;
 
+                $unitRatio = max(1, (int) ($origDetail->unit_ratio ?? 1));
+
                 $preparedReturnDetails[] = [
                     'sale_detail_id' => $origDetail->id,
                     'product_id' => $origDetail->product_id,
                     'product_name' => $origDetail->product_name,
                     'product_code' => (string) ($origDetail->product_code ?? ''),
+                    'product_unit_id' => $origDetail->product_unit_id,
+                    'unit_name' => $origDetail->unit_name,
+                    'unit_ratio' => $unitRatio,
                     'quantity' => $returnQty,
                     'price' => (int) round($origDetail->unit_price) * 100,
                     'unit_price' => $effectiveReturnUnitVnd * 100,
@@ -213,7 +220,7 @@ class SaleReturnService
 
                 if ($origDetail->product_id !== null) {
                     $pid = (int) $origDetail->product_id;
-                    $qtyToRestoreByProductId[$pid] = ($qtyToRestoreByProductId[$pid] ?? 0) + $returnQty;
+                    $qtyToRestoreByProductId[$pid] = ($qtyToRestoreByProductId[$pid] ?? 0) + ($returnQty * $unitRatio);
                 }
             }
 

@@ -83,7 +83,7 @@
                                         <td class="align-middle">{{ format_currency($item->unit_price) }}</td>
 
                                         <td class="align-middle">
-                                            {{ $item->quantity }}
+                                            {{ $item->quantity }}{{ !empty($item->unit_name) ? ' ' . $item->unit_name : '' }}
                                         </td>
 
                                         <td class="align-middle">

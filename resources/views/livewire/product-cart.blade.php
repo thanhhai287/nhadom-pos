@@ -13,57 +13,87 @@
         <div class="table-responsive position-relative">
             <div wire:loading.flex class="col-12 position-absolute justify-content-center align-items-center" style="top:0;right:0;left:0;bottom:0;background-color: rgba(255,255,255,0.5);z-index: 99;">
                 <div class="spinner-border text-primary" role="status">
-                    <span class="sr-only">Loading...</span>
+                    <span class="sr-only">Đang tải...</span>
                 </div>
             </div>
             <table class="table table-bordered">
                 <thead class="thead-dark">
                 <tr>
-                    <th class="align-middle">Product</th>
-                    <th class="align-middle text-center">Quantity</th>
-                    <th class="align-middle text-center">Sub Total</th>
-                    @can('access_user_management')
-                    <th class="align-middle text-center">Action</th>
-                    @endcan
+                    <th class="align-middle">Sản phẩm</th>
+                    <th class="align-middle text-center" style="width: 170px;">Đơn vị tính</th>
+                    <th class="align-middle text-center" style="width: 160px;">Đơn giá (₫)</th>
+                    <th class="align-middle text-center" style="width: 170px;">Số lượng</th>
+                    <th class="align-middle text-center">Thành tiền</th>
+                    <th class="align-middle text-center" style="width: 70px;">Xóa</th>
                 </tr>
                 </thead>
                 <tbody>
                     @if($cart_items->isNotEmpty())
                         @foreach($cart_items as $cart_item)
+                            @php
+                                $productUnits = $units_by_product->get((int) $cart_item->id, collect());
+                                $currentRatio = (int) ($cart_item->options->unit_ratio ?? 1);
+                            @endphp
                             <tr>
                                 <td class="align-middle">
-                                    {{ $cart_item->name }}
+                                    <strong>{{ $cart_item->name }}</strong>
+                                    @if(!empty($cart_item->options->variant_label))
+                                        <span class="badge badge-info ml-1">{{ $cart_item->options->variant_label }}</span>
+                                    @endif
+                                    @if(!empty($cart_item->options->code))
+                                        <div class="small text-muted">{{ $cart_item->options->code }}</div>
+                                    @endif
                                 </td>
 
-                                @can('access_user_management')
+                                <td class="align-middle text-center">
+                                    @if($productUnits->count() > 1)
+                                        <select class="form-control form-control-sm"
+                                                wire:change="changeUnit('{{ $cart_item->rowId }}', $event.target.value)">
+                                            @foreach($productUnits as $uOption)
+                                                <option value="{{ $uOption->id }}"
+                                                    {{ (int) ($cart_item->options->product_unit_id ?? 0) === (int) $uOption->id ? 'selected' : '' }}>
+                                                    {{ $uOption->unit_name }}{{ (int) $uOption->ratio > 1 ? ' (x' . $uOption->ratio . ')' : '' }}
+                                                </option>
+                                            @endforeach
+                                        </select>
+                                    @else
+                                        <span>{{ $cart_item->options->unit_name ?? $cart_item->options->unit ?? 'Cái' }}</span>
+                                    @endif
+                                    @if($currentRatio > 1)
+                                        <div class="small text-muted">= {{ number_format($cart_item->qty * $currentRatio) }} ĐV cơ bản</div>
+                                    @endif
+                                </td>
+
+                                <td class="align-middle text-center">
+                                    <input type="number"
+                                           min="0"
+                                           step="1"
+                                           class="form-control form-control-sm text-right"
+                                           wire:model.lazy="unit_price_input.{{ $cart_item->rowId }}"
+                                           wire:change="updateUnitPrice('{{ $cart_item->rowId }}')">
+                                </td>
+
                                 <td class="align-middle">
                                     @include('livewire.includes.product-cart-quantity')
                                 </td>
-                                @else
-                                    <td class="align-middle text-center">
-                                      {{$cart_item->qty}}
-                                    </td>
-                                @endcan
 
-                                <td class="align-middle text-center">
+                                <td class="align-middle text-center font-weight-bold">
                                     {{ format_currency($cart_item->options->sub_total) }}
                                 </td>
 
-                                @can('access_user_management')
                                 <td class="align-middle text-center">
-                                    <a href="#" wire:click.prevent="removeItem('{{ $cart_item->rowId }}')">
+                                    <a href="#" wire:click.prevent="removeItem('{{ $cart_item->rowId }}')" title="Xóa dòng">
                                         <i class="bi bi-x-circle font-2xl text-danger"></i>
                                     </a>
                                 </td>
-                                @endcan
                             </tr>
                         @endforeach
                     @else
                         <tr>
-                            <td colspan="8" class="text-center">
-                        <span class="text-danger">
-                            Please search & select products!
-                        </span>
+                            <td colspan="6" class="text-center">
+                                <span class="text-danger">
+                                    Vui lòng tìm và chọn sản phẩm ở ô tìm kiếm phía trên!
+                                </span>
                             </td>
                         </tr>
                     @endif
@@ -73,10 +103,11 @@
     </div>
 
     <div class="row justify-content-md-end">
-        <div class="col-md-4 d-flex justify-content-end">
-            <span class="font-weight-bold text-right">Tổng cộng giá trị đơn hàng: <span class="text-danger">{{ format_currency(Cart::instance($cart_instance)->total()) }}</span></span>
-
-
+        <div class="col-md-5 d-flex justify-content-end">
+            <span class="font-weight-bold text-right">
+                Tổng cộng giá trị đơn hàng:
+                <span class="text-danger">{{ format_currency(Cart::instance($cart_instance)->total()) }}</span>
+            </span>
         </div>
     </div>
 

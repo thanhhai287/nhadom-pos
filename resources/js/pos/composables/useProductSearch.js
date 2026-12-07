@@ -18,12 +18,18 @@ function getProductSearchFields(product) {
     const code = String(product.product_code || '').trim().toLowerCase();
     const productBarcode = String(product.product_barcode || '').trim().toLowerCase();
     const barcode = String(product.barcode || '').trim().toLowerCase();
+    const unitBarcodes = Array.isArray(product.units)
+        ? product.units
+            .map((u) => (u && u.barcode ? String(u.barcode).trim().toLowerCase() : ''))
+            .filter(Boolean)
+        : [];
 
     return {
         normalizedName,
         code,
         productBarcode,
         barcode,
+        unitBarcodes,
     };
 }
 
@@ -33,14 +39,15 @@ export function matchesProductQuery(product, rawQuery) {
         return true;
     }
 
-    const { normalizedName, code, productBarcode, barcode } = getProductSearchFields(product);
+    const { normalizedName, code, productBarcode, barcode, unitBarcodes } = getProductSearchFields(product);
     const compactQuery = query.replace(/\s+/g, '');
 
     return (
         normalizedName.includes(query) ||
         (code !== '' && code.includes(compactQuery)) ||
         (productBarcode !== '' && productBarcode.includes(compactQuery)) ||
-        (barcode !== '' && barcode.includes(compactQuery))
+        (barcode !== '' && barcode.includes(compactQuery)) ||
+        unitBarcodes.some((ub) => ub.includes(compactQuery))
     );
 }
 
@@ -54,25 +61,28 @@ export function searchProducts(products, rawQuery, limit = 20) {
     const scored = [];
 
     for (const product of products) {
-        const { normalizedName, code, productBarcode, barcode } = getProductSearchFields(product);
+        const { normalizedName, code, productBarcode, barcode, unitBarcodes } = getProductSearchFields(product);
 
         let rank = 0;
         if (
             (productBarcode !== '' && productBarcode === compactQuery) ||
             (code !== '' && code === compactQuery) ||
-            (barcode !== '' && barcode === compactQuery)
+            (barcode !== '' && barcode === compactQuery) ||
+            unitBarcodes.some((ub) => ub === compactQuery)
         ) {
             rank = 4;
         } else if (
             (productBarcode !== '' && productBarcode.startsWith(compactQuery)) ||
             (code !== '' && code.startsWith(compactQuery)) ||
+            unitBarcodes.some((ub) => ub.startsWith(compactQuery)) ||
             normalizedName.startsWith(query)
         ) {
             rank = 3;
         } else if (
             (productBarcode !== '' && productBarcode.includes(compactQuery)) ||
             (code !== '' && code.includes(compactQuery)) ||
-            (barcode !== '' && barcode.includes(compactQuery))
+            (barcode !== '' && barcode.includes(compactQuery)) ||
+            unitBarcodes.some((ub) => ub.includes(compactQuery))
         ) {
             rank = 2;
         } else if (normalizedName.includes(query)) {
@@ -94,29 +104,52 @@ export function searchProducts(products, rawQuery, limit = 20) {
     return scored.slice(0, Math.max(1, limit)).map((entry) => entry.product);
 }
 
-export function findProductByExactCode(products, rawCode) {
+/**
+ * Resolve exact code/barcode against conversion unit barcodes first, then product barcode/code.
+ * Returns { product, unit } when matched, or null.
+ */
+export function findCatalogMatchByExactCode(products, rawCode) {
     const target = String(rawCode ?? '').trim().toLowerCase();
     if (!target || !Array.isArray(products)) {
         return null;
+    }
+
+    for (const product of products) {
+        if (Array.isArray(product.units)) {
+            const matchedUnit = product.units.find(
+                (u) => u && u.barcode && String(u.barcode).trim().toLowerCase() === target
+            );
+            if (matchedUnit) {
+                return { product, unit: matchedUnit };
+            }
+        }
     }
 
     const byProductBarcode = products.find(
         (item) => item.product_barcode && String(item.product_barcode).trim().toLowerCase() === target
     );
     if (byProductBarcode) {
-        return byProductBarcode;
+        return { product: byProductBarcode, unit: null };
     }
 
     const byProductCode = products.find(
         (item) => item.product_code && String(item.product_code).trim().toLowerCase() === target
     );
     if (byProductCode) {
-        return byProductCode;
+        return { product: byProductCode, unit: null };
     }
 
     const byBarcodeFallback = products.find(
         (item) => item.barcode && String(item.barcode).trim().toLowerCase() === target
     );
+    if (byBarcodeFallback) {
+        return { product: byBarcodeFallback, unit: null };
+    }
 
-    return byBarcodeFallback || null;
+    return null;
+}
+
+export function findProductByExactCode(products, rawCode) {
+    const match = findCatalogMatchByExactCode(products, rawCode);
+    return match ? match.product : null;
 }

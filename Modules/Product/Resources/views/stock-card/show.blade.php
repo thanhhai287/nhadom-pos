@@ -56,8 +56,11 @@
                     <div class="card-body py-3">
                         <div class="text-muted small text-uppercase">Tồn kho hiện tại</div>
                         <div class="h4 mb-0 font-weight-bold text-primary">
-                            {{ number_format((int) $product->product_quantity) }} {{ $product->product_unit }}
+                            {{ $product->formatted_stock }}
                         </div>
+                        @if($product->units->count() > 1)
+                            <div class="small text-muted">({{ number_format((int) $product->product_quantity) }} {{ $product->product_unit ?: 'Cái' }})</div>
+                        @endif
                     </div>
                 </div>
             </div>

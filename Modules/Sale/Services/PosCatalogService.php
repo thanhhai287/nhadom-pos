@@ -5,6 +5,7 @@ namespace Modules\Sale\Services;
 use Illuminate\Support\Facades\Cache;
 use Modules\Product\Entities\Category;
 use Modules\Product\Entities\Product;
+use Modules\Product\Entities\ProductUnit;
 
 class PosCatalogService
 {
@@ -20,7 +21,7 @@ class PosCatalogService
     public function getProducts(): array
     {
         return Cache::remember(self::PRODUCTS_CACHE_KEY, self::CACHE_TTL_SECONDS, function () {
-            $products = Product::with('media')
+            $products = Product::with(['media', 'units'])
                 ->orderBy('product_name')
                 ->get();
 
@@ -32,6 +33,26 @@ class PosCatalogService
                     ? trim((string) $rawBarcode)
                     : null;
 
+                $unitsPayload = $product->units->map(static function (ProductUnit $unit) use ($product): array {
+                    $uBasePrice = (int) round($unit->price);
+                    $uEffectivePrice = $product->getEffectivePriceForUnit($unit);
+                    $uBarcode = $unit->barcode !== null && trim((string) $unit->barcode) !== ''
+                        ? trim((string) $unit->barcode)
+                        : null;
+
+                    return [
+                        'id' => (int) $unit->id,
+                        'unit_name' => (string) $unit->unit_name,
+                        'ratio' => (int) $unit->ratio,
+                        'price' => $uBasePrice,
+                        'effective_price' => $uEffectivePrice,
+                        'barcode' => $uBarcode,
+                        'is_base' => (int) $unit->ratio === 1,
+                        'is_default_sale' => (bool) $unit->is_default_sale,
+                        'is_default_purchase' => (bool) $unit->is_default_purchase,
+                    ];
+                })->values()->all();
+
                 return [
                     'id' => (int) $product->id,
                     'product_name' => (string) $product->product_name,
@@ -42,7 +63,9 @@ class PosCatalogService
                     'price' => $basePrice,
                     'effective_price' => $effectivePrice,
                     'quantity' => (int) $product->product_quantity,
+                    'formatted_stock' => $product->formatted_stock,
                     'unit' => $product->product_unit,
+                    'units' => $unitsPayload,
                     'image_url' => $product->getFirstMediaUrl('images'),
                     'product_is_discount' => (int) ($product->product_is_discount ?? 0),
                     'product_discount_percentage' => (int) ($product->product_discount_percentage ?? 0),

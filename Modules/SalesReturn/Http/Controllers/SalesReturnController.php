@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Gate;
 use Modules\People\Entities\Customer;
 use Modules\Product\Entities\Product;
 use Modules\Product\Entities\StockMovement;
+use Modules\Product\Services\ProductUnitService;
 use Modules\Product\Services\StockService;
 use Modules\Sale\Entities\Sale;
 use Modules\SalesReturn\DataTables\SaleReturnsDataTable;
@@ -147,12 +148,20 @@ class SalesReturnController extends Controller
                 'discount_amount' => Cart::instance('sale_return')->discount() * 100,
             ]);
 
+            $unitService = app(ProductUnitService::class);
+
             foreach (Cart::instance('sale_return')->content() as $cart_item) {
+                $unitMeta = $unitService->resolveCartUnit((int) $cart_item->id, $cart_item->options);
+                $unitRatio = $unitMeta['unit_ratio'];
+
                 SaleReturnDetail::create([
                     'sale_return_id' => $sale_return->id,
                     'product_id' => $cart_item->id,
                     'product_name' => $cart_item->name,
                     'product_code' => $cart_item->options->code,
+                    'product_unit_id' => $unitMeta['product_unit_id'],
+                    'unit_name' => $unitMeta['unit_name'],
+                    'unit_ratio' => $unitRatio,
                     'quantity' => $cart_item->qty,
                     'price' => $cart_item->price * 100,
                     'unit_price' => $cart_item->options->unit_price * 100,
@@ -165,7 +174,7 @@ class SalesReturnController extends Controller
                 if ($request->status == 'Completed') {
                     app(StockService::class)->move(
                         product: (int) $cart_item->id,
-                        quantityDelta: (int) $cart_item->qty,
+                        quantityDelta: ((int) $cart_item->qty) * $unitRatio,
                         type: StockMovement::TYPE_SALE_RETURN,
                         reference: $sale_return,
                         note: 'Nhập hàng khách trả ' . $sale_return->reference,
@@ -251,9 +260,10 @@ class SalesReturnController extends Controller
 
             foreach ($sale_return->saleReturnDetails as $sale_return_detail) {
                 if ($sale_return->status == 'Completed') {
+                    $prevRatio = max(1, (int) ($sale_return_detail->unit_ratio ?? 1));
                     app(StockService::class)->move(
                         product: (int) $sale_return_detail->product_id,
-                        quantityDelta: -((int) $sale_return_detail->quantity),
+                        quantityDelta: -(((int) $sale_return_detail->quantity) * $prevRatio),
                         type: StockMovement::TYPE_ADJUSTMENT,
                         reference: $sale_return,
                         note: 'Đảo nhập kho cũ khi cập nhật phiếu trả ' . $sale_return->reference,
@@ -282,12 +292,20 @@ class SalesReturnController extends Controller
                 'discount_amount' => Cart::instance('sale_return')->discount() * 100,
             ]);
 
+            $unitService = app(ProductUnitService::class);
+
             foreach (Cart::instance('sale_return')->content() as $cart_item) {
+                $unitMeta = $unitService->resolveCartUnit((int) $cart_item->id, $cart_item->options);
+                $unitRatio = $unitMeta['unit_ratio'];
+
                 SaleReturnDetail::create([
                     'sale_return_id' => $sale_return->id,
                     'product_id' => $cart_item->id,
                     'product_name' => $cart_item->name,
                     'product_code' => $cart_item->options->code,
+                    'product_unit_id' => $unitMeta['product_unit_id'],
+                    'unit_name' => $unitMeta['unit_name'],
+                    'unit_ratio' => $unitRatio,
                     'quantity' => $cart_item->qty,
                     'price' => $cart_item->price * 100,
                     'unit_price' => $cart_item->options->unit_price * 100,
@@ -300,7 +318,7 @@ class SalesReturnController extends Controller
                 if ($request->status == 'Completed') {
                     app(StockService::class)->move(
                         product: (int) $cart_item->id,
-                        quantityDelta: (int) $cart_item->qty,
+                        quantityDelta: ((int) $cart_item->qty) * $unitRatio,
                         type: StockMovement::TYPE_SALE_RETURN,
                         reference: $sale_return,
                         note: 'Nhập hàng khách trả (cập nhật) ' . $sale_return->reference,

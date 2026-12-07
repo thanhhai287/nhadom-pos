@@ -440,7 +440,9 @@
                                     <div class="receipt-item-sub">Ghi chú: {{ $detail->note }}</div>
                                 @endif
                             </td>
-                            <td class="text-center">{{ $detail->quantity }}</td>
+                            <td class="text-center">
+                                {{ $detail->quantity }}{{ !empty($detail->unit_name) ? ' ' . $detail->unit_name : '' }}
+                            </td>
                             <td class="text-right">{{ format_currency($detail->unit_price) }}</td>
                             <td class="text-right">{{ $lineDisc > 0 ? '-' . format_currency($lineDisc) : '0 ₫' }}</td>
                             <td class="text-right"><strong>{{ format_currency($detail->sub_total) }}</strong></td>
@@ -465,7 +467,7 @@
                             <td>
                                 <div><strong>{{ $detail->product_name }}</strong></div>
                                 <div class="receipt-item-sub">
-                                    {{ $detail->quantity }} x {{ format_currency($detail->unit_price) }}
+                                    {{ $detail->quantity }}{{ !empty($detail->unit_name) ? ' ' . $detail->unit_name : '' }} x {{ format_currency($detail->unit_price) }}
                                     @if($lineDisc > 0)
                                         (CK: -{{ format_currency($lineDisc) }})
                                     @endif

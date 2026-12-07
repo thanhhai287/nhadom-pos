@@ -7,11 +7,6 @@ use Illuminate\Support\Facades\Gate;
 
 class UpdateProductRequest extends FormRequest
 {
-    /**
-     * Get the validation rules that apply to the request.
-     *
-     * @return array<string, mixed>
-     */
     public function rules()
     {
         return [
@@ -31,14 +26,26 @@ class UpdateProductRequest extends FormRequest
             'product_is_discount' => ['nullable', 'integer', 'in:0,1'],
             'product_discount_percentage' => ['nullable', 'integer', 'min:0', 'max:100'],
             'product_discount_amount' => ['nullable', 'numeric', 'min:0'],
+            'units' => ['nullable', 'array', 'max:30'],
+            'units.*.id' => ['nullable', 'integer'],
+            'units.*.is_base' => ['nullable', 'boolean'],
+            'units.*.unit_name' => ['required', 'string', 'max:100'],
+            'units.*.ratio' => ['required', 'integer', 'min:1'],
+            'units.*.price' => ['required', 'numeric', 'min:0'],
+            'units.*.barcode' => ['nullable', 'string', 'max:255'],
+            'units.*.is_default_sale' => ['nullable', 'boolean'],
+            'units.*.is_default_purchase' => ['nullable', 'boolean'],
         ];
     }
 
-    /**
-     * Determine if the user is authorized to make this request.
-     *
-     * @return bool
-     */
+    public function withValidator($validator): void
+    {
+        $validator->after(function ($validator) {
+            $productId = $this->product ? (int) $this->product->id : null;
+            StoreProductRequest::validateProductUnits($validator, $this->all(), $productId);
+        });
+    }
+
     public function authorize()
     {
         return Gate::allows('edit_products');

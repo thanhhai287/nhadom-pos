@@ -15,6 +15,26 @@ export function generateClientUuid() {
     });
 }
 
+export function buildCartLineKey(productId, unitId = null, variantId = null) {
+    const pid = Number(productId) || 0;
+    const uid = unitId ? Number(unitId) : 0;
+    const vid = variantId ? Number(variantId) : 0;
+    return `${pid}:u${uid}:v${vid}`;
+}
+
+export function resolveDefaultSaleUnit(product) {
+    if (!product || !Array.isArray(product.units) || product.units.length === 0) {
+        return null;
+    }
+
+    return (
+        product.units.find((u) => Boolean(u.is_default_sale)) ||
+        product.units.find((u) => Number(u.ratio) === 1) ||
+        product.units[0] ||
+        null
+    );
+}
+
 export function sanitizeDiscount(raw) {
     if (!raw || typeof raw !== 'object') {
         return { type: 'amount', value: 0 };
@@ -81,15 +101,28 @@ export function sanitizeCartItem(raw) {
         return null;
     }
 
+    const productId = Number(raw.id);
+    const productUnitId = raw.product_unit_id ? Number(raw.product_unit_id) : null;
+    const variantId = raw.variant_id ? Number(raw.variant_id) : null;
+    const unitName = raw.unit_name ? String(raw.unit_name) : raw.unit ? String(raw.unit) : '';
+    const unitRatio = Math.max(1, Number.parseInt(raw.unit_ratio, 10) || 1);
+    const units = Array.isArray(raw.units) ? raw.units : [];
     const discount = sanitizeDiscount(raw.discount);
 
     return {
-        id: Number(raw.id),
+        id: productId,
+        line_key: buildCartLineKey(productId, productUnitId, variantId),
         quantity: Math.max(1, Number.parseInt(raw.quantity, 10) || 1),
         product_price: Number(raw.product_price) || 0,
         product_name: String(raw.product_name || ''),
         product_code: raw.product_code ? String(raw.product_code) : '',
-        unit: raw.unit ? String(raw.unit) : '',
+        unit: unitName,
+        product_unit_id: productUnitId,
+        unit_name: unitName,
+        unit_ratio: unitRatio,
+        units,
+        variant_id: variantId,
+        variant_label: raw.variant_label ? String(raw.variant_label) : null,
         isShowNote: Boolean(raw.isShowNote),
         note: typeof raw.note === 'string' ? raw.note : '',
         isShowDiscount: Boolean(raw.isShowDiscount),
@@ -98,6 +131,39 @@ export function sanitizeCartItem(raw) {
         product_discount_percentage: Number(raw.product_discount_percentage) || 0,
         product_discount_amount: Number(raw.product_discount_amount) || 0,
     };
+}
+
+export function findCartItemIndex(list, itemOrKeyOrId) {
+    if (!Array.isArray(list) || itemOrKeyOrId === null || itemOrKeyOrId === undefined) {
+        return -1;
+    }
+
+    if (typeof itemOrKeyOrId === 'object') {
+        if (itemOrKeyOrId.line_key) {
+            const byKey = list.findIndex((entry) => entry.line_key === itemOrKeyOrId.line_key);
+            if (byKey !== -1) {
+                return byKey;
+            }
+        }
+        const computedKey = buildCartLineKey(
+            itemOrKeyOrId.id,
+            itemOrKeyOrId.product_unit_id,
+            itemOrKeyOrId.variant_id
+        );
+        const byComputed = list.findIndex((entry) => entry.line_key === computedKey);
+        if (byComputed !== -1) {
+            return byComputed;
+        }
+        const targetId = Number(itemOrKeyOrId.id);
+        return list.findIndex((entry) => entry.id === targetId);
+    }
+
+    if (typeof itemOrKeyOrId === 'string' && itemOrKeyOrId.includes(':')) {
+        return list.findIndex((entry) => entry.line_key === itemOrKeyOrId);
+    }
+
+    const numericId = Number(itemOrKeyOrId);
+    return list.findIndex((entry) => entry.id === numericId);
 }
 
 function resolveStorage(customStorage) {
@@ -133,7 +199,7 @@ export function useCart(options = {}) {
     const quantityByProductId = computed(() => {
         const map = {};
         for (const item of items.value) {
-            map[item.id] = item.quantity;
+            map[item.id] = (map[item.id] || 0) + (Number(item.quantity) || 0);
         }
         return map;
     });
@@ -173,7 +239,7 @@ export function useCart(options = {}) {
             if (Array.isArray(parsed)) {
                 const cleaned = parsed.map(sanitizeCartItem).filter(Boolean);
                 items.value = cleaned;
-                selectedItemId.value = cleaned.length > 0 ? cleaned[cleaned.length - 1].id : null;
+                selectedItemId.value = cleaned.length > 0 ? cleaned[cleaned.length - 1].line_key : null;
                 persistToStorage(cleaned);
             } else {
                 storage.removeItem(CART_STORAGE_KEY);
@@ -192,28 +258,40 @@ export function useCart(options = {}) {
         { deep: true }
     );
 
-    function findIndex(itemOrId) {
-        const targetId = typeof itemOrId === 'object' && itemOrId !== null ? Number(itemOrId.id) : Number(itemOrId);
-        return items.value.findIndex((entry) => entry.id === targetId);
+    function findIndex(itemOrKeyOrId) {
+        return findCartItemIndex(items.value, itemOrKeyOrId);
     }
 
-    function addProduct(product, step = 1) {
+    function addProduct(product, step = 1, addOptions = {}) {
         if (!product || product.id === undefined || product.id === null) {
             return null;
         }
 
         const increment = Math.max(1, Number.parseInt(step, 10) || 1);
         const productId = Number(product.id);
-        const existingIndex = findIndex(productId);
+        const chosenUnit = addOptions.unit || resolveDefaultSaleUnit(product);
+        const unitId = chosenUnit && chosenUnit.id ? Number(chosenUnit.id) : null;
+        const unitName = chosenUnit ? String(chosenUnit.unit_name || '') : String(product.unit || '');
+        const unitRatio = chosenUnit ? Math.max(1, Number.parseInt(chosenUnit.ratio, 10) || 1) : 1;
+        const resolvedPrice = chosenUnit
+            ? Number(chosenUnit.effective_price ?? chosenUnit.price) || 0
+            : Number(product.product_price) || 0;
+
+        const targetKey = buildCartLineKey(productId, unitId, null);
+        const existingIndex = items.value.findIndex((entry) => entry.line_key === targetKey);
 
         if (existingIndex === -1) {
             const created = sanitizeCartItem({
                 id: productId,
                 quantity: increment,
-                product_price: product.product_price,
+                product_price: resolvedPrice,
                 product_name: product.product_name,
                 product_code: product.product_code,
-                unit: product.unit,
+                unit: unitName,
+                product_unit_id: unitId,
+                unit_name: unitName,
+                unit_ratio: unitRatio,
+                units: Array.isArray(product.units) ? product.units : [],
                 isShowNote: false,
                 note: '',
                 isShowDiscount: false,
@@ -223,19 +301,59 @@ export function useCart(options = {}) {
                 product_discount_amount: product.product_discount_amount || 0,
             });
             items.value.push(created);
-            selectedItemId.value = productId;
+            selectedItemId.value = created.line_key;
             return created;
         }
 
         items.value[existingIndex].quantity += increment;
-        selectedItemId.value = productId;
+        if (Array.isArray(product.units) && product.units.length > 0) {
+            items.value[existingIndex].units = product.units;
+        }
+        selectedItemId.value = items.value[existingIndex].line_key;
         return items.value[existingIndex];
+    }
+
+    function changeItemUnit(itemOrKeyOrId, nextUnitId) {
+        const index = findIndex(itemOrKeyOrId);
+        if (index === -1) {
+            return null;
+        }
+
+        const current = items.value[index];
+        const availableUnits = Array.isArray(current.units) ? current.units : [];
+        const targetUnit = availableUnits.find((u) => Number(u.id) === Number(nextUnitId));
+        if (!targetUnit) {
+            return current;
+        }
+
+        const nextKey = buildCartLineKey(current.id, targetUnit.id, current.variant_id);
+        if (nextKey === current.line_key) {
+            return current;
+        }
+
+        const duplicateIndex = items.value.findIndex((entry, idx) => idx !== index && entry.line_key === nextKey);
+        if (duplicateIndex !== -1) {
+            items.value[duplicateIndex].quantity += current.quantity;
+            const merged = items.value[duplicateIndex];
+            items.value.splice(index, 1);
+            selectedItemId.value = merged.line_key;
+            return merged;
+        }
+
+        current.product_unit_id = Number(targetUnit.id);
+        current.unit = String(targetUnit.unit_name || '');
+        current.unit_name = String(targetUnit.unit_name || '');
+        current.unit_ratio = Math.max(1, Number.parseInt(targetUnit.ratio, 10) || 1);
+        current.product_price = Number(targetUnit.effective_price ?? targetUnit.price) || 0;
+        current.line_key = nextKey;
+        selectedItemId.value = nextKey;
+        return current;
     }
 
     function selectItem(itemOrId) {
         const index = findIndex(itemOrId);
         if (index !== -1) {
-            selectedItemId.value = items.value[index].id;
+            selectedItemId.value = items.value[index].line_key;
         }
     }
 
@@ -245,7 +363,7 @@ export function useCart(options = {}) {
             return;
         }
         items.value[index].quantity += 1;
-        selectedItemId.value = items.value[index].id;
+        selectedItemId.value = items.value[index].line_key;
     }
 
     function decreaseItem(itemOrId) {
@@ -256,10 +374,10 @@ export function useCart(options = {}) {
 
         const nextQty = items.value[index].quantity - 1;
         if (nextQty <= 0) {
-            removeItem(items.value[index].id);
+            removeItem(items.value[index]);
         } else {
             items.value[index].quantity = nextQty;
-            selectedItemId.value = items.value[index].id;
+            selectedItemId.value = items.value[index].line_key;
         }
     }
 
@@ -275,7 +393,7 @@ export function useCart(options = {}) {
         } else {
             items.value[index].quantity = parsed;
         }
-        selectedItemId.value = items.value[index].id;
+        selectedItemId.value = items.value[index].line_key;
     }
 
     function removeItem(itemOrId) {
@@ -284,11 +402,13 @@ export function useCart(options = {}) {
             return;
         }
 
+        const removedKey = items.value[index].line_key;
         const removedId = items.value[index].id;
         items.value.splice(index, 1);
 
-        if (selectedItemId.value === removedId) {
-            selectedItemId.value = items.value.length > 0 ? items.value[Math.min(index, items.value.length - 1)].id : null;
+        if (selectedItemId.value === removedKey || selectedItemId.value === removedId) {
+            selectedItemId.value =
+                items.value.length > 0 ? items.value[Math.min(index, items.value.length - 1)].line_key : null;
         }
     }
 
@@ -298,7 +418,7 @@ export function useCart(options = {}) {
             return;
         }
         items.value[index].isShowNote = !items.value[index].isShowNote;
-        selectedItemId.value = items.value[index].id;
+        selectedItemId.value = items.value[index].line_key;
     }
 
     function updateNote(itemOrId, note) {
@@ -315,7 +435,7 @@ export function useCart(options = {}) {
             return;
         }
         items.value[index].isShowDiscount = !items.value[index].isShowDiscount;
-        selectedItemId.value = items.value[index].id;
+        selectedItemId.value = items.value[index].line_key;
     }
 
     function updateDiscount(itemOrId, nextDiscount) {
@@ -349,6 +469,14 @@ export function useCart(options = {}) {
                 quantity: item.quantity,
                 note: item.note && item.note.trim() !== '' ? item.note.trim() : null,
             };
+
+            if (item.product_unit_id) {
+                payload.product_unit_id = Number(item.product_unit_id);
+            }
+
+            if (item.variant_id) {
+                payload.variant_id = Number(item.variant_id);
+            }
 
             if (includeDiscounts && item.discount && Number(item.discount.value) > 0) {
                 payload.discount = {
@@ -385,6 +513,7 @@ export function useCart(options = {}) {
         quantityByProductId,
         restoreFromStorage,
         addProduct,
+        changeItemUnit,
         selectItem,
         increaseItem,
         decreaseItem,

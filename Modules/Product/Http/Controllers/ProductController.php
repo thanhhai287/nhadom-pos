@@ -11,12 +11,14 @@ use Modules\Product\Entities\Product;
 use Modules\Product\Entities\StockMovement;
 use Modules\Product\Http\Requests\StoreProductRequest;
 use Modules\Product\Http\Requests\UpdateProductRequest;
+use Modules\Product\Services\ProductUnitService;
 use Modules\Product\Services\StockService;
 
 class ProductController extends Controller
 {
     public function __construct(
-        private readonly StockService $stockService
+        private readonly StockService $stockService,
+        private readonly ProductUnitService $productUnitService
     ) {
     }
 
@@ -36,7 +38,10 @@ class ProductController extends Controller
 
     public function store(StoreProductRequest $request)
     {
-        $payload = $request->except('document');
+        $payload = $request->except(['document', 'units', 'units_submitted']);
+        $hasUnitsInput = $request->has('units') || $request->boolean('units_submitted');
+        $submittedUnits = $hasUnitsInput ? (array) $request->input('units', []) : null;
+
         $initialQuantity = (int) ($payload['product_quantity'] ?? 0);
         $payload['product_quantity'] = 0;
         $payload['product_stock_alert'] = $payload['product_stock_alert'] ?? 0;
@@ -51,8 +56,12 @@ class ProductController extends Controller
             $payload['product_unit'] = 'Cái';
         }
 
-        $product = DB::transaction(function () use ($payload, $initialQuantity, $request): Product {
+        $product = DB::transaction(function () use ($payload, $initialQuantity, $submittedUnits, $request): Product {
             $created = Product::create($payload);
+
+            if ($submittedUnits !== null) {
+                $this->productUnitService->syncUnitsForProduct($created, $submittedUnits);
+            }
 
             if ($initialQuantity !== 0) {
                 $this->stockService->move(
@@ -84,6 +93,8 @@ class ProductController extends Controller
     {
         abort_if(Gate::denies('show_products'), 403);
 
+        $product->load('units');
+
         return view('product::products.show', compact('product'));
     }
 
@@ -91,12 +102,16 @@ class ProductController extends Controller
     {
         abort_if(Gate::denies('edit_products'), 403);
 
+        $product->load('units');
+
         return view('product::products.edit', compact('product'));
     }
 
     public function update(UpdateProductRequest $request, Product $product)
     {
-        $productUpdate = $request->except('document');
+        $productUpdate = $request->except(['document', 'units', 'units_submitted']);
+        $hasUnitsInput = $request->has('units') || $request->boolean('units_submitted');
+        $submittedUnits = $hasUnitsInput ? (array) $request->input('units', []) : null;
 
         $requestedQuantity = null;
         if (array_key_exists('product_quantity', $productUpdate)) {
@@ -125,8 +140,12 @@ class ProductController extends Controller
             $productUpdate['product_discount_amount'] = 0;
         }
 
-        DB::transaction(function () use ($product, $productUpdate, $requestedQuantity, $request): void {
+        DB::transaction(function () use ($product, $productUpdate, $requestedQuantity, $submittedUnits, $request): void {
             $product->update($productUpdate);
+
+            if ($submittedUnits !== null) {
+                $this->productUnitService->syncUnitsForProduct($product->fresh(), $submittedUnits);
+            }
 
             if ($requestedQuantity !== null && $requestedQuantity !== (int) $product->product_quantity) {
                 $this->stockService->setTo(

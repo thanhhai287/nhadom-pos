@@ -79,7 +79,7 @@
                                     <div class="form-group">
                                         <label>Tồn kho hiện tại</label>
                                         <div class="d-flex align-items-center">
-                                            <input type="text" class="form-control mr-2" readonly value="{{ number_format((int) $product->product_quantity) }} {{ $product->product_unit ?: 'Cái' }}">
+                                            <input type="text" class="form-control mr-2" readonly value="{{ $product->formatted_stock }} ({{ number_format((int) $product->product_quantity) }} {{ $product->product_unit ?: 'Cái' }})">
                                             <a href="{{ route('products.stock-card', $product->id) }}" class="btn btn-outline-primary text-nowrap">
                                                 <i class="bi bi-card-list"></i> Thẻ kho
                                             </a>
@@ -123,6 +123,8 @@
                             </div>
                         </div>
                     </div>
+
+                    @include('product::includes.units-editor', ['product' => $product])
                 </div>
 
                 <div class="col-lg-12">

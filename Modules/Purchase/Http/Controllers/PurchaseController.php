@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Gate;
 use Modules\People\Entities\Supplier;
 use Modules\Product\Entities\Product;
 use Modules\Product\Entities\StockMovement;
+use Modules\Product\Services\ProductUnitService;
 use Modules\Product\Services\StockService;
 use Modules\Purchase\Entities\Purchase;
 use Modules\Purchase\Entities\PurchaseDetail;
@@ -65,12 +66,20 @@ class PurchaseController extends Controller
                 'discount_amount' => Cart::instance('purchase')->discount() * 100,
             ]);
 
+            $unitService = app(ProductUnitService::class);
+
             foreach (Cart::instance('purchase')->content() as $cart_item) {
+                $unitMeta = $unitService->resolveCartUnit((int) $cart_item->id, $cart_item->options);
+                $unitRatio = $unitMeta['unit_ratio'];
+
                 PurchaseDetail::create([
                     'purchase_id' => $purchase->id,
                     'product_id' => $cart_item->id,
                     'product_name' => $cart_item->name,
                     'product_code' => $cart_item->options->code,
+                    'product_unit_id' => $unitMeta['product_unit_id'],
+                    'unit_name' => $unitMeta['unit_name'],
+                    'unit_ratio' => $unitRatio,
                     'quantity' => $cart_item->qty,
                     'price' => $cart_item->price * 100,
                     'unit_price' => $cart_item->options->unit_price * 100,
@@ -81,13 +90,19 @@ class PurchaseController extends Controller
                 ]);
 
                 if ($request->status == 'Completed') {
+                    $baseQty = ((int) $cart_item->qty) * $unitRatio;
+                    $baseUnitCostVnd = (int) round(((float) $cart_item->options->unit_price) / $unitRatio);
+                    $unitNote = $unitRatio > 1
+                        ? sprintf(' (%d %s x%d)', (int) $cart_item->qty, $unitMeta['unit_name'], $unitRatio)
+                        : sprintf(' (%d %s)', (int) $cart_item->qty, $unitMeta['unit_name']);
+
                     app(StockService::class)->move(
                         product: (int) $cart_item->id,
-                        quantityDelta: (int) $cart_item->qty,
+                        quantityDelta: $baseQty,
                         type: StockMovement::TYPE_PURCHASE,
                         reference: $purchase,
-                        note: 'Nhập kho theo phiếu ' . $purchase->reference,
-                        unitCostVnd: (int) round((float) $cart_item->options->unit_price),
+                        note: 'Nhập kho theo phiếu ' . $purchase->reference . $unitNote,
+                        unitCostVnd: $baseUnitCostVnd,
                         userId: auth()->id()
                     );
                 }
@@ -143,6 +158,10 @@ class PurchaseController extends Controller
                     'sub_total'   => $purchase_detail->sub_total,
                     'code'        => $purchase_detail->product_code,
                     'stock'       => Product::findOrFail($purchase_detail->product_id)->product_quantity,
+                    'unit'        => $purchase_detail->unit_name,
+                    'product_unit_id' => $purchase_detail->product_unit_id,
+                    'unit_name'   => $purchase_detail->unit_name,
+                    'unit_ratio'  => max(1, (int) ($purchase_detail->unit_ratio ?? 1)),
                     'product_tax' => $purchase_detail->product_tax_amount,
                     'unit_price'  => $purchase_detail->unit_price
                 ]
@@ -166,13 +185,16 @@ class PurchaseController extends Controller
 
             foreach ($purchase->purchaseDetails as $purchase_detail) {
                 if ($purchase->status == 'Completed') {
+                    $prevRatio = max(1, (int) ($purchase_detail->unit_ratio ?? 1));
+                    $prevBaseQty = ((int) $purchase_detail->quantity) * $prevRatio;
+
                     app(StockService::class)->move(
                         product: (int) $purchase_detail->product_id,
-                        quantityDelta: -((int) $purchase_detail->quantity),
+                        quantityDelta: -$prevBaseQty,
                         type: StockMovement::TYPE_ADJUSTMENT,
                         reference: $purchase,
                         note: 'Đảo nhập kho cũ khi cập nhật phiếu nhập ' . $purchase->reference,
-                        unitCostVnd: (int) round((float) $purchase_detail->unit_price),
+                        unitCostVnd: (int) round(((float) $purchase_detail->unit_price) / $prevRatio),
                         userId: auth()->id()
                     );
                 }
@@ -198,12 +220,20 @@ class PurchaseController extends Controller
                 'discount_amount' => Cart::instance('purchase')->discount() * 100,
             ]);
 
+            $unitService = app(ProductUnitService::class);
+
             foreach (Cart::instance('purchase')->content() as $cart_item) {
+                $unitMeta = $unitService->resolveCartUnit((int) $cart_item->id, $cart_item->options);
+                $unitRatio = $unitMeta['unit_ratio'];
+
                 PurchaseDetail::create([
                     'purchase_id' => $purchase->id,
                     'product_id' => $cart_item->id,
                     'product_name' => $cart_item->name,
                     'product_code' => $cart_item->options->code,
+                    'product_unit_id' => $unitMeta['product_unit_id'],
+                    'unit_name' => $unitMeta['unit_name'],
+                    'unit_ratio' => $unitRatio,
                     'quantity' => $cart_item->qty,
                     'price' => $cart_item->price * 100,
                     'unit_price' => $cart_item->options->unit_price * 100,
@@ -214,13 +244,16 @@ class PurchaseController extends Controller
                 ]);
 
                 if ($request->status == 'Completed') {
+                    $baseQty = ((int) $cart_item->qty) * $unitRatio;
+                    $baseUnitCostVnd = (int) round(((float) $cart_item->options->unit_price) / $unitRatio);
+
                     app(StockService::class)->move(
                         product: (int) $cart_item->id,
-                        quantityDelta: (int) $cart_item->qty,
+                        quantityDelta: $baseQty,
                         type: StockMovement::TYPE_PURCHASE,
                         reference: $purchase,
                         note: 'Nhập kho (cập nhật) phiếu ' . $purchase->reference,
-                        unitCostVnd: (int) round((float) $cart_item->options->unit_price),
+                        unitCostVnd: $baseUnitCostVnd,
                         userId: auth()->id()
                     );
                 }

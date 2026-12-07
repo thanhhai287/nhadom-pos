@@ -63,7 +63,10 @@
                                 <tr>
                                     <th>Tồn kho hiện tại</th>
                                     <td>
-                                        <strong>{{ $product->product_quantity . ' ' . $product->product_unit }}</strong>
+                                        <strong>{{ $product->formatted_stock }}</strong>
+                                        @if($product->units->count() > 1)
+                                            <span class="text-muted ml-1">({{ number_format((int) $product->product_quantity) }} {{ $product->product_unit ?: 'Cái' }})</span>
+                                        @endif
                                         @can('access_products')
                                             <a href="{{ route('products.stock-card', $product->id) }}" class="btn btn-outline-primary btn-sm ml-2">
                                                 <i class="bi bi-card-list"></i> Thẻ kho
@@ -71,6 +74,22 @@
                                         @endcan
                                     </td>
                                 </tr>
+                                @if($product->units->isNotEmpty())
+                                <tr>
+                                    <th>Đơn vị quy đổi</th>
+                                    <td>
+                                        <div class="d-flex flex-wrap">
+                                            @foreach($product->units as $unitItem)
+                                                <span class="badge badge-light border mr-2 mb-1 p-2">
+                                                    <strong>{{ $unitItem->unit_name }}</strong>
+                                                    (x{{ $unitItem->ratio }}) — {{ format_currency($unitItem->price) }}
+                                                    @if($unitItem->barcode) · Barcode: {{ $unitItem->barcode }} @endif
+                                                </span>
+                                            @endforeach
+                                        </div>
+                                    </td>
+                                </tr>
+                                @endif
                                 <tr>
                                     <th>Stock Worth</th>
                                     <td>

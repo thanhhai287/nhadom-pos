@@ -873,6 +873,37 @@
     background: var(--pos-primary-soft);
 }
 
+.pos-cart-line__unit-select {
+    min-height: 28px !important;
+    height: 28px;
+    padding: 0.15rem 0.45rem !important;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--pos-primary);
+    background-color: var(--pos-surface);
+    display: inline-block;
+    width: auto;
+    margin-left: 0.35rem;
+}
+
+.pos-cart-line__unit-tag,
+.pos-cart-line__variant-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.1rem 0.42rem;
+    border-radius: 999px;
+    font-size: 0.76rem;
+    font-weight: 600;
+    margin-left: 0.35rem;
+    background: #eef2ff;
+    color: #3730a3;
+}
+
+.pos-cart-line__unit-tag {
+    background: #f3f4f6;
+    color: #4b5563;
+}
+
 .pos-cart-line__header {
     display: flex;
     align-items: flex-start;

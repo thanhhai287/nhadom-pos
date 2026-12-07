@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Gate;
 use Modules\People\Entities\Supplier;
 use Modules\Product\Entities\Product;
 use Modules\Product\Entities\StockMovement;
+use Modules\Product\Services\ProductUnitService;
 use Modules\Product\Services\StockService;
 use Modules\PurchasesReturn\Entities\PurchaseReturn;
 use Modules\PurchasesReturn\Entities\PurchaseReturnDetail;
@@ -66,12 +67,20 @@ class PurchasesReturnController extends Controller
                 'discount_amount' => Cart::instance('purchase_return')->discount() * 100,
             ]);
 
+            $unitService = app(ProductUnitService::class);
+
             foreach (Cart::instance('purchase_return')->content() as $cart_item) {
+                $unitMeta = $unitService->resolveCartUnit((int) $cart_item->id, $cart_item->options);
+                $unitRatio = $unitMeta['unit_ratio'];
+
                 PurchaseReturnDetail::create([
                     'purchase_return_id' => $purchase_return->id,
                     'product_id' => $cart_item->id,
                     'product_name' => $cart_item->name,
                     'product_code' => $cart_item->options->code,
+                    'product_unit_id' => $unitMeta['product_unit_id'],
+                    'unit_name' => $unitMeta['unit_name'],
+                    'unit_ratio' => $unitRatio,
                     'quantity' => $cart_item->qty,
                     'price' => $cart_item->price * 100,
                     'unit_price' => $cart_item->options->unit_price * 100,
@@ -84,11 +93,11 @@ class PurchasesReturnController extends Controller
                 if ($request->status == 'Shipped' || $request->status == 'Completed') {
                     app(StockService::class)->move(
                         product: (int) $cart_item->id,
-                        quantityDelta: -((int) $cart_item->qty),
+                        quantityDelta: -(((int) $cart_item->qty) * $unitRatio),
                         type: StockMovement::TYPE_PURCHASE_RETURN,
                         reference: $purchase_return,
                         note: 'Xuất trả nhà cung cấp ' . $purchase_return->reference,
-                        unitCostVnd: (int) round((float) $cart_item->options->unit_price),
+                        unitCostVnd: (int) round(((float) $cart_item->options->unit_price) / $unitRatio),
                         userId: auth()->id()
                     );
                 }
@@ -168,13 +177,14 @@ class PurchasesReturnController extends Controller
 
             foreach ($purchase_return->purchaseReturnDetails as $purchase_return_detail) {
                 if ($purchase_return->status == 'Shipped' || $purchase_return->status == 'Completed') {
+                    $prevRatio = max(1, (int) ($purchase_return_detail->unit_ratio ?? 1));
                     app(StockService::class)->move(
                         product: (int) $purchase_return_detail->product_id,
-                        quantityDelta: (int) $purchase_return_detail->quantity,
+                        quantityDelta: ((int) $purchase_return_detail->quantity) * $prevRatio,
                         type: StockMovement::TYPE_ADJUSTMENT,
                         reference: $purchase_return,
                         note: 'Đảo xuất trả cũ khi cập nhật phiếu ' . $purchase_return->reference,
-                        unitCostVnd: (int) round((float) $purchase_return_detail->unit_price),
+                        unitCostVnd: (int) round(((float) $purchase_return_detail->unit_price) / $prevRatio),
                         userId: auth()->id()
                     );
                 }
@@ -200,12 +210,20 @@ class PurchasesReturnController extends Controller
                 'discount_amount' => Cart::instance('purchase_return')->discount() * 100,
             ]);
 
+            $unitService = app(ProductUnitService::class);
+
             foreach (Cart::instance('purchase_return')->content() as $cart_item) {
+                $unitMeta = $unitService->resolveCartUnit((int) $cart_item->id, $cart_item->options);
+                $unitRatio = $unitMeta['unit_ratio'];
+
                 PurchaseReturnDetail::create([
                     'purchase_return_id' => $purchase_return->id,
                     'product_id' => $cart_item->id,
                     'product_name' => $cart_item->name,
                     'product_code' => $cart_item->options->code,
+                    'product_unit_id' => $unitMeta['product_unit_id'],
+                    'unit_name' => $unitMeta['unit_name'],
+                    'unit_ratio' => $unitRatio,
                     'quantity' => $cart_item->qty,
                     'price' => $cart_item->price * 100,
                     'unit_price' => $cart_item->options->unit_price * 100,
@@ -218,11 +236,11 @@ class PurchasesReturnController extends Controller
                 if ($request->status == 'Shipped' || $request->status == 'Completed') {
                     app(StockService::class)->move(
                         product: (int) $cart_item->id,
-                        quantityDelta: -((int) $cart_item->qty),
+                        quantityDelta: -(((int) $cart_item->qty) * $unitRatio),
                         type: StockMovement::TYPE_PURCHASE_RETURN,
                         reference: $purchase_return,
                         note: 'Xuất trả nhà cung cấp (cập nhật) ' . $purchase_return->reference,
-                        unitCostVnd: (int) round((float) $cart_item->options->unit_price),
+                        unitCostVnd: (int) round(((float) $cart_item->options->unit_price) / $unitRatio),
                         userId: auth()->id()
                     );
                 }

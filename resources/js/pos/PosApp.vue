@@ -115,6 +115,7 @@
                 @increase-item="increaseItem"
                 @decrease-item="decreaseItem"
                 @update-quantity="handleUpdateQuantity"
+                @change-unit="handleChangeItemUnit"
                 @remove-item="removeItem"
                 @toggle-note="toggleNote"
                 @update-note="handleUpdateNote"
@@ -255,13 +256,18 @@
                 </div>
                 <div
                     v-for="item in receiptPreviewItems"
-                    :key="'receipt-' + item.id"
+                    :key="'receipt-' + (item.line_key || item.id)"
                     class="pos-receipt-capture__line"
                 >
                     <div class="pos-receipt-capture__line-main">
-                        <span class="pos-receipt-capture__line-name">{{ item.product_name }}</span>
+                        <span class="pos-receipt-capture__line-name">
+                            {{ item.product_name }}
+                            <template v-if="item.variant_label"> ({{ item.variant_label }})</template>
+                        </span>
                         <span>
-                            <strong class="pos-receipt-capture__line-qty">{{ item.quantity }}</strong>
+                            <strong class="pos-receipt-capture__line-qty">
+                                {{ item.quantity }}{{ item.unit_name ? ' ' + item.unit_name : '' }}
+                            </strong>
                             x {{ formatPrice(item.product_price) }}
                         </span>
                     </div>
@@ -318,7 +324,10 @@ import { useUsbScanner } from './composables/useBarcodeScanner';
 import { useMedia } from './composables/useMedia';
 import { buildQuickCashSuggestions, formatPrice } from './composables/useMoney';
 import { MAX_POS_TABS, useOrderTabs } from './composables/useOrderTabs';
-import { findProductByExactCode, matchesProductQuery } from './composables/useProductSearch';
+import {
+    findCatalogMatchByExactCode,
+    matchesProductQuery,
+} from './composables/useProductSearch';
 import { playBeep, vibrateSuccess } from './composables/useSound';
 import { makePaymentRefFromUuid } from './composables/useVietQr';
 
@@ -461,6 +470,7 @@ const {
     cancelCloseTab,
     clearTabAfterCheckout,
     addProduct,
+    changeItemUnit,
     selectItem,
     increaseItem,
     decreaseItem,
@@ -654,7 +664,13 @@ function handleAddProduct(product) {
 }
 
 function handleSelectFromSearch(product) {
-    addProduct(product, 1);
+    const typedQuery = String(searchQuery.value || '').trim();
+    const exactMatch = typedQuery ? findCatalogMatchByExactCode([product], typedQuery) : null;
+    if (exactMatch && exactMatch.unit) {
+        addProduct(product, 1, { unit: exactMatch.unit });
+    } else {
+        addProduct(product, 1);
+    }
     playBeep();
 }
 
@@ -671,30 +687,35 @@ function handleDecreaseProduct(product) {
 }
 
 function handleUpdateQuantity({ item, quantity }) {
-    setItemQuantity(item.id, quantity);
+    setItemQuantity(item, quantity);
+}
+
+function handleChangeItemUnit({ item, unitId }) {
+    changeItemUnit(item, unitId);
 }
 
 function handleUpdateNote({ item, note }) {
-    updateNote(item.id, note);
+    updateNote(item, note);
 }
 
 function handleUpdateItemDiscount({ item, discount }) {
     if (!canDiscount.value) {
         return;
     }
-    updateItemDiscount(item.id, discount);
+    updateItemDiscount(item, discount);
 }
 
 function processScannedBarcode(code, fromCamera = false) {
-    const matched = findProductByExactCode(allProducts.value, code);
-    if (matched) {
-        addProduct(matched, 1);
+    const match = findCatalogMatchByExactCode(allProducts.value, code);
+    if (match && match.product) {
+        const addedItem = addProduct(match.product, 1, { unit: match.unit });
         playBeep();
         if (fromCamera) {
             vibrateSuccess(100);
+            const unitSuffix = addedItem?.unit_name ? ` (${addedItem.unit_name})` : '';
             cameraScanStatus.value = {
                 type: 'success',
-                message: `Đã thêm: ${matched.product_name} (+1)`,
+                message: `Đã thêm: ${match.product.product_name}${unitSuffix} (+1)`,
             };
         }
         return true;
@@ -1058,7 +1079,8 @@ async function submitSale() {
         for (const sold of itemsSnapshot) {
             const found = allProducts.value.find((product) => product.id === sold.id);
             if (found && typeof found.quantity === 'number') {
-                found.quantity -= sold.quantity;
+                const ratio = Math.max(1, Number.parseInt(sold.unit_ratio, 10) || 1);
+                found.quantity -= sold.quantity * ratio;
             }
         }
 

@@ -5,6 +5,7 @@ namespace Modules\Product\Entities;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Modules\Product\Notifications\NotifyQuantityAlert;
+use Modules\Product\Support\StockUnitFormatter;
 use Spatie\Activitylog\LogOptions;
 use Spatie\Activitylog\Traits\LogsActivity;
 use Spatie\MediaLibrary\HasMedia;
@@ -26,6 +27,12 @@ class Product extends Model implements HasMedia
 
     public function stockMovements() {
         return $this->hasMany(StockMovement::class, 'product_id', 'id');
+    }
+
+    public function units() {
+        return $this->hasMany(ProductUnit::class, 'product_id', 'id')
+            ->orderBy('ratio')
+            ->orderBy('id');
     }
 
     public function registerMediaCollections(): void {
@@ -84,6 +91,31 @@ class Product extends Model implements HasMedia
         }
 
         return $basePrice;
+    }
+
+    public function getEffectivePriceForUnit(?ProductUnit $unit = null): int {
+        if ($unit === null || ((int) $unit->ratio === 1 && (int) round($unit->price) === (int) round($this->product_price))) {
+            return $this->getEffectivePrice();
+        }
+
+        $unitBasePrice = (int) round($unit->price);
+        if ((int) $this->product_is_discount === 1) {
+            $discountPercentage = (int) $this->product_discount_percentage;
+            if ($discountPercentage > 0) {
+                return max(0, (int) round($unitBasePrice * (100 - $discountPercentage) / 100));
+            }
+        }
+
+        return $unitBasePrice;
+    }
+
+    public function formatStockQuantity(int $quantity): string {
+        $loadedUnits = $this->relationLoaded('units') ? $this->units : $this->units()->get();
+        return StockUnitFormatter::format($quantity, $loadedUnits, $this->product_unit);
+    }
+
+    public function getFormattedStockAttribute(): string {
+        return $this->formatStockQuantity((int) ($this->product_quantity ?? 0));
     }
 
     public function getActivitylogOptions(): LogOptions {

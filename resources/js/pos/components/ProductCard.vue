@@ -31,7 +31,7 @@
                         {{ product.product_code }}
                     </span>
                     <span class="pos-product-card__stock" :class="{ 'is-low': product.quantity <= 0 }">
-                        Tồn: {{ product.quantity }}
+                        Tồn: {{ product.formatted_stock || product.quantity }}
                     </span>
                 </div>
             </div>

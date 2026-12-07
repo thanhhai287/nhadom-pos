@@ -30,7 +30,7 @@ class ProductDataTable extends DataTable
                 return format_currency($data->product_cost);
             })
             ->addColumn('product_stock', function ($data) {
-                $stockText = e(number_format((int) $data->product_quantity) . ' ' . ($data->product_unit ?: 'Cái'));
+                $stockText = e($data->formatted_stock);
                 $url = route('products.stock-card', $data->id);
                 return '<a href="' . $url . '" class="font-weight-bold" title="Xem thẻ kho">' . $stockText . '</a>';
             })
@@ -39,7 +39,7 @@ class ProductDataTable extends DataTable
 
     public function query(Product $model)
     {
-        return $model->newQuery()->with('category');
+        return $model->newQuery()->with(['category', 'units']);
     }
 
     public function html()

@@ -36,6 +36,8 @@ class StockCardController extends Controller
     {
         abort_if(Gate::denies('access_products'), 403);
 
+        $product->load('units');
+
         $selectedType = trim((string) $request->query('type', ''));
         if ($selectedType !== '' && !array_key_exists($selectedType, StockMovement::TYPE_LABELS)) {
             $selectedType = '';
