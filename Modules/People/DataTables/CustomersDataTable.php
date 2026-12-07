@@ -29,15 +29,29 @@ class CustomersDataTable extends DataTable
 
     public function query(Customer $model)
     {
-        return $model->newQuery()->with(['province:code,name', 'ward:code,province_code,name']);
+        $query = $model->newQuery()->with(['province:code,name', 'ward:code,province_code,name']);
+
+        return \Modules\People\Exports\CustomersExport::applyFilters($query, [
+            'province_code' => $this->request()->query('province_code'),
+            'ward_code' => $this->request()->query('ward_code'),
+            'customer_group_id' => $this->request()->query('customer_group_id'),
+            'q' => $this->request()->query('q'),
+        ]);
     }
 
     public function html()
     {
+        $ajaxUrl = route('customers.index', array_filter([
+            'province_code' => $this->request()->query('province_code'),
+            'ward_code' => $this->request()->query('ward_code'),
+            'customer_group_id' => $this->request()->query('customer_group_id'),
+            'q' => $this->request()->query('q'),
+        ], static fn ($val) => $val !== null && $val !== ''));
+
         return $this->builder()
             ->setTableId('customers-table')
             ->columns($this->getColumns())
-            ->minifiedAjax()
+            ->minifiedAjax($ajaxUrl)
             ->dom("<'row'<'col-md-3'l><'col-md-5 mb-2'B><'col-md-4'f>> .
                                        'tr' .
                                  <'row'<'col-md-5'i><'col-md-7 mt-2'p>>")

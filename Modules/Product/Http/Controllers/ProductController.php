@@ -28,7 +28,11 @@ class ProductController extends Controller
     {
         abort_if(Gate::denies('access_products'), 403);
 
-        return $dataTable->render('product::products.index');
+        $categories = \Modules\Product\Entities\Category::query()
+            ->orderBy('category_name')
+            ->get(['id', 'category_name']);
+
+        return $dataTable->render('product::products.index', compact('categories'));
     }
 
     public function create()

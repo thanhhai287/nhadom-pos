@@ -7,13 +7,24 @@
 */
 
 Route::group(['middleware' => 'auth'], function () {
-    //Print Barcode
+    // Print Barcode
     Route::get('/products/print-barcode', 'BarcodeController@printBarcode')->name('barcode.print');
-    //Stock Card (Thẻ kho)
+    Route::match(['get', 'post'], '/products/print-barcode/sheet', 'BarcodeController@renderSheet')->name('barcode.sheet');
+
+    // Excel Import & Export for Products
+    Route::get('/products/import', 'ProductExcelController@index')->name('products.import.index');
+    Route::get('/products/import/template', 'ProductExcelController@template')->name('products.import.template');
+    Route::post('/products/import/preview', 'ProductExcelController@preview')->name('products.import.preview');
+    Route::post('/products/import/commit', 'ProductExcelController@commit')->name('products.import.commit');
+    Route::get('/products/export', 'ProductExcelController@export')->name('products.export');
+
+    // Stock Card (Thẻ kho)
     Route::get('/products/stock-card', 'StockCardController@index')->name('products.stock-card.index');
     Route::get('/products/{product}/stock-card', 'StockCardController@show')->name('products.stock-card');
-    //Product
+
+    // Product CRUD
     Route::resource('products', 'ProductController');
-    //Product Category
+
+    // Product Category
     Route::resource('product-categories', 'CategoriesController')->except('create', 'show');
 });

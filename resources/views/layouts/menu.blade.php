@@ -11,7 +11,7 @@
 </li>
 
 @can('access_products')
-<li class="c-sidebar-nav-item c-sidebar-nav-dropdown {{ request()->routeIs('products.*') || request()->routeIs('product-categories.*') ? 'c-show' : '' }}">
+<li class="c-sidebar-nav-item c-sidebar-nav-dropdown {{ request()->routeIs('products.*') || request()->routeIs('product-categories.*') || request()->routeIs('barcode.*') ? 'c-show' : '' }}">
     <a class="c-sidebar-nav-link c-sidebar-nav-dropdown-toggle" href="#">
         <i class="c-sidebar-nav-icon bi bi-journal-bookmark" style="line-height: 1;"></i> Sản phẩm
     </a>
@@ -29,6 +29,11 @@
                 <i class="c-sidebar-nav-icon bi bi-journal-plus" style="line-height: 1;"></i> Tạo sản phẩm
             </a>
         </li>
+        <li class="c-sidebar-nav-item">
+            <a class="c-sidebar-nav-link {{ request()->routeIs('products.import.*') ? 'c-active' : '' }}" href="{{ route('products.import.index') }}">
+                <i class="c-sidebar-nav-icon bi bi-file-earmark-arrow-up" style="line-height: 1;"></i> Nhập Excel sản phẩm
+            </a>
+        </li>
         @endcan
         <li class="c-sidebar-nav-item">
             <a class="c-sidebar-nav-link {{ request()->routeIs('products.index') ? 'c-active' : '' }}" href="{{ route('products.index') }}">
@@ -40,13 +45,13 @@
                 <i class="c-sidebar-nav-icon bi bi-card-list" style="line-height: 1;"></i> Thẻ kho
             </a>
         </li>
-{{--        @can('print_barcodes')--}}
-{{--           <li class="c-sidebar-nav-item">--}}
-{{--               <a class="c-sidebar-nav-link {{ request()->routeIs('barcode.print') ? 'c-active' : '' }}" href="{{ route('barcode.print') }}">--}}
-{{--                   <i class="c-sidebar-nav-icon bi bi-printer" style="line-height: 1;"></i> Print Barcode--}}
-{{--               </a>--}}
-{{--           </li>--}}
-{{--        @endcan--}}
+        @can('print_barcodes')
+           <li class="c-sidebar-nav-item">
+               <a class="c-sidebar-nav-link {{ request()->routeIs('barcode.*') ? 'c-active' : '' }}" href="{{ route('barcode.print') }}">
+                   <i class="c-sidebar-nav-icon bi bi-printer" style="line-height: 1;"></i> In tem mã vạch
+               </a>
+           </li>
+        @endcan
     </ul>
 </li>
 @endcan

@@ -39,15 +39,27 @@ class ProductDataTable extends DataTable
 
     public function query(Product $model)
     {
-        return $model->newQuery()->with(['category', 'units']);
+        $query = $model->newQuery()->with(['category', 'units']);
+
+        return \Modules\Product\Exports\ProductsExport::applyFilters($query, [
+            'category_id' => $this->request()->query('category_id'),
+            'stock_filter' => $this->request()->query('stock_filter'),
+            'q' => $this->request()->query('q'),
+        ]);
     }
 
     public function html()
     {
+        $ajaxUrl = route('products.index', array_filter([
+            'category_id' => $this->request()->query('category_id'),
+            'stock_filter' => $this->request()->query('stock_filter'),
+            'q' => $this->request()->query('q'),
+        ], static fn ($val) => $val !== null && $val !== ''));
+
         return $this->builder()
                     ->setTableId('product-table')
                     ->columns($this->getColumns())
-                    ->minifiedAjax()
+                    ->minifiedAjax($ajaxUrl)
                     ->orderBy(2)->paging(false);
 
     }

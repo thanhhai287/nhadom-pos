@@ -15,12 +15,45 @@
             <div class="col-12">
                 <div class="card">
                     <div class="card-body">
-                        @can('create_customers')
-                            <a href="{{ route('customers.create') }}" class="btn btn-primary">
-                                Thêm khách hàng <i class="bi bi-plus"></i>
+                        <div class="d-flex flex-wrap align-items-center mb-3" style="gap: 8px;">
+                            @can('create_customers')
+                                <a href="{{ route('customers.create') }}" class="btn btn-primary">
+                                    <i class="bi bi-plus-lg"></i> Thêm khách hàng
+                                </a>
+                                <a href="{{ route('customers.import.index') }}" class="btn btn-outline-primary">
+                                    <i class="bi bi-file-earmark-arrow-up"></i> Nhập Excel
+                                </a>
+                            @endcan
+                            <a href="{{ route('customers.export', request()->only(['province_code', 'ward_code', 'customer_group_id', 'q'])) }}" class="btn btn-outline-success">
+                                <i class="bi bi-file-earmark-excel"></i> Xuất Excel
                             </a>
-                            <hr>
-                        @endcan
+                        </div>
+
+                        <form action="{{ route('customers.index') }}" method="GET" class="form-row align-items-end mb-3">
+                            <div class="col-md-4 mb-2 mb-md-0">
+                                <label for="cust-filter-prov" class="small font-weight-bold">Tỉnh / Thành phố</label>
+                                <select name="province_code" id="cust-filter-prov" class="form-control">
+                                    <option value="">-- Tất cả Tỉnh/Thành --</option>
+                                    @foreach($provinces ?? [] as $prov)
+                                        <option value="{{ $prov->code }}" {{ (string) request('province_code') === (string) $prov->code ? 'selected' : '' }}>
+                                            {{ $prov->name }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="col-md-4 mb-2 mb-md-0">
+                                <label for="cust-filter-q" class="small font-weight-bold">Từ khóa (Tên / SĐT / Email)</label>
+                                <input type="text" name="q" id="cust-filter-q" value="{{ request('q') }}" class="form-control" placeholder="Nhập tên hoặc số điện thoại...">
+                            </div>
+                            <div class="col-md-4">
+                                <button type="submit" class="btn btn-outline-primary mr-1">
+                                    <i class="bi bi-funnel"></i> Lọc
+                                </button>
+                                <a href="{{ route('customers.index') }}" class="btn btn-outline-secondary">Đặt lại</a>
+                            </div>
+                        </form>
+
+                        <hr>
 
                         <div class="table-responsive">
                             {!! $dataTable->table() !!}

@@ -13,6 +13,13 @@ Route::group(['middleware' => 'auth'], function () {
     Route::get('/app/pos/locations/provinces', 'PosCustomerController@provinces')->name('app.pos.locations.provinces');
     Route::get('/app/pos/locations/provinces/{code}/wards', 'PosCustomerController@wards')->name('app.pos.locations.wards');
 
+    // Excel Import & Export for Customers
+    Route::get('/customers/import', 'CustomerExcelController@index')->name('customers.import.index');
+    Route::get('/customers/import/template', 'CustomerExcelController@template')->name('customers.import.template');
+    Route::post('/customers/import/preview', 'CustomerExcelController@preview')->name('customers.import.preview');
+    Route::post('/customers/import/commit', 'CustomerExcelController@commit')->name('customers.import.commit');
+    Route::get('/customers/export', 'CustomerExcelController@export')->name('customers.export');
+
     // Customers & Suppliers CRUD
     Route::resource('customers', 'CustomersController');
     Route::resource('suppliers', 'SuppliersController');

@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Products')
+@section('title', 'Danh sách sản phẩm')
 
 @section('third_party_stylesheets')
     <link rel="stylesheet" href="https://cdn.datatables.net/1.10.25/css/dataTables.bootstrap4.min.css">
@@ -8,8 +8,8 @@
 
 @section('breadcrumb')
     <ol class="breadcrumb border-0 m-0">
-        <li class="breadcrumb-item"><a href="{{ route('home') }}">Home</a></li>
-        <li class="breadcrumb-item active">Products</li>
+        <li class="breadcrumb-item"><a href="{{ route('home') }}">Trang chủ</a></li>
+        <li class="breadcrumb-item active">Sản phẩm</li>
     </ol>
 @endsection
 
@@ -19,9 +19,53 @@
             <div class="col-12">
                 <div class="card">
                     <div class="card-body">
-                        <a href="{{ route('products.create') }}" class="btn btn-primary">
-                            Thêm sản phẩm <i class="bi bi-plus"></i>
-                        </a>
+                        <div class="d-flex flex-wrap justify-content-between align-items-center mb-3" style="gap: 8px;">
+                            <div class="d-flex flex-wrap" style="gap: 8px;">
+                                @can('create_products')
+                                    <a href="{{ route('products.create') }}" class="btn btn-primary">
+                                        <i class="bi bi-plus-lg"></i> Thêm sản phẩm
+                                    </a>
+                                    <a href="{{ route('products.import.index') }}" class="btn btn-outline-primary">
+                                        <i class="bi bi-file-earmark-arrow-up"></i> Nhập Excel
+                                    </a>
+                                @endcan
+                                <a href="{{ route('products.export', request()->only(['category_id', 'stock_filter', 'q'])) }}" class="btn btn-outline-success">
+                                    <i class="bi bi-file-earmark-excel"></i> Xuất Excel
+                                </a>
+                                @can('print_barcodes')
+                                    <a href="{{ route('barcode.print') }}" class="btn btn-outline-dark">
+                                        <i class="bi bi-upc-scan"></i> In tem mã vạch
+                                    </a>
+                                @endcan
+                            </div>
+                        </div>
+
+                        <form action="{{ route('products.index') }}" method="GET" class="form-row align-items-end mb-3">
+                            @if(request()->filled('stock_filter'))
+                                <input type="hidden" name="stock_filter" value="{{ request('stock_filter') }}">
+                            @endif
+                            <div class="col-md-4 mb-2 mb-md-0">
+                                <label for="prod-filter-cat" class="small font-weight-bold">Danh mục</label>
+                                <select name="category_id" id="prod-filter-cat" class="form-control">
+                                    <option value="">-- Tất cả danh mục --</option>
+                                    @foreach($categories ?? [] as $cat)
+                                        <option value="{{ $cat->id }}" {{ (string) request('category_id') === (string) $cat->id ? 'selected' : '' }}>
+                                            {{ $cat->category_name }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="col-md-4 mb-2 mb-md-0">
+                                <label for="prod-filter-q" class="small font-weight-bold">Từ khóa (Tên / Mã SP / Mã vạch)</label>
+                                <input type="text" name="q" id="prod-filter-q" value="{{ request('q') }}" class="form-control" placeholder="Nhập tên hoặc mã sản phẩm...">
+                            </div>
+                            <div class="col-md-4">
+                                <button type="submit" class="btn btn-outline-primary mr-1">
+                                    <i class="bi bi-funnel"></i> Lọc
+                                </button>
+                                <a href="{{ route('products.index') }}" class="btn btn-outline-secondary">Đặt lại</a>
+                            </div>
+                        </form>
 
                         <hr>
 
