@@ -35,7 +35,7 @@
                         </div>
                     </div>
 
-                    <div class="card border-0 shadow-sm">
+                    <div class="card">
                         <div class="card-body">
                             <div class="form-group">
                                 <label for="name" class="font-weight-bold">Tên vai trò <span class="text-danger">*</span></label>
@@ -45,6 +45,17 @@
                             @include('user::roles.partials.permission-groups', [
                                 'selectedPermissions' => old('permissions', []),
                             ])
+                        </div>
+                    </div>
+
+                    <div class="nd-sticky-form-bar" data-testid="sticky-form-bar">
+                        <a href="{{ route('roles.index') }}" class="btn btn-outline-secondary">
+                            <i class="bi bi-arrow-left"></i> Quay lại
+                        </a>
+                        <div class="nd-sticky-form-bar__actions">
+                            <button type="submit" class="btn btn-primary">
+                                <i class="bi bi-check-lg"></i> Lưu vai trò
+                            </button>
                         </div>
                     </div>
                 </form>

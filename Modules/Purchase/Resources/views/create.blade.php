@@ -130,11 +130,15 @@
                         </div>
                     </div>
 
-                    <div class="d-flex justify-content-end" style="gap: 8px;">
-                        <a href="{{ route('purchases.index') }}" class="btn btn-outline-secondary">Hủy bỏ</a>
-                        <button type="submit" class="btn btn-primary">
-                            Lưu phiếu nhập <i class="bi bi-check"></i>
-                        </button>
+                    <div class="nd-sticky-form-bar" data-testid="sticky-form-bar">
+                        <a href="{{ route('purchases.index') }}" class="btn btn-outline-secondary">
+                            <i class="bi bi-arrow-left"></i> Hủy bỏ
+                        </a>
+                        <div class="nd-sticky-form-bar__actions">
+                            <button type="submit" class="btn btn-primary">
+                                <i class="bi bi-check-lg"></i> Lưu phiếu nhập
+                            </button>
+                        </div>
                     </div>
                 </form>
             </div>

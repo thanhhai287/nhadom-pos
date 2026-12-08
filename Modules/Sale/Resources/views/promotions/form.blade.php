@@ -341,19 +341,26 @@
                                 </div>
                             </div>
 
-                            <div class="form-group mb-3">
+                            <div class="form-group mb-0">
                                 <input type="hidden" name="is_active" value="0">
                                 <div class="custom-control custom-switch">
                                     <input type="checkbox" class="custom-control-input" id="is_active" name="is_active" value="1" {{ old('is_active', $promotion->is_active ?? true) ? 'checked' : '' }}>
                                     <label class="custom-control-label font-weight-bold" for="is_active">Kích hoạt chương trình ngay</label>
                                 </div>
                             </div>
-
-                            <button type="submit" class="btn btn-primary btn-block font-weight-bold">
-                                <i class="bi bi-check-circle"></i> {{ $promotion->exists ? 'Lưu cập nhật khuyến mãi' : 'Tạo chương trình khuyến mãi' }}
-                            </button>
                         </div>
                     </div>
+                </div>
+            </div>
+
+            <div class="nd-sticky-form-bar" data-testid="sticky-form-bar">
+                <a href="{{ route('promotions.index') }}" class="btn btn-outline-secondary">
+                    <i class="bi bi-arrow-left"></i> Quay lại danh sách
+                </a>
+                <div class="nd-sticky-form-bar__actions">
+                    <button type="submit" class="btn btn-primary font-weight-bold">
+                        <i class="bi bi-check-circle"></i> {{ $promotion->exists ? 'Lưu cập nhật khuyến mãi' : 'Tạo chương trình khuyến mãi' }}
+                    </button>
                 </div>
             </div>
         </form>
