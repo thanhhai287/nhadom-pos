@@ -78,10 +78,17 @@ describe('Nha Dom POS Design Tokens & WCAG 2.1 AA Contrast (T33)', () => {
     const posScssContent = fs.readFileSync(POS_SCSS_PATH, 'utf8');
     const { cssVars } = parseDesignTokens(tokensContent);
 
-    it('defines complete required token scales (colors, spacing, typography, radii, shadows, 44px touch height)', () => {
+    it('defines complete required token scales (colors, 3-tier borders, tactile shadows, spacing, typography, 44px touch height)', () => {
         expect(cssVars['--nd-primary']).toBe('#0e873f');
+        expect(cssVars['--nd-bg-body']).toBe('#edf2ef');
         expect(cssVars['--nd-font-sans']).toContain('Be Vietnam Pro');
         expect(cssVars['--nd-control-height']).toBe('44px');
+
+        // 3-tier structural border hierarchy (U1)
+        expect(cssVars['--nd-border-subtle']).toBe('#d5dfe6');
+        expect(cssVars['--nd-border-frame']).toBe('#b6c4d2');
+        expect(cssVars['--nd-border-interactive']).toBe('#8493a5');
+        expect(cssVars['--nd-border-interactive-hover']).toBe('#64748b');
 
         // Spacing scale: 4, 8, 12, 16, 24, 32
         expect(cssVars['--nd-space-4']).toBe('4px');
@@ -98,13 +105,18 @@ describe('Nha Dom POS Design Tokens & WCAG 2.1 AA Contrast (T33)', () => {
         expect(cssVars['--nd-font-size-22']).toBe('22px');
         expect(cssVars['--nd-font-size-28']).toBe('28px');
 
-        // Radii & Shadows
+        // Radii & Multi-layered tactile shadows
         expect(cssVars['--nd-radius-sm']).toBeTruthy();
         expect(cssVars['--nd-radius-md']).toBeTruthy();
         expect(cssVars['--nd-radius-lg']).toBeTruthy();
         expect(cssVars['--nd-shadow-sm']).toBeTruthy();
         expect(cssVars['--nd-shadow-md']).toBeTruthy();
         expect(cssVars['--nd-shadow-lg']).toBeTruthy();
+        expect(cssVars['--nd-shadow-card']).toContain('inset');
+        expect(cssVars['--nd-shadow-card-hover']).toContain('inset');
+        expect(cssVars['--nd-shadow-btn-primary']).toContain('inset');
+        expect(cssVars['--nd-shadow-btn-surface']).toContain('inset');
+        expect(cssVars['--nd-focus-ring']).toBeTruthy();
 
         // Neutral scale 50 -> 900
         for (const step of ['50', '100', '200', '300', '400', '500', '600', '700', '800', '900']) {
@@ -150,23 +162,32 @@ describe('Nha Dom POS Design Tokens & WCAG 2.1 AA Contrast (T33)', () => {
             { name: 'white on accent', fg: '--nd-white', bg: '--nd-accent', min: 4.5 },
             { name: 'accent-text on accent-surface', fg: '--nd-accent-text', bg: '--nd-accent-surface', min: 4.5 },
 
-            // Neutral text on light surfaces
+            // Neutral & link text on tactile canvas --nd-bg-body (#edf2ef) & light surfaces
             { name: 'neutral-900 on white', fg: '--nd-neutral-900', bg: '--nd-white', min: 4.5 },
+            { name: 'neutral-900 on bg-body (#edf2ef)', fg: '--nd-neutral-900', bg: '--nd-bg-body', min: 4.5 },
             { name: 'neutral-900 on neutral-50', fg: '--nd-neutral-900', bg: '--nd-neutral-50', min: 4.5 },
             { name: 'neutral-900 on neutral-100', fg: '--nd-neutral-900', bg: '--nd-neutral-100', min: 4.5 },
+            { name: 'neutral-800 on white (sidebar nav text)', fg: '--nd-neutral-800', bg: '--nd-white', min: 4.5 },
+            { name: 'neutral-800 on bg-body (#edf2ef)', fg: '--nd-neutral-800', bg: '--nd-bg-body', min: 4.5 },
             { name: 'neutral-800 on neutral-50', fg: '--nd-neutral-800', bg: '--nd-neutral-50', min: 4.5 },
+            { name: 'neutral-700 on bg-body (#edf2ef)', fg: '--nd-neutral-700', bg: '--nd-bg-body', min: 4.5 },
             { name: 'neutral-700 on neutral-100', fg: '--nd-neutral-700', bg: '--nd-neutral-100', min: 4.5 },
+            { name: 'neutral-600 on bg-body (#edf2ef)', fg: '--nd-neutral-600', bg: '--nd-bg-body', min: 4.5 },
             { name: 'neutral-600 on neutral-100', fg: '--nd-neutral-600', bg: '--nd-neutral-100', min: 4.5 },
             { name: 'neutral-500 (text-muted) on white', fg: '--nd-neutral-500', bg: '--nd-white', min: 4.5 },
+            { name: 'neutral-500 (text-muted) on bg-body (#edf2ef)', fg: '--nd-neutral-500', bg: '--nd-bg-body', min: 4.5 },
             { name: 'neutral-500 (text-muted) on neutral-50', fg: '--nd-neutral-500', bg: '--nd-neutral-50', min: 4.5 },
             { name: 'neutral-500 (text-muted) on neutral-100', fg: '--nd-neutral-500', bg: '--nd-neutral-100', min: 4.5 },
+            { name: 'primary-hover link on bg-body (#edf2ef)', fg: '--nd-primary-hover', bg: '--nd-bg-body', min: 4.5 },
 
-            // Light neutral text on dark neutral surfaces (sidebar / dark headers)
+            // Light neutral text on dark neutral surfaces
             { name: 'white on neutral-800', fg: '--nd-white', bg: '--nd-neutral-800', min: 4.5 },
             { name: 'neutral-100 on neutral-900', fg: '--nd-neutral-100', bg: '--nd-neutral-900', min: 4.5 },
             { name: 'neutral-200 on neutral-800', fg: '--nd-neutral-200', bg: '--nd-neutral-800', min: 4.5 },
 
-            // Non-text UI boundary contrast (>= 3.0:1)
+            // Non-text UI boundary contrast (>= 3.0:1 WCAG 2.1 AA 1.4.11)
+            { name: 'border-interactive (#8493a5) UI control boundary on white', fg: '--nd-border-interactive', bg: '--nd-white', min: 3.0 },
+            { name: 'border-interactive-hover (#64748b) UI control boundary on white', fg: '--nd-border-interactive-hover', bg: '--nd-white', min: 3.0 },
             { name: 'neutral-400 UI control boundary on white', fg: '--nd-neutral-400', bg: '--nd-white', min: 3.0 },
         ];
 

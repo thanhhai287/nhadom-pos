@@ -87,13 +87,22 @@ class DesignTokensAndBladeComponentsTest extends TestCase
         $this->assertFileExists($cssFile);
 
         $cssContent = (string) file_get_contents($cssFile);
-        $this->assertStringContainsString('--nd-primary:#0e873f', str_replace(' ', '', $cssContent));
-        $this->assertStringContainsString('--nd-control-height:44px', str_replace(' ', '', $cssContent));
+        $compactCss = str_replace(' ', '', $cssContent);
+        $this->assertStringContainsString('--nd-primary:#0e873f', $compactCss);
+        $this->assertStringContainsString('--nd-bg-body:#edf2ef', $compactCss);
+        $this->assertStringContainsString('--nd-border-frame:#b6c4d2', $compactCss);
+        $this->assertStringContainsString('--nd-border-interactive:#8493a5', $compactCss);
+        $this->assertStringContainsString('--nd-control-height:44px', $compactCss);
         $this->assertStringContainsString('Be Vietnam Pro', $cssContent);
         $this->assertStringContainsString('be-vietnam-pro-vietnamese-400-normal', $cssContent);
         $this->assertStringContainsString('be-vietnam-pro-vietnamese-700-normal', $cssContent);
+        $this->assertStringContainsString('bootstrap-icons', $cssContent);
+        $this->assertNotEmpty(
+            glob(public_path('build/assets/bootstrap-icons*.woff2')),
+            'Expected self-hosted bootstrap-icons.woff2 in public/build/assets/'
+        );
 
-        // Ensure zero Google Fonts CDN references remain in any Blade view
+        // Ensure zero Google Fonts or external Bootstrap Icons CDN references remain in any Blade view
         $scanDirs = [resource_path('views'), base_path('Modules')];
         foreach ($scanDirs as $dir) {
             $iterator = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir));
@@ -111,6 +120,11 @@ class DesignTokensAndBladeComponentsTest extends TestCase
                     'fonts.gstatic.com',
                     $contents,
                     'External Google Fonts preconnect found in ' . $file->getPathname()
+                );
+                $this->assertStringNotContainsString(
+                    'cdn.jsdelivr.net/npm/bootstrap-icons',
+                    $contents,
+                    'External Bootstrap Icons CDN link found in ' . $file->getPathname()
                 );
             }
         }

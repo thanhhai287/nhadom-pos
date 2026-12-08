@@ -124,6 +124,14 @@
     "src": "node_modules/@zxing/browser/esm/index.js",
     "isDynamicEntry": true
   },
+  "node_modules/bootstrap-icons/font/fonts/bootstrap-icons.woff": {
+    "file": "assets/bootstrap-icons-BHUGvtHM.woff",
+    "src": "node_modules/bootstrap-icons/font/fonts/bootstrap-icons.woff"
+  },
+  "node_modules/bootstrap-icons/font/fonts/bootstrap-icons.woff2": {
+    "file": "assets/bootstrap-icons-DJdhg9lH.woff2",
+    "src": "node_modules/bootstrap-icons/font/fonts/bootstrap-icons.woff2"
+  },
   "resources/js/app.js": {
     "file": "assets/app-MdHVrNlE.js",
     "src": "resources/js/app.js",
@@ -139,7 +147,7 @@
     "isEntry": true
   },
   "resources/sass/app.scss": {
-    "file": "assets/app-BGNOdPKm.css",
+    "file": "assets/app-B8aPvOeM.css",
     "src": "resources/sass/app.scss",
     "isEntry": true
   }

@@ -7,7 +7,6 @@
     <meta name="theme-color" content="#0e873f">
     <title>Đặt hàng thành công {{ $sale->reference }} — {{ $storeInfo['name'] }}</title>
     <link rel="icon" href="{{ asset('images/favicon.png') }}">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.5.0/font/bootstrap-icons.css">
     @vite(['resources/sass/app.scss', 'resources/js/app.js'])
 </head>
 <body class="nd-shop-body">

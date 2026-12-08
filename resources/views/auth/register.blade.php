@@ -9,10 +9,8 @@
 
     <!-- Favicon -->
     <link rel="icon" href="{{ asset('images/favicon.png') }}">
-    <!-- CoreUI & Brand Tokens (Vite) -->
+    <!-- CoreUI, Brand Tokens & Bootstrap Icons (Vite) -->
     @vite(['resources/sass/app.scss', 'resources/js/app.js'])
-    <!-- Bootstrap Icons -->
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.5.0/font/bootstrap-icons.css">
 </head>
 <body class="c-app flex-row align-items-center">
 <div class="container">
