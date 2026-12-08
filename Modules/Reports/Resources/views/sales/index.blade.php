@@ -25,7 +25,7 @@
     <div class="container-fluid mb-4">
         @include('reports::partials.nav')
 
-        <div class="card border-0 shadow-sm mb-3">
+        <div class="card nd-filter-bar mb-3">
             <div class="card-body py-3">
                 <form action="{{ route('reports.sales') }}" method="GET">
                     <div class="form-row align-items-end">
@@ -77,7 +77,7 @@
             </div>
         </div>
 
-        <div class="card border-0 shadow-sm">
+        <div class="card">
             <div class="card-header bg-white py-3 d-flex flex-wrap justify-content-between align-items-center">
                 <strong>Báo cáo bán hàng — {{ $report['group_by_label'] }}</strong>
                 <span class="small text-muted">

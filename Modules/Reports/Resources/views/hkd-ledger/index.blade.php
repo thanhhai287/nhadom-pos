@@ -35,7 +35,7 @@
             </div>
         </div>
 
-        <div class="card border-0 shadow-sm mb-3">
+        <div class="card nd-filter-bar mb-3">
             <div class="card-body py-3">
                 <form action="{{ route('reports.hkd-ledger') }}" method="GET">
                     <div class="form-row align-items-end">

@@ -35,7 +35,7 @@
             @endcan
         </div>
 
-        <div class="card border-0 shadow-sm mb-3">
+        <div class="card nd-filter-bar mb-3">
             <div class="card-body py-3">
                 <form action="{{ route('reports.tax-revenue') }}" method="GET">
                     <div class="form-row align-items-end">

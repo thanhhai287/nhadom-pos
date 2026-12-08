@@ -94,7 +94,7 @@
         @include('reports::partials.nav')
 
         {{-- Bộ lọc --}}
-        <div class="card border-0 shadow-sm mb-3 d-print-none">
+        <div class="card nd-filter-bar mb-3 d-print-none">
             <div class="card-body py-3">
                 <form action="{{ route('reports.end-of-day') }}" method="GET">
                     <div class="form-row align-items-end">

@@ -62,42 +62,42 @@
                             </div>
                         </div>
 
-                        <form action="{{ route('products.index') }}" method="GET" class="form-row align-items-end mb-3">
-                            @if(request()->filled('stock_filter'))
-                                <input type="hidden" name="stock_filter" value="{{ request('stock_filter') }}">
-                            @endif
-                            <div class="col-md-3 mb-2 mb-md-0">
-                                <label for="prod-filter-cat" class="small font-weight-bold">Danh mục</label>
-                                <select name="category_id" id="prod-filter-cat" class="form-control">
-                                    <option value="">-- Tất cả danh mục --</option>
-                                    @foreach($categories ?? [] as $cat)
-                                        <option value="{{ $cat->id }}" {{ (string) request('category_id') === (string) $cat->id ? 'selected' : '' }}>
-                                            {{ $cat->category_name }}
-                                        </option>
-                                    @endforeach
-                                </select>
-                            </div>
-                            <div class="col-md-3 mb-2 mb-md-0">
-                                <label for="prod-filter-online" class="small font-weight-bold">Kênh bán online (/shop)</label>
-                                <select name="online_filter" id="prod-filter-online" class="form-control">
-                                    <option value="">-- Tất cả sản phẩm --</option>
-                                    <option value="online" {{ request('online_filter') === 'online' ? 'selected' : '' }}>Đang bán trên /shop</option>
-                                    <option value="offline" {{ request('online_filter') === 'offline' ? 'selected' : '' }}>Chưa bán trên /shop</option>
-                                </select>
-                            </div>
-                            <div class="col-md-3 mb-2 mb-md-0">
-                                <label for="prod-filter-q" class="small font-weight-bold">Từ khóa (Tên / Mã SP / Mã vạch)</label>
-                                <input type="text" name="q" id="prod-filter-q" value="{{ request('q') }}" class="form-control" placeholder="Nhập tên hoặc mã sản phẩm...">
-                            </div>
-                            <div class="col-md-3">
-                                <button type="submit" class="btn btn-outline-primary mr-1">
-                                    <i class="bi bi-funnel"></i> Lọc
-                                </button>
-                                <a href="{{ route('products.index') }}" class="btn btn-outline-secondary">Đặt lại</a>
-                            </div>
-                        </form>
-
-                        <hr>
+                        <div class="nd-filter-bar mb-3">
+                            <form action="{{ route('products.index') }}" method="GET" class="form-row align-items-end">
+                                @if(request()->filled('stock_filter'))
+                                    <input type="hidden" name="stock_filter" value="{{ request('stock_filter') }}">
+                                @endif
+                                <div class="col-md-3 mb-2 mb-md-0">
+                                    <label for="prod-filter-cat" class="small font-weight-bold">Danh mục</label>
+                                    <select name="category_id" id="prod-filter-cat" class="form-control">
+                                        <option value="">-- Tất cả danh mục --</option>
+                                        @foreach($categories ?? [] as $cat)
+                                            <option value="{{ $cat->id }}" {{ (string) request('category_id') === (string) $cat->id ? 'selected' : '' }}>
+                                                {{ $cat->category_name }}
+                                            </option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                                <div class="col-md-3 mb-2 mb-md-0">
+                                    <label for="prod-filter-online" class="small font-weight-bold">Kênh bán online (/shop)</label>
+                                    <select name="online_filter" id="prod-filter-online" class="form-control">
+                                        <option value="">-- Tất cả sản phẩm --</option>
+                                        <option value="online" {{ request('online_filter') === 'online' ? 'selected' : '' }}>Đang bán trên /shop</option>
+                                        <option value="offline" {{ request('online_filter') === 'offline' ? 'selected' : '' }}>Chưa bán trên /shop</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-3 mb-2 mb-md-0">
+                                    <label for="prod-filter-q" class="small font-weight-bold">Từ khóa (Tên / Mã SP / Mã vạch)</label>
+                                    <input type="text" name="q" id="prod-filter-q" value="{{ request('q') }}" class="form-control" placeholder="Nhập tên hoặc mã sản phẩm...">
+                                </div>
+                                <div class="col-md-3">
+                                    <button type="submit" class="btn btn-primary mr-1">
+                                        <i class="bi bi-funnel"></i> Lọc
+                                    </button>
+                                    <a href="{{ route('products.index') }}" class="btn btn-outline-secondary">Đặt lại</a>
+                                </div>
+                            </form>
+                        </div>
 
                         @if(($stockCounts['all'] ?? 0) === 0)
                             <x-empty-state

@@ -1,7 +1,7 @@
 <div>
     <div class="row">
         <div class="col-12">
-            <div class="card border-0 shadow-sm">
+            <div class="card nd-filter-bar">
                 <div class="card-body">
                     <form wire:submit.prevent="generateReport">
                         <div class="form-row">

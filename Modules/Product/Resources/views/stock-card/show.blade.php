@@ -117,7 +117,7 @@
         </div>
         @endif
 
-        <div class="card mb-3">
+        <div class="card nd-filter-bar mb-3">
             <div class="card-body py-3">
                 <form action="{{ route('products.stock-card', $product->id) }}" method="GET" class="form-row align-items-end">
                     @if($product->variants->isNotEmpty())

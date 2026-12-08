@@ -1,4 +1,4 @@
-<div class="d-flex flex-wrap mb-3 d-print-none">
+<div class="nd-report-nav d-flex flex-wrap mb-3 d-print-none">
     @can('access_reports')
         <a href="{{ route('reports.end-of-day') }}"
            class="btn btn-sm mr-2 mb-2 {{ request()->routeIs('reports.end-of-day*') ? 'btn-primary' : 'btn-outline-primary' }}">

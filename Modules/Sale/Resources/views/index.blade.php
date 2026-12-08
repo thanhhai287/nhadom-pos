@@ -15,28 +15,29 @@
             <div class="col-12">
                 <div class="card">
                     <div class="card-body">
-                        <form>
-                            <div class="form-row align-items-end">
-                                <div class="col-lg-4">
-                                    <div class="form-group mb-2 mb-lg-0">
-                                        <label for="start_date">Từ ngày <span class="text-danger">*</span></label>
-                                        <input type="date" class="form-control" name="start_date" id="start_date" value="{{ $start_date }}"/>
+                        <div class="nd-filter-bar mb-3">
+                            <form>
+                                <div class="form-row align-items-end">
+                                    <div class="col-lg-4">
+                                        <div class="form-group mb-2 mb-lg-0">
+                                            <label for="start_date">Từ ngày <span class="text-danger">*</span></label>
+                                            <input type="date" class="form-control" name="start_date" id="start_date" value="{{ $start_date }}"/>
+                                        </div>
+                                    </div>
+                                    <div class="col-lg-4">
+                                        <div class="form-group mb-2 mb-lg-0">
+                                            <label for="end_date">Đến ngày <span class="text-danger">*</span></label>
+                                            <input type="date" class="form-control" name="end_date" id="end_date" value="{{ $end_date }}"/>
+                                        </div>
+                                    </div>
+                                    <div class="col-lg-4">
+                                        <button type="submit" class="btn btn-primary">
+                                            <i class="bi bi-search"></i> Tìm kiếm
+                                        </button>
                                     </div>
                                 </div>
-                                <div class="col-lg-4">
-                                    <div class="form-group mb-2 mb-lg-0">
-                                        <label for="end_date">Đến ngày <span class="text-danger">*</span></label>
-                                        <input type="date" class="form-control" name="end_date" id="end_date" value="{{ $end_date }}"/>
-                                    </div>
-                                </div>
-                                <div class="col-lg-4">
-                                    <button type="submit" class="btn btn-primary">
-                                        <i class="bi bi-search"></i> Tìm kiếm
-                                    </button>
-                                </div>
-                            </div>
-                        </form>
-                        <hr>
+                            </form>
+                        </div>
 
                         @if(!($hasAnySales ?? true))
                             <x-empty-state

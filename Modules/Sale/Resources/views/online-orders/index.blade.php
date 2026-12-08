@@ -25,7 +25,7 @@
 
         @include('utils.alerts')
 
-        <div class="card mb-3">
+        <div class="card nd-filter-bar mb-3">
             <div class="card-body py-3">
                 <div class="d-flex flex-wrap align-items-center justify-content-between" style="gap: 10px;">
                     <div class="nav nav-pills" role="tablist">

@@ -11,7 +11,7 @@
 
 @section('content')
     <div class="container-fluid py-3">
-        <div class="card border-0 shadow-sm mb-3">
+        <div class="card nd-filter-bar mb-3">
             <div class="card-header bg-white font-weight-bold">
                 <i class="bi bi-clock-history mr-1"></i> Bộ lọc nhật ký hoạt động
             </div>
@@ -65,7 +65,7 @@
             </div>
         </div>
 
-        <div class="card border-0 shadow-sm">
+        <div class="card">
             <div class="card-header bg-white d-flex justify-content-between align-items-center">
                 <span class="font-weight-bold">Danh sách thao tác hệ thống</span>
                 <span class="text-muted small">Tổng {{ $activities->total() }} bản ghi</span>

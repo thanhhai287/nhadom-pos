@@ -22,7 +22,7 @@
     <div class="container-fluid mb-4">
         @include('reports::partials.nav')
 
-        <div class="card border-0 shadow-sm mb-3">
+        <div class="card nd-filter-bar mb-3">
             <div class="card-body py-3">
                 <form action="{{ route('reports.profit-loss') }}" method="GET" class="form-row align-items-end">
                     <div class="col-lg-3 col-md-4 mb-2 mb-md-0">
@@ -84,7 +84,7 @@
         </div>
 
         {{-- Bảng báo cáo kết quả hoạt động kinh doanh --}}
-        <div class="card border-0 shadow-sm">
+        <div class="card">
             <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
                 <strong>Báo cáo kết quả hoạt động kinh doanh (Lãi / Lỗ)</strong>
                 <span class="small text-muted">
