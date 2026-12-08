@@ -68,7 +68,7 @@
                             Chọn sản phẩm, điền địa chỉ nhận hàng và thanh toán tiện lợi khi nhận hàng (COD) hoặc quét mã VietQR.
                             @if($storeInfo['address'] !== '')
                                 <span class="d-block mt-1 small">
-                                    <i class="bi bi-geo-alt-fill mr-1" aria-hidden="true"></i> Địa chỉ cửa hàng: {{ $storeInfo['address'] }}
+                                    <i class="bi bi-geo-alt-fill text-primary mr-1" aria-hidden="true"></i> Địa chỉ cửa hàng: {{ $storeInfo['address'] }}
                                 </span>
                             @endif
                         </p>
@@ -105,6 +105,26 @@
                         <a href="{{ route('shop.index') }}" class="btn btn-outline-secondary">Xóa lọc</a>
                     @endif
                 </form>
+
+                @if($categories->isNotEmpty())
+                    <nav class="nd-shop__cat-pills" aria-label="Chọn nhanh danh mục sản phẩm" data-testid="shop-category-pills">
+                        <a
+                            href="{{ route('shop.index', array_filter(['q' => $search !== '' ? $search : null])) }}"
+                            class="nd-shop__cat-pill {{ !$selectedCategoryId ? 'is-active' : '' }}"
+                        >
+                            <i class="bi bi-grid-fill" aria-hidden="true"></i>
+                            <span>Tất cả</span>
+                        </a>
+                        @foreach($categories as $cat)
+                            <a
+                                href="{{ route('shop.index', array_filter(['q' => $search !== '' ? $search : null, 'category_id' => $cat->id])) }}"
+                                class="nd-shop__cat-pill {{ (int) $selectedCategoryId === (int) $cat->id ? 'is-active' : '' }}"
+                            >
+                                {{ $cat->category_name }}
+                            </a>
+                        @endforeach
+                    </nav>
+                @endif
             </div>
         </section>
 
@@ -141,7 +161,7 @@
                             $saleUnits = $product->units;
                         @endphp
                         <article
-                            class="nd-shop__card"
+                            class="nd-shop__card nd-shop-card"
                             data-testid="shop-product-card"
                             data-shop-card
                             data-product-id="{{ $product->id }}"
@@ -244,13 +264,14 @@
         </main>
 
         <div class="nd-shop__sticky-bar" data-shop-sticky-bar hidden>
-            <div class="container d-flex align-items-center justify-content-between">
+            <div class="container d-flex align-items-center justify-content-between" style="gap: 0.75rem;">
                 <div>
                     <strong data-shop-cart-count>0</strong> sản phẩm •
                     <strong class="text-success" data-shop-cart-total>0 ₫</strong>
                 </div>
-                <button type="button" class="btn btn-primary btn-sm" data-shop-open-cart>
-                    Đặt hàng ngay <i class="bi bi-arrow-right ml-1" aria-hidden="true"></i>
+                <button type="button" class="btn btn-primary btn-sm nd-shop__sticky-cta" data-shop-open-cart>
+                    <span>Đặt hàng ngay</span>
+                    <i class="bi bi-arrow-right ml-1" aria-hidden="true"></i>
                 </button>
             </div>
         </div>
@@ -291,7 +312,7 @@
                 <form
                     action="{{ route('shop.orders.store') }}"
                     method="POST"
-                    class="mt-3"
+                    class="nd-shop__checkout-panel"
                     data-shop-checkout-form
                     data-testid="shop-checkout-form"
                 >
@@ -312,10 +333,12 @@
 
                     <div class="alert alert-danger d-none" role="alert" data-shop-form-error></div>
 
-                    <h3 class="h6 font-weight-bold mb-2">Thông tin nhận hàng</h3>
+                    <h3 class="h6 font-weight-bold mb-3">
+                        <i class="bi bi-geo-alt text-primary mr-1" aria-hidden="true"></i> Thông tin nhận hàng
+                    </h3>
 
                     <div class="form-group">
-                        <label for="shop_customer_name">Họ và tên người nhận <span class="text-danger">*</span></label>
+                        <label class="font-weight-bold" for="shop_customer_name">Họ và tên người nhận <span class="text-danger">*</span></label>
                         <input
                             type="text"
                             id="shop_customer_name"
@@ -328,7 +351,7 @@
                     </div>
 
                     <div class="form-group">
-                        <label for="shop_customer_phone">Số điện thoại <span class="text-danger">*</span></label>
+                        <label class="font-weight-bold" for="shop_customer_phone">Số điện thoại <span class="text-danger">*</span></label>
                         <input
                             type="tel"
                             id="shop_customer_phone"
@@ -343,7 +366,7 @@
                     <div class="form-row">
                         <div class="col-sm-6">
                             <div class="form-group">
-                                <label for="shop_province_code">Tỉnh / Thành phố <span class="text-danger">*</span></label>
+                                <label class="font-weight-bold" for="shop_province_code">Tỉnh / Thành phố <span class="text-danger">*</span></label>
                                 <select
                                     id="shop_province_code"
                                     name="province_code"
@@ -363,7 +386,7 @@
 
                         <div class="col-sm-6">
                             <div class="form-group">
-                                <label for="shop_ward_code">Xã / Phường <span class="text-danger">*</span></label>
+                                <label class="font-weight-bold" for="shop_ward_code">Xã / Phường <span class="text-danger">*</span></label>
                                 <select
                                     id="shop_ward_code"
                                     name="ward_code"
@@ -379,7 +402,7 @@
                     </div>
 
                     <div class="form-group">
-                        <label for="shop_address_detail">Số nhà, tên đường, thôn/xóm <span class="text-danger">*</span></label>
+                        <label class="font-weight-bold" for="shop_address_detail">Số nhà, tên đường, thôn/xóm <span class="text-danger">*</span></label>
                         <input
                             type="text"
                             id="shop_address_detail"
@@ -425,7 +448,7 @@
                     </div>
 
                     <div class="form-group">
-                        <label for="shop_note">Ghi chú giao hàng</label>
+                        <label class="font-weight-bold" for="shop_note">Ghi chú giao hàng</label>
                         <textarea
                             id="shop_note"
                             name="note"

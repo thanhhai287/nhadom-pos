@@ -2427,6 +2427,308 @@ a:hover {
     }
 }
 
+// ============================================================================
+// Modern Split-Card Auth Pages (/login, /password/reset) & Password Toggle (U6)
+// ============================================================================
+
+.nd-auth-body {
+    min-height: 100vh;
+    margin: 0;
+    padding: 1.5rem 1rem;
+    background:
+        radial-gradient(circle at 12% 15%, rgba(14, 135, 63, 0.08), transparent 40%),
+        radial-gradient(circle at 88% 85%, rgba(14, 135, 63, 0.06), transparent 42%),
+        var(--nd-bg-body, #edf2ef);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.nd-auth-shell {
+    width: 100%;
+    max-width: 940px;
+    margin: 0 auto;
+}
+
+.nd-auth-shell--compact {
+    max-width: 520px;
+}
+
+.nd-auth-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1.02fr) minmax(0, 1fr);
+    background-color: #ffffff;
+    border: 1.5px solid var(--nd-border-frame);
+    border-radius: 16px;
+    box-shadow: var(--nd-shadow-lg);
+    overflow: hidden;
+}
+
+.nd-auth-card--single {
+    grid-template-columns: 1fr;
+}
+
+.nd-auth-brand {
+    background: linear-gradient(150deg, #0e873f 0%, #085527 100%);
+    color: #ffffff;
+    padding: 2.35rem 2.15rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 1.75rem;
+    border-right: 1.5px solid rgba(255, 255, 255, 0.14);
+}
+
+.nd-auth-brand__badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.65rem;
+}
+
+.nd-auth-brand__logo-box {
+    width: 44px;
+    height: 44px;
+    flex: 0 0 44px;
+    border-radius: 12px;
+    background-color: #ffffff;
+    border: 1.5px solid rgba(255, 255, 255, 0.9);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 6px;
+}
+
+.nd-auth-brand__logo-box img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+.nd-auth-brand__name {
+    font-size: 1.35rem;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    color: #ffffff;
+    line-height: 1.2;
+}
+
+.nd-auth-brand__headline {
+    margin: 1.15rem 0 0.5rem;
+    font-size: 1.42rem;
+    font-weight: 700;
+    line-height: 1.35;
+    color: #ffffff;
+}
+
+.nd-auth-brand__desc {
+    margin: 0;
+    font-size: 0.92rem;
+    line-height: 1.55;
+    color: #ecfdf3;
+}
+
+.nd-auth-highlights {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.nd-auth-highlights__item {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    padding: 0.62rem 0.8rem;
+    border-radius: 11px;
+    background-color: rgba(255, 255, 255, 0.11);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    color: #ffffff;
+    font-size: 0.89rem;
+    font-weight: 500;
+    line-height: 1.35;
+}
+
+.nd-auth-highlights__icon {
+    width: 30px;
+    height: 30px;
+    flex: 0 0 30px;
+    border-radius: 8px;
+    background-color: rgba(255, 255, 255, 0.18);
+    color: #ffffff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.98rem;
+}
+
+.nd-auth-form-pane {
+    background-color: #ffffff;
+    padding: 2.35rem 2.25rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+}
+
+.nd-auth-mobile-logo {
+    display: none;
+    align-items: center;
+    gap: 0.6rem;
+    margin-bottom: 1.15rem;
+    padding-bottom: 0.9rem;
+    border-bottom: 1px solid var(--nd-border-subtle);
+}
+
+.nd-auth-title {
+    margin: 0 0 0.3rem;
+    font-size: 1.5rem;
+    font-weight: 800;
+    color: var(--nd-neutral-900);
+    line-height: 1.25;
+}
+
+.nd-auth-subtitle {
+    margin: 0 0 1.45rem;
+    font-size: 0.92rem;
+    color: var(--nd-neutral-500);
+}
+
+.nd-auth-field {
+    margin-bottom: 1.1rem;
+}
+
+.nd-auth-label-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-bottom: 0.4rem;
+}
+
+.nd-auth-label {
+    display: block;
+    margin-bottom: 0.4rem;
+    font-size: 0.88rem;
+    font-weight: 700;
+    color: var(--nd-neutral-800);
+}
+
+.nd-auth-forgot-link {
+    font-size: 0.84rem;
+    font-weight: 600;
+    color: var(--nd-primary-hover);
+    text-decoration: none;
+}
+
+.nd-auth-forgot-link:hover {
+    color: var(--nd-primary-active);
+    text-decoration: underline;
+}
+
+.nd-auth-input-wrap,
+.nd-password-field {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.nd-auth-input-icon {
+    position: absolute;
+    left: 0.85rem;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--nd-neutral-500);
+    font-size: 1.05rem;
+    pointer-events: none;
+    z-index: 2;
+}
+
+.form-control.nd-auth-input {
+    min-height: 46px;
+    height: 46px;
+    padding-left: 2.55rem;
+    padding-right: 0.85rem;
+    border: 1.5px solid var(--nd-border-interactive);
+    border-radius: 10px;
+    font-size: 0.95rem;
+    background-image: none;
+}
+
+.form-control.nd-auth-input--password {
+    padding-right: 3.05rem;
+}
+
+.nd-password-toggle {
+    position: absolute;
+    right: 2px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--nd-neutral-600);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.08rem;
+    cursor: pointer;
+    z-index: 2;
+    transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.nd-password-toggle:hover {
+    background-color: #f1f6f3;
+    color: var(--nd-primary);
+}
+
+.nd-password-toggle:focus {
+    outline: none;
+    background-color: #e7f6ec;
+    color: var(--nd-primary-active);
+    box-shadow: var(--nd-focus-ring);
+}
+
+.btn.nd-auth-submit {
+    width: 100%;
+    min-height: 48px;
+    border-radius: 10px;
+    font-size: 0.98rem;
+    font-weight: 700;
+    margin-top: 0.35rem;
+}
+
+@media (max-width: 767.98px) {
+    .nd-auth-body {
+        padding: 1rem 0.75rem;
+    }
+
+    .nd-auth-card {
+        grid-template-columns: 1fr;
+    }
+
+    .nd-auth-brand {
+        padding: 1.35rem 1.25rem;
+        gap: 1rem;
+        border-right: 0;
+        border-bottom: 1.5px solid rgba(255, 255, 255, 0.18);
+    }
+
+    .nd-auth-brand__headline {
+        margin-top: 0.65rem;
+        font-size: 1.15rem;
+    }
+
+    .nd-auth-form-pane {
+        padding: 1.5rem 1.25rem;
+    }
+}
+
 // 360px Mobile Responsive Layout Guarantees
 .c-wrapper,
 .c-body,

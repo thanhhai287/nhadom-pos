@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 const ROOT_DIR = path.resolve(__dirname, '../../..');
 const TOKENS_PATH = path.join(ROOT_DIR, 'resources/sass/_tokens.scss');
 const POS_SCSS_PATH = path.join(ROOT_DIR, 'resources/js/pos/pos.scss');
+const STOREFRONT_SCSS_PATH = path.join(ROOT_DIR, 'resources/sass/_storefront.scss');
 
 /**
  * Parse SCSS variables ($nd-*: value;) and :root CSS Custom Properties (--nd-*: #{$var} | value;)
@@ -124,11 +125,17 @@ describe('Nha Dom POS Design Tokens & WCAG 2.1 AA Contrast (T33)', () => {
         }
     });
 
-    it('shares --nd-* CSS Custom Properties directly with POS screen styles', () => {
+    it('shares --nd-* CSS Custom Properties directly with POS screen and /shop storefront styles', () => {
+        const storefrontScssContent = fs.readFileSync(STOREFRONT_SCSS_PATH, 'utf8');
         expect(posScssContent).toContain('var(--nd-primary');
         expect(posScssContent).toContain('var(--nd-control-height');
         expect(posScssContent).toContain('var(--nd-font-sans)');
         expect(posScssContent).toContain('var(--nd-radius-md');
+
+        expect(storefrontScssContent).toContain('var(--nd-border-frame');
+        expect(storefrontScssContent).toContain('var(--nd-shadow-card)');
+        expect(storefrontScssContent).toContain('var(--nd-shadow-card-hover)');
+        expect(storefrontScssContent).toContain('var(--nd-shadow-btn-primary)');
     });
 
     it('meets WCAG 2.1 AA contrast ratios (>= 4.5:1 normal text, >= 3.0:1 UI components) for all semantic pairs', () => {

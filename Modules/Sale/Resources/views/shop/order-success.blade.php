@@ -31,20 +31,20 @@
         <main class="container py-4">
             <div class="row justify-content-center">
                 <div class="col-lg-8">
-                    <div class="card shadow-sm border-0 mb-3" data-testid="shop-order-success-card">
+                    <div class="card nd-shop-order-card nd-shop-order-card--hero mb-3" data-testid="shop-order-success-card">
                         <div class="card-body p-4 text-center">
                             <div class="text-success mb-2" style="font-size: 3rem;" aria-hidden="true">
                                 <i class="bi bi-check-circle-fill"></i>
                             </div>
                             <h1 class="h4 font-weight-bold text-dark">Cảm ơn Quý khách đã đặt hàng!</h1>
-                            <p class="text-muted mb-2">
+                            <p class="text-muted mb-3">
                                 Đơn hàng của Quý khách đã được tiếp nhận. Cửa hàng sẽ liên hệ xác nhận trong thời gian sớm nhất.
                             </p>
                             <div class="d-inline-flex flex-wrap align-items-center justify-content-center" style="gap: 8px;">
-                                <span class="badge badge-light border px-3 py-2" style="font-size: 0.95rem;">
+                                <span class="nd-status-badge nd-status-badge--secondary" style="font-size: 0.92rem;">
                                     Mã đơn: <strong>{{ $sale->reference }}</strong>
                                 </span>
-                                <span class="badge badge-{{ $sale->status_badge_class }} px-3 py-2" style="font-size: 0.95rem;">
+                                <span class="badge badge-{{ $sale->status_badge_class }} px-3 py-2" style="font-size: 0.92rem; border-radius: 999px;">
                                     Trạng thái: {{ $sale->status_label_vi }}
                                 </span>
                             </div>
@@ -58,57 +58,62 @@
                     @endif
 
                     @if($isVietQr)
-                        <div class="card shadow-sm border-success mb-3" data-testid="shop-order-vietqr">
-                            <div class="card-header bg-success text-white font-weight-bold">
-                                <i class="bi bi-qr-code-scan mr-1" aria-hidden="true"></i>
-                                Thông tin chuyển khoản VietQR
+                        <div class="card nd-shop-order-card nd-shop-order-card--vietqr mb-3" data-testid="shop-order-vietqr">
+                            <div class="card-header d-flex align-items-center justify-content-between">
+                                <span class="font-weight-bold">
+                                    <i class="bi bi-qr-code-scan text-primary mr-1" aria-hidden="true"></i>
+                                    Thông tin chuyển khoản VietQR
+                                </span>
+                                <span class="nd-status-badge nd-status-badge--primary">Quét mã tự điền số tiền</span>
                             </div>
                             <div class="card-body">
                                 <div class="row align-items-center">
                                     @if($vietQrUrl)
                                         <div class="col-md-5 text-center mb-3 mb-md-0">
-                                            <img
-                                                src="{{ $vietQrUrl }}"
-                                                alt="Mã VietQR thanh toán đơn {{ $sale->reference }}"
-                                                class="img-fluid border rounded p-2 bg-white"
-                                                style="max-width: 220px;"
-                                                data-testid="shop-order-vietqr-img"
-                                            >
+                                            <div class="nd-shop-vietqr-frame">
+                                                <img
+                                                    src="{{ $vietQrUrl }}"
+                                                    alt="Mã VietQR thanh toán đơn {{ $sale->reference }}"
+                                                    class="img-fluid"
+                                                    style="max-width: 210px;"
+                                                    data-testid="shop-order-vietqr-img"
+                                                >
+                                            </div>
                                         </div>
                                     @endif
                                     <div class="{{ $vietQrUrl ? 'col-md-7' : 'col-12' }}">
                                         <p class="small text-muted mb-2">
                                             Quét mã VietQR bằng ứng dụng ngân hàng để tự động điền đúng số tiền và nội dung chuyển khoản:
                                         </p>
-                                        <table class="table table-sm table-borderless mb-0">
+                                        <table class="table table-sm table-borderless nd-shop-transfer-table mb-0">
                                             <tbody>
                                                 @if($storeInfo['bank_short_name'] !== '' || $storeInfo['bank_bin'] !== '')
                                                     <tr>
-                                                        <td class="text-muted pl-0">Ngân hàng:</td>
-                                                        <td class="font-weight-bold text-right pr-0">
+                                                        <td class="text-muted">Ngân hàng:</td>
+                                                        <td class="font-weight-bold text-right">
                                                             {{ $storeInfo['bank_short_name'] ?: $storeInfo['bank_bin'] }}
                                                         </td>
                                                     </tr>
                                                 @endif
                                                 @if($storeInfo['bank_account_no'] !== '')
                                                     <tr>
-                                                        <td class="text-muted pl-0">Số tài khoản:</td>
-                                                        <td class="font-weight-bold text-right pr-0">{{ $storeInfo['bank_account_no'] }}</td>
+                                                        <td class="text-muted">Số tài khoản:</td>
+                                                        <td class="font-weight-bold text-right">{{ $storeInfo['bank_account_no'] }}</td>
                                                     </tr>
                                                 @endif
                                                 @if($storeInfo['bank_account_name'] !== '')
                                                     <tr>
-                                                        <td class="text-muted pl-0">Chủ tài khoản:</td>
-                                                        <td class="font-weight-bold text-right pr-0">{{ $storeInfo['bank_account_name'] }}</td>
+                                                        <td class="text-muted">Chủ tài khoản:</td>
+                                                        <td class="font-weight-bold text-right">{{ $storeInfo['bank_account_name'] }}</td>
                                                     </tr>
                                                 @endif
                                                 <tr>
-                                                    <td class="text-muted pl-0">Số tiền chuyển:</td>
-                                                    <td class="font-weight-bold text-success text-right pr-0">{{ format_currency($transferAmountVnd) }}</td>
+                                                    <td class="text-muted">Số tiền chuyển:</td>
+                                                    <td class="font-weight-bold text-success text-right">{{ format_currency($transferAmountVnd) }}</td>
                                                 </tr>
                                                 <tr>
-                                                    <td class="text-muted pl-0">Nội dung CK:</td>
-                                                    <td class="font-weight-bold text-right pr-0"><code>{{ $transferMemo }}</code></td>
+                                                    <td class="text-muted">Nội dung CK:</td>
+                                                    <td class="font-weight-bold text-right"><code>{{ $transferMemo }}</code></td>
                                                 </tr>
                                             </tbody>
                                         </table>
@@ -118,7 +123,7 @@
                         </div>
                     @endif
 
-                    <div class="card shadow-sm border-0 mb-3">
+                    <div class="card nd-shop-order-card mb-3">
                         <div class="card-header font-weight-bold">
                             <i class="bi bi-geo-alt text-primary mr-1" aria-hidden="true"></i> Thông tin người nhận
                         </div>
@@ -126,11 +131,11 @@
                             <div class="mb-1"><strong>Người nhận:</strong> {{ $sale->shipping_receiver_name }}</div>
                             <div class="mb-1"><strong>Số điện thoại:</strong> {{ $sale->shipping_receiver_phone }}</div>
                             <div class="mb-1"><strong>Địa chỉ giao hàng:</strong> {{ $sale->formatted_shipping_address }}</div>
-                            <div class="mb-1"><strong>Thanh toán:</strong> {{ format_payment_method_vi($sale->payment_method) }}</div>
+                            <div class="mb-0"><strong>Thanh toán:</strong> {{ format_payment_method_vi($sale->payment_method) }}</div>
                         </div>
                     </div>
 
-                    <div class="card shadow-sm border-0 mb-4">
+                    <div class="card nd-shop-order-card mb-4">
                         <div class="card-header font-weight-bold">
                             <i class="bi bi-box-seam text-primary mr-1" aria-hidden="true"></i> Sản phẩm đã đặt
                         </div>

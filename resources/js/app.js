@@ -5,6 +5,7 @@ import CustomerDisplayApp from './pos/CustomerDisplayApp.vue';
 import PosApp from './pos/PosApp.vue';
 import { initCommandPalette } from './admin/commandPalette.js';
 import { initDatePresets } from './admin/datePresets.js';
+import { initPasswordToggles } from './admin/passwordToggle.js';
 import { initSettingsTabs } from './admin/settingsTabs.js';
 import {
     formatVndInputDigits,
@@ -33,6 +34,7 @@ if (typeof document !== 'undefined') {
             initCommandPalette(document);
             initDatePresets(document);
             initSettingsTabs(document);
+            initPasswordToggles(document);
         });
     } else {
         initMoneyInputs(document);
@@ -41,6 +43,7 @@ if (typeof document !== 'undefined') {
         initCommandPalette(document);
         initDatePresets(document);
         initSettingsTabs(document);
+        initPasswordToggles(document);
     }
 }
 
