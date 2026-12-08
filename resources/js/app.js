@@ -3,6 +3,7 @@ import '@coreui/coreui/dist/js/coreui.bundle.min.js';
 import { createApp } from 'vue';
 import CustomerDisplayApp from './pos/CustomerDisplayApp.vue';
 import PosApp from './pos/PosApp.vue';
+import { initCommandPalette } from './admin/commandPalette.js';
 import {
     formatVndInputDigits,
     initMoneyInputs,
@@ -27,11 +28,13 @@ if (typeof document !== 'undefined') {
             initMoneyInputs(document);
             initShopStorefront(document);
             installPosLogoutCleanup(document);
+            initCommandPalette(document);
         });
     } else {
         initMoneyInputs(document);
         initShopStorefront(document);
         installPosLogoutCleanup(document);
+        initCommandPalette(document);
     }
 }
 

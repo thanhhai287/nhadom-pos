@@ -106,12 +106,15 @@ $nd-space-16: 16px;
 $nd-space-24: 24px;
 $nd-space-32: 32px;
 
-// 5. Touch & Form Control Minimum Height
+// 5. Touch, Form Control & App Shell Dimensions
 $nd-control-height: 44px;
+$nd-header-height: 60px;
 
 // ============================================================================
 // CoreUI 3 / Bootstrap 4 Variable Overrides (must be loaded before CoreUI)
 // ============================================================================
+$header-height: $nd-header-height;
+$sidebar-brand-height: $nd-header-height;
 $white: $nd-white;
 $gray-100: $nd-neutral-100;
 $gray-200: $nd-neutral-200;
@@ -311,6 +314,7 @@ $card-border-color: $nd-border-frame;
     --nd-space-xl: #{$nd-space-24};
     --nd-space-2xl: #{$nd-space-32};
 
-    // Minimum interactive touch control height
+    // Minimum interactive touch control height & header height
     --nd-control-height: #{$nd-control-height};
+    --nd-header-height: #{$nd-header-height};
 }

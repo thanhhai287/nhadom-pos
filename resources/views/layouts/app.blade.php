@@ -17,11 +17,11 @@
 </head>
 
 <body class="c-app">
-    @canany(['access_user_management', 'access_activity_log', 'access_customers', 'access_suppliers', 'access_products'])
+    @auth
         @include('layouts.sidebar')
-    @endcanany
+    @endauth
     <div class="c-wrapper">
-        <header class="c-header c-header-light c-header-fixed" style="@if(auth()->user()->name == 'thungan') background-color: #0e873f; @endif">
+        <header class="c-header c-header-light c-header-fixed nd-header">
             @include('layouts.header')
         </header>
         <div class="c-body">

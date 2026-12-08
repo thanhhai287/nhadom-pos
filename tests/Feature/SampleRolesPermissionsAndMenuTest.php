@@ -253,16 +253,43 @@ class SampleRolesPermissionsAndMenuTest extends TestCase
         $this->actingAs($managerUser)->get(route('activity-logs.index'))->assertOk();
         $this->actingAs($managerUser)->get(route('roles.index'))->assertForbidden();
 
-        // 3. Thu ngân sidebar menu hides Hàng hóa, Kho, Sổ quỹ, Báo cáo, Cài đặt
-        $cashierUser = User::factory()->create(['is_active' => 1]);
+        // 3. Thu ngân sidebar menu renders white-emerald shell & hides Hàng hóa, Kho, Sổ quỹ, Báo cáo, Cài đặt
+        $cashierUser = User::factory()->create(['name' => 'Lê Thu Ngân', 'is_active' => 1]);
         $cashierUser->assignRole(SampleRolesSeeder::ROLE_CASHIER);
 
         $cashierHome = $this->actingAs($cashierUser)->get(route('home'));
         $cashierHome->assertOk()
+            ->assertSee('c-sidebar-light', false)
+            ->assertSee('nd-sidebar', false)
+            ->assertSee('images/logo-dark.png', false)
+            ->assertSee('data-command-palette-trigger', false)
+            ->assertSee('Tìm nhanh chức năng...')
+            ->assertSee('data-testid="header-pos-cta"', false)
+            ->assertSee('Bán hàng POS')
+            ->assertSee('data-testid="header-quick-create-toggle"', false)
+            ->assertSee('data-testid="header-user-avatar-initial"', false)
+            ->assertSee('>L</span>', false)
+            ->assertSee('data-testid="header-user-role">Thu ngân</span>', false)
+            ->assertDontSee('gravatar.com', false)
+            ->assertDontSee('src=""', false)
             ->assertSee('Bán hàng')
             ->assertSee('Khách hàng')
             ->assertDontSee('Báo cáo lãi lỗ')
             ->assertDontSee('Sổ quỹ')
             ->assertDontSee('Cài đặt hệ thống');
+
+        // 4. Thủ kho also sees the white-emerald sidebar, role badge, and only authorized Quick Create actions (no POS button)
+        $warehouseUser = User::factory()->create(['name' => 'Phạm Thủ Kho', 'is_active' => 1]);
+        $warehouseUser->assignRole(SampleRolesSeeder::ROLE_WAREHOUSE);
+
+        $warehouseHome = $this->actingAs($warehouseUser)->get(route('home'));
+        $warehouseHome->assertOk()
+            ->assertSee('c-sidebar-light', false)
+            ->assertSee('nd-sidebar', false)
+            ->assertSee('data-command-palette-trigger', false)
+            ->assertSee('data-testid="header-user-role">Thủ kho</span>', false)
+            ->assertSee('data-testid="header-quick-create-toggle"', false)
+            ->assertSee('Lập phiếu kiểm kho')
+            ->assertDontSee('data-testid="header-pos-cta"', false);
     }
 }

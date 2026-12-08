@@ -1,18 +1,21 @@
-<div class="c-sidebar c-sidebar-dark c-sidebar-fixed" id="sidebar">
-    <div class="c-sidebar-brand d-md-down-none">
-        <a href="{{ route('home') }}">
-            <img class="c-sidebar-brand-full" src="{{ asset('images/logo.png') }}" alt="Site Logo" width="110">
-            <img class="c-sidebar-brand-minimized" src="{{ asset('images/logo.png') }}" alt="Site Logo" width="40">
+<div class="c-sidebar c-sidebar-light c-sidebar-fixed c-sidebar-lg-show nd-sidebar" id="sidebar" data-testid="app-sidebar">
+    <div class="c-sidebar-brand nd-sidebar__brand d-md-down-none">
+        <a href="{{ route('home') }}" class="nd-sidebar__brand-link" aria-label="Về trang chủ Nha Dom POS">
+            <img class="c-sidebar-brand-full nd-sidebar__logo-full" src="{{ asset('images/logo-dark.png') }}" alt="Logo Nha Dom POS" width="112">
+            <span class="c-sidebar-brand-minimized nd-sidebar__logo-mini" aria-hidden="true">
+                <img src="{{ asset('images/favicon.png') }}" alt="Logo Nha Dom POS" width="26" height="26">
+            </span>
         </a>
     </div>
-    <ul class="c-sidebar-nav">
+    <ul class="c-sidebar-nav nd-sidebar__nav">
         @include('layouts.menu')
-        <div class="ps__rail-x" style="left: 0px; bottom: 0px;">
-            <div class="ps__thumb-x" tabindex="0" style="left: 0px; width: 0px;"></div>
-        </div>
-        <div class="ps__rail-y" style="top: 0px; height: 692px; right: 0px;">
-            <div class="ps__thumb-y" tabindex="0" style="top: 0px; height: 369px;"></div>
-        </div>
     </ul>
-    <button class="c-sidebar-minimizer c-class-toggler" type="button" data-target="_parent" data-class="c-sidebar-minimized"></button>
+    <button
+        class="c-sidebar-minimizer c-class-toggler nd-sidebar__minimizer"
+        type="button"
+        data-target="_parent"
+        data-class="c-sidebar-minimized"
+        aria-label="Thu gọn hoặc mở rộng thanh menu"
+        title="Thu gọn hoặc mở rộng thanh menu"
+    ></button>
 </div>
