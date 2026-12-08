@@ -479,6 +479,7 @@ import {
 } from './composables/useProductSearch';
 import { playBeep, vibrateSuccess } from './composables/useSound';
 import { makePaymentRefFromUuid } from './composables/useVietQr';
+import { formatStockQuantity } from './stockFormat';
 import {
     buildCustomerDisplaySnapshot,
     createPosCustomerDisplayBroadcaster,
@@ -1709,6 +1710,7 @@ async function submitSale() {
                 const ratio = Math.max(1, Number.parseInt(sold.unit_ratio, 10) || 1);
                 const baseSold = sold.quantity * ratio;
                 found.quantity -= baseSold;
+                found.formatted_stock = formatStockQuantity(found.quantity, found.units, found.unit);
 
                 if (sold.variant_id && Array.isArray(found.variants)) {
                     const foundVariant = found.variants.find((v) => Number(v.id) === Number(sold.variant_id));
@@ -1724,6 +1726,7 @@ async function submitSale() {
             if (foundGift && typeof foundGift.quantity === 'number') {
                 const giftQty = Math.max(1, Number.parseInt(gift.quantity, 10) || 1);
                 foundGift.quantity -= giftQty;
+                foundGift.formatted_stock = formatStockQuantity(foundGift.quantity, foundGift.units, foundGift.unit);
                 if (gift.variant_id && Array.isArray(foundGift.variants)) {
                     const foundGiftVariant = foundGift.variants.find((v) => Number(v.id) === Number(gift.variant_id));
                     if (foundGiftVariant && typeof foundGiftVariant.quantity === 'number') {
