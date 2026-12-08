@@ -9,9 +9,14 @@
             </a>
         @endcan
         @can('send_quotation_mails')
-            <a href="{{ route('quotation.email', $data) }}" class="dropdown-item">
+            <button type="button" class="dropdown-item" onclick="
+                event.preventDefault();
+                document.getElementById('send-email{{ $data->id }}').submit();">
                 <i class="bi bi-cursor text-warning"></i> Gửi qua Email
-            </a>
+            </button>
+            <form id="send-email{{ $data->id }}" class="d-none" action="{{ route('quotation.email', $data) }}" method="POST">
+                @csrf
+            </form>
         @endcan
         @can('show_quotations')
             <a href="{{ route('quotations.show', $data->id) }}" class="dropdown-item">

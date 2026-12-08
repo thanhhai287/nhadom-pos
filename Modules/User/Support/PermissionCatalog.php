@@ -34,6 +34,7 @@ class PermissionCatalog
                     'manage_cash_shifts' => 'Mở / kết ca bán hàng của mình',
                     'view_all_cash_shifts' => 'Xem toàn bộ ca bán hàng',
                     'access_sales' => 'Xem danh sách đơn bán hàng',
+                    'view_all_sales' => 'Xem đơn bán hàng của mọi nhân viên',
                     'create_sales' => 'Tạo đơn bán hàng',
                     'show_sales' => 'Xem chi tiết đơn bán hàng',
                     'edit_sales' => 'Chỉnh sửa đơn bán hàng',

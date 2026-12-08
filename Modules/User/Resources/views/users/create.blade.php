@@ -61,7 +61,7 @@
                                 <label for="role">Vai trò <span class="text-danger">*</span></label>
                                 <select class="form-control" name="role" id="role" required>
                                     <option value="" selected disabled>-- Chọn vai trò --</option>
-                                    @foreach(\Spatie\Permission\Models\Role::where('name', '!=', 'Super Admin')->get() as $role)
+                                    @foreach(\Spatie\Permission\Models\Role::query()->when(!auth()->user()?->hasRole('Super Admin'), fn ($q) => $q->where('name', '!=', 'Super Admin'))->get() as $role)
                                         <option value="{{ $role->name }}">{{ $role->name }}</option>
                                     @endforeach
                                 </select>

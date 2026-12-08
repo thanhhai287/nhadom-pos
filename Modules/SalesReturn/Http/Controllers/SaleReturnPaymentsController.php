@@ -7,6 +7,7 @@ use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
 use Modules\SalesReturn\Entities\SaleReturn;
 use Modules\SalesReturn\Entities\SaleReturnPayment;
 
@@ -37,39 +38,44 @@ class SaleReturnPaymentsController extends Controller
         $request->validate([
             'date' => 'required|date',
             'reference' => 'required|string|max:255',
-            'amount' => 'required|numeric',
+            'amount' => 'required|numeric|min:1',
             'note' => 'nullable|string|max:1000',
-            'sale_return_id' => 'required',
+            'sale_return_id' => 'required|integer|exists:sale_returns,id',
             'payment_method' => 'required|string|max:255'
         ]);
 
         DB::transaction(function () use ($request) {
+            /** @var SaleReturn $sale_return */
+            $sale_return = SaleReturn::query()->whereKey((int) $request->sale_return_id)->lockForUpdate()->firstOrFail();
+
+            if ($sale_return->sale_id !== null) {
+                throw ValidationException::withMessages([
+                    'amount' => ['Phiếu trả hàng theo hóa đơn đã được hệ thống tự tính và hoàn tiền, không thể thêm/sửa/xóa khoản hoàn thủ công.'],
+                ]);
+            }
+
+            $amountVnd = (int) round((float) $request->amount);
+            $dueVnd = (int) round($sale_return->due_amount);
+            if ($amountVnd > $dueVnd) {
+                throw ValidationException::withMessages([
+                    'amount' => [sprintf(
+                        'Số tiền hoàn (%s ₫) vượt quá số còn phải hoàn của phiếu trả (%s ₫).',
+                        number_format($amountVnd, 0, ',', '.'),
+                        number_format(max(0, $dueVnd), 0, ',', '.')
+                    )],
+                ]);
+            }
+
             SaleReturnPayment::create([
                 'date' => $request->date,
                 'reference' => $request->reference,
-                'amount' => $request->amount,
+                'amount' => $amountVnd,
                 'note' => $request->note,
-                'sale_return_id' => $request->sale_return_id,
+                'sale_return_id' => $sale_return->id,
                 'payment_method' => $request->payment_method
             ]);
 
-            $sale_return = SaleReturn::findOrFail($request->sale_return_id);
-
-            $due_amount = $sale_return->due_amount - $request->amount;
-
-            if ($due_amount == $sale_return->total_amount) {
-                $payment_status = 'Unpaid';
-            } elseif ($due_amount > 0) {
-                $payment_status = 'Partial';
-            } else {
-                $payment_status = 'Paid';
-            }
-
-            $sale_return->update([
-                'paid_amount' => ($sale_return->paid_amount + $request->amount) * 100,
-                'due_amount' => $due_amount * 100,
-                'payment_status' => $payment_status
-            ]);
+            $this->syncReturnPaymentTotals($sale_return);
         });
 
         toast('Đã ghi nhận hoàn tiền trả hàng bán!', 'success');
@@ -93,39 +99,42 @@ class SaleReturnPaymentsController extends Controller
         $request->validate([
             'date' => 'required|date',
             'reference' => 'required|string|max:255',
-            'amount' => 'required|numeric',
+            'amount' => 'required|numeric|min:1',
             'note' => 'nullable|string|max:1000',
-            'sale_return_id' => 'required',
             'payment_method' => 'required|string|max:255'
         ]);
 
         DB::transaction(function () use ($request, $saleReturnPayment) {
-            $sale_return = $saleReturnPayment->saleReturn;
+            /** @var SaleReturn $sale_return */
+            $sale_return = SaleReturn::query()->whereKey($saleReturnPayment->sale_return_id)->lockForUpdate()->firstOrFail();
 
-            $due_amount = ($sale_return->due_amount + $saleReturnPayment->amount) - $request->amount;
-
-            if ($due_amount == $sale_return->total_amount) {
-                $payment_status = 'Unpaid';
-            } elseif ($due_amount > 0) {
-                $payment_status = 'Partial';
-            } else {
-                $payment_status = 'Paid';
+            if ($sale_return->sale_id !== null) {
+                throw ValidationException::withMessages([
+                    'amount' => ['Phiếu trả hàng theo hóa đơn đã được hệ thống tự tính và hoàn tiền, không thể thêm/sửa/xóa khoản hoàn thủ công.'],
+                ]);
             }
 
-            $sale_return->update([
-                'paid_amount' => (($sale_return->paid_amount - $saleReturnPayment->amount) + $request->amount) * 100,
-                'due_amount' => $due_amount * 100,
-                'payment_status' => $payment_status
-            ]);
+            $amountVnd = (int) round((float) $request->amount);
+            $maxVnd = (int) round($sale_return->due_amount) + (int) round($saleReturnPayment->amount);
+            if ($amountVnd > $maxVnd) {
+                throw ValidationException::withMessages([
+                    'amount' => [sprintf(
+                        'Số tiền hoàn (%s ₫) vượt quá số còn phải hoàn của phiếu trả (%s ₫).',
+                        number_format($amountVnd, 0, ',', '.'),
+                        number_format(max(0, $maxVnd), 0, ',', '.')
+                    )],
+                ]);
+            }
 
             $saleReturnPayment->update([
                 'date' => $request->date,
                 'reference' => $request->reference,
-                'amount' => $request->amount,
+                'amount' => $amountVnd,
                 'note' => $request->note,
-                'sale_return_id' => $request->sale_return_id,
                 'payment_method' => $request->payment_method
             ]);
+
+            $this->syncReturnPaymentTotals($sale_return);
         });
 
         toast('Đã cập nhật hoàn tiền trả hàng bán!', 'info');
@@ -137,10 +146,55 @@ class SaleReturnPaymentsController extends Controller
     public function destroy(SaleReturnPayment $saleReturnPayment) {
         abort_if(Gate::denies('access_sale_return_payments'), 403);
 
-        $saleReturnPayment->delete();
+        DB::transaction(function () use ($saleReturnPayment) {
+            /** @var SaleReturn|null $sale_return */
+            $sale_return = SaleReturn::query()->whereKey($saleReturnPayment->sale_return_id)->lockForUpdate()->first();
+
+            if ($sale_return !== null && $sale_return->sale_id !== null) {
+                throw ValidationException::withMessages([
+                    'amount' => ['Phiếu trả hàng theo hóa đơn đã được hệ thống tự tính và hoàn tiền, không thể thêm/sửa/xóa khoản hoàn thủ công.'],
+                ]);
+            }
+
+            $saleReturnPayment->delete();
+
+            if ($sale_return !== null) {
+                $this->syncReturnPaymentTotals($sale_return);
+            }
+        });
 
         toast('Đã xóa khoản hoàn tiền trả hàng bán!', 'warning');
 
         return redirect()->route('sale-returns.index');
+    }
+    /**
+     * Recompute paid/due/payment_status of a legacy (non invoice-linked) sale return from its payments.
+     * Invoice-linked returns are settled only by SaleReturnService and are rejected before reaching here.
+     */
+    private function syncReturnPaymentTotals(SaleReturn $saleReturn): void
+    {
+        $totalCents = (int) $saleReturn->getRawOriginal('total_amount');
+        $paymentsCents = (int) SaleReturnPayment::query()
+            ->where('sale_return_id', $saleReturn->id)
+            ->sum('amount');
+        $nonCashSettledCents = (int) ($saleReturn->getRawOriginal('due_reduction_amount') ?? 0)
+            + (int) ($saleReturn->getRawOriginal('points_restored_amount') ?? 0);
+
+        $paidCents = $paymentsCents + $nonCashSettledCents;
+        $dueCents = max(0, $totalCents - $paidCents);
+
+        if ($dueCents <= 0) {
+            $paymentStatus = 'Paid';
+        } elseif ($paidCents > 0) {
+            $paymentStatus = 'Partial';
+        } else {
+            $paymentStatus = 'Unpaid';
+        }
+
+        $saleReturn->update([
+            'paid_amount' => $paidCents,
+            'due_amount' => $dueCents,
+            'payment_status' => $paymentStatus,
+        ]);
     }
 }

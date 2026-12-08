@@ -340,7 +340,7 @@ class GhnShippingAdapter implements ShippingProvider
 
             $data = is_array($json['data'] ?? null) ? $json['data'] : [];
             $rawStatus = (string) ($data['status'] ?? $shipment->status);
-            $mappedStatus = self::mapStatus($rawStatus);
+            $mappedStatus = self::mapStatusOrNull($rawStatus) ?? (string) $shipment->status;
             $feeVnd = isset($data['total_fee']) ? (int) round((float) $data['total_fee']) : null;
 
             return ShipmentProviderResult::ok(
@@ -417,7 +417,7 @@ class GhnShippingAdapter implements ShippingProvider
         return new IncomingShipmentWebhook(
             provider: Shipment::PROVIDER_GHN,
             trackingCode: $trackingCode,
-            status: self::mapStatus($rawStatus),
+            status: self::mapStatusOrNull($rawStatus) ?? '',
             providerStatus: $rawStatus,
             shippingFeeVnd: $feeVnd,
             codAmountVnd: $codVnd,
@@ -481,6 +481,15 @@ class GhnShippingAdapter implements ShippingProvider
 
     public static function mapStatus(string $rawStatus): string
     {
+        return self::mapStatusOrNull($rawStatus) ?? Shipment::STATUS_READY_TO_PICK;
+    }
+
+    /**
+     * Strict mapping: returns null for a status this integration does not know, so callers can ignore it
+     * instead of silently moving the shipment back to "ready_to_pick".
+     */
+    public static function mapStatusOrNull(string $rawStatus): ?string
+    {
         $normalized = strtolower(trim($rawStatus));
 
         return match ($normalized) {
@@ -492,7 +501,7 @@ class GhnShippingAdapter implements ShippingProvider
             'waiting_to_return', 'return', 'return_transporting', 'return_sorting', 'returning', 'return_fail' => Shipment::STATUS_RETURN,
             'returned' => Shipment::STATUS_RETURNED,
             'cancel', 'cancelled' => Shipment::STATUS_CANCELLED,
-            default => Shipment::STATUS_READY_TO_PICK,
+            default => null,
         };
     }
 

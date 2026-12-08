@@ -217,7 +217,7 @@
                                 <input type="number" min="0" step="1" class="form-control form-control-sm js-variant-price" name="variants[{{ $vIdx }}][price]" required value="{{ $vRow['price'] }}">
                             </td>
                             <td class="align-middle">
-                                <input type="number" min="0" step="1" class="form-control form-control-sm js-variant-qty" name="variants[{{ $vIdx }}][quantity]" value="{{ $vRow['quantity'] }}">
+                                <input type="number" min="0" step="1" class="form-control form-control-sm js-variant-qty" name="variants[{{ $vIdx }}][quantity]" value="{{ $vRow['quantity'] }}" @if(!empty($vRow['id'])) readonly title="Tồn kho biến thể đã có chỉ thay đổi qua Điều chỉnh kho / Kiểm kho" @endif>
                             </td>
                             <td class="text-center align-middle">
                                 <input type="hidden" name="variants[{{ $vIdx }}][is_active]" value="0">
@@ -402,7 +402,7 @@
                         '<input type="number" min="0" step="1" class="form-control form-control-sm js-variant-price" name="variants[' + rowIdx + '][price]" required value="' + price + '">' +
                     '</td>' +
                     '<td class="align-middle">' +
-                        '<input type="number" min="0" step="1" class="form-control form-control-sm js-variant-qty" name="variants[' + rowIdx + '][quantity]" value="' + qty + '">' +
+                        '<input type="number" min="0" step="1" class="form-control form-control-sm js-variant-qty" name="variants[' + rowIdx + '][quantity]" value="' + qty + '"' + (idField ? ' readonly title="Tồn kho biến thể đã có chỉ thay đổi qua Điều chỉnh kho / Kiểm kho"' : '') + '>' +
                     '</td>' +
                     '<td class="text-center align-middle">' +
                         '<input type="hidden" name="variants[' + rowIdx + '][is_active]" value="0">' +

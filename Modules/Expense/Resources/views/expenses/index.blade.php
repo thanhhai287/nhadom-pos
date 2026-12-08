@@ -15,11 +15,14 @@
             <div class="col-12">
                 <div class="card">
                     <div class="card-body">
-                        <a href="{{ route('expenses.create') }}" class="btn btn-primary">
-                            <i class="bi bi-plus-lg"></i> Tạo phiếu chi phí
-                        </a>
-
-                        <hr>
+                        <div class="alert alert-info mb-3" data-testid="expenses-retired-notice">
+                            <i class="bi bi-info-circle"></i>
+                            Danh sách chi phí cũ chỉ để tra cứu. Các khoản chi mới vui lòng lập <strong>Phiếu chi</strong> trên Sổ quỹ
+                            để số dư quỹ và báo cáo luôn khớp.
+                            @can('access_cashbook')
+                                <a href="{{ route('cashbook.index') }}" class="alert-link ml-1">Mở Sổ quỹ</a>
+                            @endcan
+                        </div>
 
                         <div class="table-responsive">
                             {!! $dataTable->table() !!}

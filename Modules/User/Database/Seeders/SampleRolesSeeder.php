@@ -5,8 +5,7 @@ namespace Modules\User\Database\Seeders;
 use Illuminate\Database\Seeder;
 use Modules\User\Entities\Role;
 use Modules\User\Support\PermissionCatalog;
-use Spatie\Permission\Models\Permission;
-use Spatie\Permission\PermissionRegistrar;
+use Modules\User\Support\PermissionSeeding;
 
 class SampleRolesSeeder extends Seeder
 {
@@ -94,17 +93,12 @@ class SampleRolesSeeder extends Seeder
 
     public function run(): void
     {
-        app(PermissionRegistrar::class)->forgetCachedPermissions();
-
-        foreach (PermissionCatalog::allTechnicalNames() as $permName) {
-            Permission::firstOrCreate(['name' => $permName]);
-        }
+        // Chạy lại an toàn: vai trò đã có không bị syncPermissions (giữ chỉnh sửa tay),
+        // chỉ được cấp thêm quyền mới xuất hiện trong lượt seed này.
+        PermissionSeeding::ensurePermissions(PermissionCatalog::allTechnicalNames());
 
         foreach (self::roleDefinitions() as $roleName => $permissions) {
-            $role = Role::firstOrCreate(['name' => $roleName]);
-            $role->syncPermissions($permissions);
+            PermissionSeeding::seedRole($roleName, $permissions);
         }
-
-        app(PermissionRegistrar::class)->forgetCachedPermissions();
     }
 }

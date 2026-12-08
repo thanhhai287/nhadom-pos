@@ -236,7 +236,7 @@
                 "X-CSRF-TOKEN": "{{ csrf_token() }}"
             },
             success: function (file, response) {
-                $('form').append('<input type="hidden" name="document[]" value="' + response.name + '">');
+                $('<input>', {type: 'hidden', name: 'document[]', value: response.name}).appendTo('form');
                 uploadedDocumentMap[file.name] = response.name;
             },
             removedfile: function (file) {
@@ -250,7 +250,7 @@
                         'file_name': `${name}`
                     },
                 });
-                $('form').find('input[name="document[]"][value="' + name + '"]').remove();
+                $('form').find('input[name="document[]"]').filter(function () { return this.value === name; }).remove();
             }
         };
     </script>

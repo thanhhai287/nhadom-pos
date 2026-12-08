@@ -71,6 +71,12 @@
                 </div>
             </div>
         </div>
+        @if(!empty($summary['is_filtered']))
+            <div class="alert alert-info small py-2 mb-3" data-testid="cashbook-filtered-summary-note">
+                <i class="bi bi-info-circle"></i>
+                Tổng thu / Tổng chi đang tính theo bộ lọc. Tồn đầu kỳ và Tồn cuối kỳ luôn là số dư thực của quỹ (tính trên toàn bộ phiếu thu chi).
+            </div>
+        @endif
 
         {{-- Filters --}}
         <div class="card mb-3">

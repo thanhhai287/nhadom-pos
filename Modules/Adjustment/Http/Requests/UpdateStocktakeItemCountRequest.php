@@ -16,6 +16,7 @@ class UpdateStocktakeItemCountRequest extends FormRequest
     {
         return [
             'counted_quantity' => ['required', 'integer', 'min:0'],
+            'is_counted' => ['nullable', 'boolean'],
             'note' => ['nullable', 'string', 'max:255'],
         ];
     }

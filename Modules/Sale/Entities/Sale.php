@@ -149,23 +149,38 @@ class Sale extends Model
             return false;
         }
 
-        if ($this->relationLoaded('issuedEInvoice')) {
-            return $this->issuedEInvoice !== null;
-        }
+        // 'issuing' = provider call in flight: treat as issued (immutable) to avoid racing it.
+        $lockingStatuses = [EInvoice::STATUS_ISSUED, 'issuing'];
 
         if ($this->relationLoaded('eInvoices')) {
-            return $this->eInvoices->contains('status', EInvoice::STATUS_ISSUED);
+            return $this->eInvoices->contains(static fn ($invoice) => in_array($invoice->status, $lockingStatuses, true));
         }
 
-        return $this->eInvoices()->where('status', EInvoice::STATUS_ISSUED)->exists();
+        if ($this->relationLoaded('issuedEInvoice') && $this->issuedEInvoice !== null) {
+            return true;
+        }
+
+        return $this->eInvoices()->whereIn('status', $lockingStatuses)->exists();
     }
 
     public static function boot() {
+        // Registered BEFORE parent::boot() so this `created` listener runs before the
+        // LogsActivity trait listener (activity log then records the final reference).
+        static::created(function (Sale $model) {
+            $finalReference = make_reference_id('SL', $model->getKey());
+            if ($model->getAttribute('reference') !== $finalReference) {
+                static::query()->toBase()->where('id', $model->getKey())->update(['reference' => $finalReference]);
+                $model->setAttribute('reference', $finalReference);
+            }
+        });
+
         parent::boot();
 
         static::creating(function ($model) {
-            $number = Sale::max('id') + 1;
-            $model->reference = make_reference_id('SL', $number);
+            // Race-free: a unique temporary placeholder is replaced in the `created` hook by a
+            // reference derived from the auto-increment id (never MAX(id) + 1, which duplicates
+            // under concurrent inserts).
+            $model->reference = 'SL-TMP-' . \Illuminate\Support\Str::uuid()->toString();
         });
 
         static::deleting(function (Sale $model) {
@@ -177,6 +192,30 @@ class Sale extends Model
 
     public function scopeCompleted($query) {
         return $query->where('status', 'Completed');
+    }
+
+    /**
+     * Users without `view_all_sales` (e.g. cashiers) only see the sales they created.
+     */
+    public function scopeVisibleTo($query, ?\App\Models\User $user) {
+        if ($user !== null && \Illuminate\Support\Facades\Gate::forUser($user)->allows('view_all_sales')) {
+            return $query;
+        }
+
+        return $query->where($this->qualifyColumn('user_id'), $user?->id ?? 0);
+    }
+
+    public function isVisibleTo(?\App\Models\User $user): bool
+    {
+        if ($user === null) {
+            return false;
+        }
+
+        if (\Illuminate\Support\Facades\Gate::forUser($user)->allows('view_all_sales')) {
+            return true;
+        }
+
+        return $this->user_id !== null && (int) $this->user_id === (int) $user->id;
     }
 
     public function getShippingAmountAttribute($value) {
@@ -215,7 +254,7 @@ class Sale extends Model
         return LogOptions::defaults()
             ->useLogName('sale')
             ->logAll()
-            ->logExcept(['created_at', 'updated_at'])
+            ->logExcept(['created_at', 'updated_at', 'public_order_token'])
             ->logOnlyDirty()
             ->dontSubmitEmptyLogs();
     }

@@ -39,15 +39,10 @@ class PurchaseController extends Controller
 
 
     public function store(StorePurchaseRequest $request) {
+        abort_if(Gate::denies('create_purchases'), 403);
+
         DB::transaction(function () use ($request) {
-            $due_amount = $request->total_amount - $request->paid_amount;
-            if ($due_amount == $request->total_amount) {
-                $payment_status = 'Unpaid';
-            } elseif ($due_amount > 0) {
-                $payment_status = 'Partial';
-            } else {
-                $payment_status = 'Paid';
-            }
+            [$totalCents, $paidCents, $dueCents, $payment_status] = $this->resolveServerTotals($request);
 
             $purchase = Purchase::create([
                 'date' => $request->date,
@@ -55,10 +50,10 @@ class PurchaseController extends Controller
                 'supplier_name' => Supplier::findOrFail($request->supplier_id)->supplier_name,
                 'tax_percentage' => $request->tax_percentage,
                 'discount_percentage' => $request->discount_percentage,
-                'shipping_amount' => $request->shipping_amount * 100,
-                'paid_amount' => $request->paid_amount * 100,
-                'total_amount' => $request->total_amount * 100,
-                'due_amount' => $due_amount * 100,
+                'shipping_amount' => (int) round(((float) $request->shipping_amount) * 100),
+                'paid_amount' => $paidCents,
+                'total_amount' => $totalCents,
+                'due_amount' => $dueCents,
                 'status' => $request->status,
                 'payment_status' => $payment_status,
                 'payment_method' => $request->payment_method,
@@ -190,20 +185,25 @@ class PurchaseController extends Controller
 
 
     public function update(UpdatePurchaseRequest $request, Purchase $purchase) {
+        abort_if(Gate::denies('edit_purchases'), 403);
+
         DB::transaction(function () use ($request, $purchase) {
-            $due_amount = $request->total_amount - $request->paid_amount;
-            if ($due_amount == $request->total_amount) {
-                $payment_status = 'Unpaid';
-            } elseif ($due_amount > 0) {
-                $payment_status = 'Partial';
-            } else {
-                $payment_status = 'Paid';
-            }
+            $purchase = Purchase::query()->whereKey($purchase->id)->lockForUpdate()->firstOrFail();
+            [$totalCents, $paidCents, $dueCents, $payment_status] = $this->resolveServerTotals($request);
 
             foreach ($purchase->purchaseDetails as $purchase_detail) {
                 if ($purchase->status == 'Completed') {
                     $prevRatio = max(1, (int) ($purchase_detail->unit_ratio ?? 1));
                     $prevBaseQty = ((int) $purchase_detail->quantity) * $prevRatio;
+                    $prevVariantId = $purchase_detail->variant_id ? (int) $purchase_detail->variant_id : null;
+
+                    // Undo this receipt's effect on the weighted-average cost before the edited lines are re-applied.
+                    app(\Modules\Product\Services\CostingService::class)->reversePurchaseReceiptBeforeStockMove(
+                        product: (int) $purchase_detail->product_id,
+                        removedBaseQty: $prevBaseQty,
+                        removedBaseUnitCostVnd: (int) round(((float) $purchase_detail->unit_price) / $prevRatio),
+                        variantId: $prevVariantId
+                    );
 
                     app(StockService::class)->move(
                         product: (int) $purchase_detail->product_id,
@@ -213,7 +213,8 @@ class PurchaseController extends Controller
                         note: 'Đảo nhập kho cũ khi cập nhật phiếu nhập ' . $purchase->reference,
                         unitCostVnd: (int) round(((float) $purchase_detail->unit_price) / $prevRatio),
                         userId: auth()->id(),
-                        variantId: $purchase_detail->variant_id ? (int) $purchase_detail->variant_id : null
+                        enforceStockCheck: true,
+                        variantId: $prevVariantId
                     );
                 }
                 $purchase_detail->delete();
@@ -226,10 +227,10 @@ class PurchaseController extends Controller
                 'supplier_name' => Supplier::findOrFail($request->supplier_id)->supplier_name,
                 'tax_percentage' => $request->tax_percentage,
                 'discount_percentage' => $request->discount_percentage,
-                'shipping_amount' => $request->shipping_amount * 100,
-                'paid_amount' => $request->paid_amount * 100,
-                'total_amount' => $request->total_amount * 100,
-                'due_amount' => $due_amount * 100,
+                'shipping_amount' => (int) round(((float) $request->shipping_amount) * 100),
+                'paid_amount' => $paidCents,
+                'total_amount' => $totalCents,
+                'due_amount' => $dueCents,
                 'status' => $request->status,
                 'payment_status' => $payment_status,
                 'payment_method' => $request->payment_method,
@@ -301,10 +302,89 @@ class PurchaseController extends Controller
     public function destroy(Purchase $purchase) {
         abort_if(Gate::denies('delete_purchases'), 403);
 
-        $purchase->delete();
+        try {
+            DB::transaction(function () use ($purchase) {
+                /** @var Purchase $locked */
+                $locked = Purchase::query()->whereKey($purchase->id)->lockForUpdate()->firstOrFail();
+
+                // A completed purchase put goods into stock and into the average cost: take them back out first.
+                // Refused when that would make stock negative while negative stock is not allowed.
+                if ($locked->status === 'Completed') {
+                    foreach ($locked->purchaseDetails as $detail) {
+                        if ($detail->product_id === null) {
+                            continue;
+                        }
+
+                        $ratio = max(1, (int) ($detail->unit_ratio ?? 1));
+                        $baseQty = ((int) $detail->quantity) * $ratio;
+                        $baseUnitCostVnd = (int) round(((float) $detail->unit_price) / $ratio);
+                        $variantId = $detail->variant_id ? (int) $detail->variant_id : null;
+
+                        app(\Modules\Product\Services\CostingService::class)->reversePurchaseReceiptBeforeStockMove(
+                            product: (int) $detail->product_id,
+                            removedBaseQty: $baseQty,
+                            removedBaseUnitCostVnd: $baseUnitCostVnd,
+                            variantId: $variantId
+                        );
+
+                        app(StockService::class)->move(
+                            product: (int) $detail->product_id,
+                            quantityDelta: -$baseQty,
+                            type: StockMovement::TYPE_ADJUSTMENT,
+                            reference: $locked,
+                            note: 'Hoàn nhập kho do xóa phiếu nhập ' . $locked->reference,
+                            unitCostVnd: $baseUnitCostVnd,
+                            userId: auth()->id(),
+                            enforceStockCheck: true,
+                            variantId: $variantId
+                        );
+                    }
+                }
+
+                $locked->delete();
+            });
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            toast('Không thể xóa phiếu nhập: ' . collect($e->errors())->flatten()->first(), 'error');
+
+            return redirect()->route('purchases.index');
+        }
 
         toast('Đã xóa phiếu nhập hàng!', 'warning');
 
         return redirect()->route('purchases.index');
+    }
+
+    /**
+     * Totals are computed on the server from the session cart (+ shipping); the client-posted
+     * total_amount is ignored. Paid must be between 0 and the total.
+     *
+     * @return array{0: int, 1: int, 2: int, 3: string} [total ×100, paid ×100, due ×100, payment_status]
+     */
+    private function resolveServerTotals($request): array
+    {
+        $cartTotal = (float) Cart::instance('purchase')->total(2, '.', '');
+        $shipping = max(0, (float) $request->shipping_amount);
+        $totalCents = (int) round(($cartTotal + $shipping) * 100);
+        $paidCents = (int) round(((float) $request->paid_amount) * 100);
+
+        if ($paidCents < 0 || $paidCents > $totalCents) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'paid_amount' => [sprintf(
+                    'Số tiền đã trả phải từ 0 đến tổng tiền phiếu (%s ₫).',
+                    number_format($totalCents / 100, 0, ',', '.')
+                )],
+            ]);
+        }
+
+        $dueCents = $totalCents - $paidCents;
+        if ($dueCents <= 0) {
+            $status = 'Paid';
+        } elseif ($paidCents > 0) {
+            $status = 'Partial';
+        } else {
+            $status = 'Unpaid';
+        }
+
+        return [$totalCents, $paidCents, $dueCents, $status];
     }
 }

@@ -28,6 +28,37 @@ export function parseMoney(input) {
     return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
 }
 
+/**
+ * Parse a percentage typed by a Vietnamese cashier: both "12,5" and "12.5" mean 12.5.
+ * Only the first decimal separator is honoured; the result is rounded to 2 decimals (same
+ * precision as sanitizeDiscount). Values above 100 are NOT clamped so the UI can flag them
+ * as invalid instead of silently granting a 100% discount.
+ */
+export function parsePercentInput(input) {
+    if (typeof input === 'number') {
+        if (!Number.isFinite(input) || input <= 0) {
+            return 0;
+        }
+        return Math.round(input * 100) / 100;
+    }
+
+    const normalized = String(input ?? '')
+        .replace(/,/g, '.')
+        .replace(/[^0-9.]/g, '');
+    if (normalized === '') {
+        return 0;
+    }
+
+    const [intPart, ...rest] = normalized.split('.');
+    const decimals = rest.join('');
+    const parsed = Number.parseFloat(`${intPart || '0'}${rest.length > 0 ? `.${decimals}` : ''}`);
+    if (!Number.isFinite(parsed) || parsed <= 0) {
+        return 0;
+    }
+
+    return Math.round(parsed * 100) / 100;
+}
+
 export function buildQuickCashSuggestions(totalAmount) {
     const total = Math.max(0, Math.round(Number(totalAmount) || 0));
     const suggestions = [
@@ -119,5 +150,6 @@ export function useMoney(totalPriceSource = 0) {
         formatNumber,
         formatPrice,
         parseMoney,
+        parsePercentInput,
     };
 }

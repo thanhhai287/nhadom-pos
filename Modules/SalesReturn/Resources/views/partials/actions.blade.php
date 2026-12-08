@@ -8,6 +8,7 @@
                 <i class="bi bi-eye text-info"></i> Xem chi tiết
             </a>
         @endcan
+        @if($data->status !== 'Completed')
         @can('delete_sale_returns')
             <button type="button" class="dropdown-item text-danger" onclick="
                 event.preventDefault();
@@ -21,5 +22,6 @@
                 @method('delete')
             </form>
         @endcan
+        @endif
     </div>
 </div>

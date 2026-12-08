@@ -5,17 +5,12 @@
 | Web Routes
 |--------------------------------------------------------------------------
 |
-| Here is where you can register web routes for your application. These
-| routes are loaded by the RouteServiceProvider within a group which
-| contains the "web" middleware group. Now create something great!
+| Module Chi phí cũ đã ngừng ghi (T22): mọi khoản chi được lập bằng Phiếu chi trên Sổ quỹ để
+| luôn khớp số dư quỹ và báo cáo. Chỉ giữ lại trang xem danh sách (chỉ đọc) để tra cứu dữ liệu cũ;
+| dữ liệu cũ được chuyển sang Sổ quỹ bằng lệnh `php artisan cashbook:migrate-expenses`.
 |
 */
 
 Route::group(['middleware' => 'auth'], function () {
-
-    //Expense Category
-    Route::resource('expense-categories', 'ExpenseCategoriesController')->except('show', 'create');
-    //Expense
-    Route::resource('expenses', 'ExpenseController')->except('show');
-
+    Route::get('/expenses', 'ExpenseController@index')->name('expenses.index');
 });

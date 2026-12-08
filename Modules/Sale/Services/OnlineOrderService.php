@@ -4,6 +4,7 @@ namespace Modules\Sale\Services;
 
 use App\Models\User;
 use App\Services\DashboardService;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
@@ -128,6 +129,92 @@ class OnlineOrderService
             ? 'Bank Transfer'
             : 'COD';
 
+        // Idempotent submit: the client key is mapped (keyed HMAC, so it cannot be chosen to forge a
+        // payment_ref) onto the sale's unique client_uuid.
+        $idempotencyKey = trim((string) ($data['idempotency_key'] ?? ''));
+        $clientUuid = $idempotencyKey !== ''
+            ? self::clientUuidFromIdempotencyKey($idempotencyKey)
+            : (string) Str::uuid();
+
+        if ($idempotencyKey !== '') {
+            $existing = $this->findExistingOnlineOrderByClientUuid($clientUuid);
+            if ($existing !== null) {
+                return $existing;
+            }
+        }
+
+        try {
+            return $this->createOnlineOrder(
+                $data,
+                $rawItems,
+                $receiverName,
+                $normalizedPhone,
+                $province,
+                $ward,
+                $addressDetail,
+                $storedPaymentMethod,
+                $clientUuid
+            );
+        } catch (QueryException $e) {
+            if ($idempotencyKey !== '') {
+                $existing = $this->findExistingOnlineOrderByClientUuid($clientUuid);
+                if ($existing !== null) {
+                    return $existing;
+                }
+            }
+
+            throw $e;
+        }
+    }
+
+    public static function clientUuidFromIdempotencyKey(string $idempotencyKey): string
+    {
+        $hex = hash_hmac('sha256', 'shop-order:' . $idempotencyKey, (string) config('app.key'));
+        // Format as an RFC 4122 v4-shaped UUID (sales.client_uuid is a uuid column).
+        $hex[12] = '4';
+        $hex[16] = dechex((hexdec($hex[16]) & 0x3) | 0x8);
+
+        return sprintf(
+            '%s-%s-%s-%s-%s',
+            substr($hex, 0, 8),
+            substr($hex, 8, 4),
+            substr($hex, 12, 4),
+            substr($hex, 16, 4),
+            substr($hex, 20, 12)
+        );
+    }
+
+    private function findExistingOnlineOrderByClientUuid(string $clientUuid): ?Sale
+    {
+        $existing = Sale::query()->where('client_uuid', $clientUuid)->first();
+        if ($existing === null) {
+            return null;
+        }
+
+        if ((string) $existing->channel !== Sale::CHANNEL_ONLINE) {
+            throw ValidationException::withMessages([
+                'idempotency_key' => ['Mã chống gửi trùng đơn hàng không hợp lệ.'],
+            ]);
+        }
+
+        return $existing->load(['saleDetails', 'shippingProvince', 'shippingWard']);
+    }
+
+    /**
+     * @param array<string, mixed> $data
+     * @param array<int|string, mixed> $rawItems
+     */
+    private function createOnlineOrder(
+        array $data,
+        array $rawItems,
+        string $receiverName,
+        string $normalizedPhone,
+        Province $province,
+        Ward $ward,
+        string $addressDetail,
+        string $storedPaymentMethod,
+        string $clientUuid
+    ): Sale {
         return DB::transaction(function () use (
             $data,
             $rawItems,
@@ -136,7 +223,8 @@ class OnlineOrderService
             $province,
             $ward,
             $addressDetail,
-            $storedPaymentMethod
+            $storedPaymentMethod,
+            $clientUuid
         ): Sale {
             $productIds = collect($rawItems)
                 ->pluck('product_id')
@@ -311,7 +399,6 @@ class OnlineOrderService
             $walkInCustomerId = Customer::query()->whereKey(1)->value('id')
                 ?? Customer::query()->orderBy('id')->value('id');
 
-            $clientUuid = (string) Str::uuid();
             $paymentRef = make_pos_payment_ref($clientUuid);
             $publicToken = $this->generateUniquePublicToken();
             $note = isset($data['note']) && trim((string) $data['note']) !== ''
@@ -430,20 +517,30 @@ class OnlineOrderService
                 ]);
             }
 
+            // Money already received (e.g. a bank transfer auto-confirmed by webhook) must never be erased by a
+            // cancellation: deleting the SalePayment would void its cashbook receipt although the customer paid.
+            $paidCents = (int) SalePayment::query()
+                ->where('sale_id', $lockedSale->id)
+                ->lockForUpdate()
+                ->sum('amount');
+
+            if ($paidCents > 0) {
+                throw ValidationException::withMessages([
+                    'status' => [
+                        sprintf(
+                            'Đơn đặt hàng %s đã ghi nhận thanh toán %s nên không thể hủy trực tiếp. Vui lòng hoàn thành đơn rồi lập phiếu trả hàng bán để hoàn tiền cho khách.',
+                            $lockedSale->reference,
+                            format_currency((int) round($paidCents / 100))
+                        ),
+                    ],
+                ]);
+            }
+
             if ($lockedSale->stock_deducted_at !== null) {
                 $this->restoreStockForSale($lockedSale, $actor?->id, $reason);
                 $lockedSale->stock_deducted_at = null;
             }
 
-            // Void any partial payments if recorded prior to cancellation
-            $existingPayments = SalePayment::query()
-                ->where('sale_id', $lockedSale->id)
-                ->lockForUpdate()
-                ->get();
-
-            foreach ($existingPayments as $payment) {
-                $payment->delete();
-            }
             $this->cashbookService->voidByReference(
                 $lockedSale,
                 'Hủy đơn đặt hàng Online ' . $lockedSale->reference
@@ -551,6 +648,9 @@ class OnlineOrderService
                 ? 'Paid'
                 : ($existingPaidCents > 0 ? 'Partial' : 'Unpaid');
 
+            // Revenue is recognised when the order is completed, not when it was placed on /shop:
+            // move the sale date to the completion time (the placement time stays in created_at).
+            $lockedSale->date = now()->format('Y-m-d H:i:s');
             $lockedSale->status = Sale::STATUS_COMPLETED;
             $lockedSale->paid_amount = min($totalCents, $existingPaidCents);
             $lockedSale->due_amount = $newDueCents;

@@ -8,7 +8,11 @@ use Modules\Sale\Support\EInvoiceProviderResult;
 
 interface EInvoiceProvider
 {
-    public function issue(Sale $sale): EInvoiceProviderResult;
+    /**
+     * @param string|null $idempotencyKey key of the EInvoice row being issued (re-issues use a "-vN" suffix);
+     *                                    null falls back to the sale-based default key.
+     */
+    public function issue(Sale $sale, ?string $idempotencyKey = null): EInvoiceProviderResult;
 
     public function cancel(EInvoice $invoice, string $reason): EInvoiceProviderResult;
 

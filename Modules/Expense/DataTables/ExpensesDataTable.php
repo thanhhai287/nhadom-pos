@@ -10,6 +10,11 @@ use Yajra\DataTables\Services\DataTable;
 
 class ExpensesDataTable extends DataTable
 {
+    /**
+     * Xuất Excel phía server có chống formula injection (ô bắt đầu bằng = + - @ ...).
+     */
+    protected string $exportClass = \App\Support\SanitizedDataTablesExportHandler::class;
+
     public function dataTable($query)
     {
         return datatables()
@@ -17,9 +22,6 @@ class ExpensesDataTable extends DataTable
             ->editColumn('date', fn ($data) => $data->date ? Carbon::parse($data->date)->format('d/m/Y') : '—')
             ->addColumn('amount', function ($data) {
                 return format_currency($data->amount);
-            })
-            ->addColumn('action', function ($data) {
-                return view('expense::expenses.partials.actions', compact('data'));
             });
     }
 
@@ -36,7 +38,7 @@ class ExpensesDataTable extends DataTable
             ->minifiedAjax()
             ->dom("<'row align-items-center mb-2'<'col-sm-12 col-md-3 mb-2 mb-md-0'l><'col-sm-12 col-md-5 mb-2 mb-md-0'B><'col-sm-12 col-md-4'f>><'nd-table-scroll'tr><'row align-items-center mt-2'<'col-sm-12 col-md-5 mb-2 mb-md-0'i><'col-sm-12 col-md-7'p>>")
             ->parameters(['language' => ['url' => '/js/datatables-vi.json']])
-            ->orderBy(6)
+            ->orderBy(5)
             ->buttons(
                 Button::make('excel')->text('<i class="bi bi-file-earmark-excel-fill"></i> Xuất Excel'),
                 Button::make('print')->text('<i class="bi bi-printer-fill"></i> In'),
@@ -66,12 +68,6 @@ class ExpensesDataTable extends DataTable
 
             Column::make('details')
                 ->title('Chi tiết')
-                ->className('text-center align-middle'),
-
-            Column::computed('action')
-                ->title('Thao tác')
-                ->exportable(false)
-                ->printable(false)
                 ->className('text-center align-middle'),
 
             Column::make('created_at')

@@ -27,6 +27,9 @@ class StoreOnlineOrderRequest extends FormRequest
     {
         return [
             'website_url' => ['nullable', 'string', 'max:255'],
+            // Optional client-generated key (one per checkout attempt) so a double submit / network retry
+            // returns the already-created order instead of creating a duplicate.
+            'idempotency_key' => ['nullable', 'string', 'regex:/^[A-Za-z0-9_-]{8,64}$/'],
             'customer_name' => ['required', 'string', 'max:191'],
             'customer_phone' => ['required', 'string', 'max:35'],
             'province_code' => ['required', 'string', 'max:20', 'exists:provinces,code'],
@@ -56,6 +59,7 @@ class StoreOnlineOrderRequest extends FormRequest
             'payment_method.in' => 'Phương thức thanh toán chỉ hỗ trợ COD hoặc chuyển khoản VietQR.',
             'items.required' => 'Giỏ hàng đang trống. Vui lòng chọn sản phẩm trước khi đặt hàng.',
             'items.min' => 'Giỏ hàng cần có ít nhất 1 sản phẩm.',
+            'idempotency_key.regex' => 'Mã chống gửi trùng đơn hàng không hợp lệ.',
         ];
     }
 

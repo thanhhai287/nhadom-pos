@@ -6,17 +6,57 @@ import {
     buildCartLineKey,
     calculateDiscountAmount,
     calculateLineSubtotal,
+    computeVariantUnitPrice,
     findCartItemIndex,
     generateClientUuid,
     isDiscountInvalid,
+    resolveCatalogLinePrice,
     resolveDefaultSaleUnit,
+    resolveVariantBasePrice,
     sanitizeCartItem,
     sanitizeDiscount,
 } from './useCart';
 import { evaluateCartPromotions } from './usePromotions';
 
 export const TABS_STORAGE_KEY = 'nhadom.pos.tabs.v1';
+export const POS_WINDOW_ID_STORAGE_KEY = 'nhadom.pos.window.v1';
 export const MAX_POS_TABS = 10;
+
+/**
+ * localStorage key of the POS tabs/carts, scoped per logged-in user so carts never leak
+ * between cashiers sharing a device.
+ */
+export function buildTabsStorageKey(userId = null) {
+    const normalized = userId === null || userId === undefined || userId === '' ? null : String(userId);
+    return normalized ? `${TABS_STORAGE_KEY}:u${normalized}` : TABS_STORAGE_KEY;
+}
+
+/**
+ * Stable id of this browser tab/window (sessionStorage survives reloads but is not shared
+ * between windows). Used so that two POS windows never reuse the same checkout client_uuid.
+ */
+export function getPosWindowId(customSessionStorage = null) {
+    let store = customSessionStorage;
+    if (!store && typeof window !== 'undefined') {
+        try {
+            store = window.sessionStorage;
+        } catch (err) {
+            store = null;
+        }
+    }
+    try {
+        let id = store ? store.getItem(POS_WINDOW_ID_STORAGE_KEY) : null;
+        if (!id) {
+            id = generateClientUuid();
+            if (store) {
+                store.setItem(POS_WINDOW_ID_STORAGE_KEY, id);
+            }
+        }
+        return id;
+    } catch (err) {
+        return generateClientUuid();
+    }
+}
 
 export const DEFAULT_WALK_IN_CUSTOMER = Object.freeze({
     id: 1,
@@ -145,6 +185,12 @@ function resolveStorage(customStorage) {
 
 export function useOrderTabs(options = {}) {
     const storage = resolveStorage(options.storage);
+    const scopedUserId =
+        options.userId === null || options.userId === undefined || options.userId === ''
+            ? null
+            : String(options.userId);
+    const storageKey = buildTabsStorageKey(scopedUserId);
+    const windowId = options.windowId || getPosWindowId(options.sessionStorage || null);
     const tabs = ref([createBlankTab(1)]);
     const activeTabId = ref(tabs.value[0].id);
     const pendingCloseTabId = ref(null);
@@ -302,25 +348,30 @@ export function useOrderTabs(options = {}) {
             return 0;
         }
 
-        const base = Math.max(
+        // 1:1 with SaleService + PromotionEngine::evaluateVoucher():
+        // stackable -> % of the payable after order discount & promotions;
+        // non-stackable -> % of the items subtotal (promotions dropped), then capped by the payable.
+        const payable = Math.max(
             0,
             itemsSubtotal.value - orderDiscountAmount.value - promotionDiscountAmount.value
         );
-        if (base <= 0) {
+        if (payable <= 0) {
             return 0;
         }
 
         const v = appliedVoucher.value;
+        const discountBase = v.is_stackable === false ? Math.max(0, itemsSubtotal.value) : payable;
         let disc =
             v.discount_type === 'percent'
-                ? Math.round((base * Math.min(100, Number(v.discount_value) || 0)) / 100)
+                ? Math.round((discountBase * Math.min(100, Number(v.discount_value) || 0)) / 100)
                 : Math.round(Number(v.discount_value) || 0);
 
         if (v.max_discount_amount && v.max_discount_amount > 0) {
             disc = Math.min(disc, v.max_discount_amount);
         }
 
-        return Math.max(0, Math.min(base, disc));
+        disc = Math.max(0, Math.min(discountBase, disc));
+        return Math.min(payable, disc);
     });
 
     const hasInvalidDiscount = computed(() => {
@@ -372,9 +423,13 @@ export function useOrderTabs(options = {}) {
         const payload = {
             version: 1,
             activeTabId: activeTabId.value,
-            tabs: tabs.value,
+            tabs: tabs.value.map((tab) => ({ ...tab, uuid_window: windowId })),
         };
-        storage.setItem(TABS_STORAGE_KEY, JSON.stringify(payload));
+        try {
+            storage.setItem(storageKey, JSON.stringify(payload));
+        } catch (err) {
+            // Ignore quota / private mode errors
+        }
     }
 
     function restoreFromStorage() {
@@ -382,7 +437,14 @@ export function useOrderTabs(options = {}) {
             return;
         }
 
-        const savedTabsRaw = storage.getItem(TABS_STORAGE_KEY);
+        if (storageKey !== TABS_STORAGE_KEY) {
+            // Unscoped carts from before per-user scoping cannot be attributed to a user: drop them.
+            storage.removeItem(TABS_STORAGE_KEY);
+            storage.removeItem(CART_STORAGE_KEY);
+            storage.removeItem(LEGACY_CART_STORAGE_KEY);
+        }
+
+        const savedTabsRaw = storage.getItem(storageKey);
         if (savedTabsRaw) {
             try {
                 const parsed = JSON.parse(savedTabsRaw);
@@ -391,7 +453,10 @@ export function useOrderTabs(options = {}) {
                 if (Array.isArray(rawTabs) && rawTabs.length > 0) {
                     const restored = rawTabs.slice(0, MAX_POS_TABS).map((entry, idx) => {
                         const num = Number(entry.number) > 0 ? Number(entry.number) : idx + 1;
-                        return createBlankTab(num, entry);
+                        // A checkout client_uuid persisted by ANOTHER POS window must never be reused
+                        // here, otherwise both windows would submit the same idempotency key.
+                        const ownUuid = entry && entry.uuid_window === windowId ? entry.client_uuid : null;
+                        return createBlankTab(num, { ...entry, client_uuid: ownUuid || undefined });
                     });
 
                     tabs.value = restored;
@@ -406,7 +471,7 @@ export function useOrderTabs(options = {}) {
                     return;
                 }
             } catch (error) {
-                storage.removeItem(TABS_STORAGE_KEY);
+                storage.removeItem(storageKey);
             }
         }
 
@@ -563,15 +628,8 @@ export function useOrderTabs(options = {}) {
         const unitRatio = chosenUnit ? Math.max(1, Number.parseInt(chosenUnit.ratio, 10) || 1) : 1;
         const variantId = chosenVariant && chosenVariant.id ? Number(chosenVariant.id) : null;
         const variantLabel = chosenVariant ? String(chosenVariant.variant_label || '') : null;
-        const variantBasePrice = chosenVariant
-            ? Number(chosenVariant.effective_price ?? chosenVariant.price) || 0
-            : null;
-        const resolvedPrice =
-            variantBasePrice !== null
-                ? variantBasePrice * unitRatio
-                : chosenUnit
-                  ? Number(chosenUnit.effective_price ?? chosenUnit.price) || 0
-                  : Number(product.product_price) || 0;
+        const variantBasePrice = resolveVariantBasePrice(chosenVariant);
+        const resolvedPrice = resolveCatalogLinePrice(product, chosenUnit, chosenVariant);
 
         const targetKey = buildCartLineKey(productId, unitId, variantId);
         const existingIndex = activeTab.value.items.findIndex((entry) => entry.line_key === targetKey);
@@ -657,7 +715,7 @@ export function useOrderTabs(options = {}) {
         const nextRatio = Math.max(1, Number.parseInt(targetUnit.ratio, 10) || 1);
         const nextRetailPrice =
             current.variant_id && current.variant_price !== null
-                ? Number(current.variant_price) * nextRatio
+                ? computeVariantUnitPrice(current, current.variant_price, nextRatio)
                 : Number(targetUnit.effective_price ?? targetUnit.price) || 0;
         current.product_unit_id = Number(targetUnit.id);
         current.unit = String(targetUnit.unit_name || '');
@@ -875,12 +933,94 @@ export function useOrderTabs(options = {}) {
         return [...activeTab.value.customPromotionIds];
     }
 
-    function setAppliedVoucher(voucherData) {
-        if (!activeTab.value) {
-            return;
+    /**
+     * Apply a validated voucher. Pass the id of the tab the validation was started from so a
+     * response arriving after the cashier switched tabs never lands on the wrong order.
+     */
+    function setAppliedVoucher(voucherData, tabId = null) {
+        const target = tabId ? tabs.value.find((tab) => tab.id === tabId) : activeTab.value;
+        if (!target) {
+            return false;
         }
-        activeTab.value.appliedVoucher = sanitizeTabVoucher(voucherData);
-        refreshActiveTabClientUuid();
+        target.appliedVoucher = sanitizeTabVoucher(voucherData);
+        target.client_uuid = generateClientUuid();
+        return true;
+    }
+
+    /**
+     * Re-price every cart line of every tab from a freshly loaded catalog (and price lists).
+     * Returns the list of lines whose unit price changed so the UI can notify the cashier.
+     */
+    function reconcileCartWithCatalog(productsArray, reconcileOptions = {}) {
+        if (Array.isArray(reconcileOptions.priceLists)) {
+            priceLists.value = reconcileOptions.priceLists;
+        }
+
+        const byId = new Map();
+        for (const product of Array.isArray(productsArray) ? productsArray : []) {
+            if (product && product.id !== undefined && product.id !== null) {
+                byId.set(Number(product.id), product);
+            }
+        }
+
+        const changes = [];
+        for (const tab of tabs.value) {
+            let tabChanged = false;
+
+            for (const item of tab.items) {
+                const oldPrice = Math.round(Number(item.product_price) || 0);
+                const product = byId.get(Number(item.id));
+
+                if (product) {
+                    const units = Array.isArray(product.units) ? product.units : [];
+                    const unit = item.product_unit_id
+                        ? units.find((u) => Number(u.id) === Number(item.product_unit_id)) || null
+                        : null;
+                    const variant = item.variant_id
+                        ? (Array.isArray(product.variants) ? product.variants : []).find(
+                              (v) => Number(v.id) === Number(item.variant_id)
+                          ) || null
+                        : null;
+                    const unitMissing = Boolean(item.product_unit_id) && !unit;
+                    const variantMissing = Boolean(item.variant_id) && !variant;
+
+                    // A removed unit/variant is left untouched: the server rejects it with a clear message.
+                    if (!unitMissing && !variantMissing) {
+                        item.units = units;
+                        item.product_is_discount = Number(product.product_is_discount) || 0;
+                        item.product_discount_percentage = Number(product.product_discount_percentage) || 0;
+                        item.product_discount_amount = Number(product.product_discount_amount) || 0;
+                        if (variant) {
+                            item.variant_price = resolveVariantBasePrice(variant);
+                        }
+                        item.retail_price = resolveCatalogLinePrice(product, unit, variant);
+                    }
+                }
+
+                applyWholesaleToCartItem(item, tab.customer, priceLists.value);
+                const newPrice = Math.round(Number(item.product_price) || 0);
+
+                if (newPrice !== oldPrice) {
+                    tabChanged = true;
+                    changes.push({
+                        tab_id: tab.id,
+                        tab_label: tab.label,
+                        line_key: item.line_key,
+                        product_name: item.product_name,
+                        variant_label: item.variant_label || null,
+                        unit_name: item.unit_name || '',
+                        old_price: oldPrice,
+                        new_price: newPrice,
+                    });
+                }
+            }
+
+            if (tabChanged) {
+                tab.client_uuid = generateClientUuid();
+            }
+        }
+
+        return changes;
     }
 
     function clearAppliedVoucher() {
@@ -943,6 +1083,7 @@ export function useOrderTabs(options = {}) {
         totalQuantity,
         quantityByProductId,
         getTabItemCount,
+        storageKey,
         restoreFromStorage,
         addTab,
         switchTab,
@@ -973,6 +1114,7 @@ export function useOrderTabs(options = {}) {
         setAppliedVoucher,
         clearAppliedVoucher,
         buildVoucherCodePayload,
+        reconcileCartWithCatalog,
         recalculateTabPricing,
         setOrderDiscount,
         setCustomer,

@@ -28,7 +28,12 @@ class SaleReturnService
      */
     public function buildReturnableLines(Sale $sale, bool $lockPreviousReturns = false): array
     {
-        $details = $sale->saleDetails()->orderBy('id')->get();
+        $detailsQuery = $sale->saleDetails()->orderBy('id');
+        if ($lockPreviousReturns) {
+            // Lock the original lines too, so the returnable caps cannot change underneath this return.
+            $detailsQuery->lockForUpdate();
+        }
+        $details = $detailsQuery->get();
         if ($details->isEmpty()) {
             return [];
         }
@@ -243,6 +248,8 @@ class SaleReturnService
                 }
             }
 
+            $settlement = $this->planRefundSettlement($sale, $totalRefundVnd, $previousRefundsVnd);
+
             if ($refundMethod === 'Debt Credit') {
                 $currentSaleDueVnd = (int) round($sale->due_amount);
                 if ($currentSaleDueVnd <= 0) {
@@ -251,7 +258,7 @@ class SaleReturnService
                     ]);
                 }
 
-                if ($totalRefundVnd > $currentSaleDueVnd) {
+                if ($settlement['cash_refund_vnd'] > 0) {
                     throw ValidationException::withMessages([
                         'refund_method' => [
                             sprintf(
@@ -262,8 +269,10 @@ class SaleReturnService
                         ],
                     ]);
                 }
+            }
 
-                $newSaleDueVnd = $currentSaleDueVnd - $totalRefundVnd;
+            if ($settlement['due_reduction_vnd'] > 0) {
+                $newSaleDueVnd = max(0, (int) round($sale->due_amount) - $settlement['due_reduction_vnd']);
                 $netSalePaidVnd = max(0, (int) round($sale->paid_amount) - (int) round($sale->change_amount ?? 0));
                 $nextPaymentStatus = $newSaleDueVnd === 0
                     ? 'Paid'
@@ -275,8 +284,11 @@ class SaleReturnService
                 ]);
             }
 
+            $cashRefundVnd = $settlement['cash_refund_vnd'];
+            $settledVnd = $settlement['due_reduction_vnd'] + $settlement['points_restored_vnd'] + $cashRefundVnd;
+
             $cashShiftId = null;
-            if ($refundMethod === 'Cash') {
+            if ($refundMethod === 'Cash' && $cashRefundVnd > 0) {
                 $openShift = app(CashShiftService::class)->getOpenShiftForUser($user);
                 $cashShiftId = $openShift?->id;
             }
@@ -296,8 +308,11 @@ class SaleReturnService
                 'discount_amount' => $totalAllocatedOrderDiscountForReturnVnd * 100,
                 'shipping_amount' => 0,
                 'total_amount' => $totalRefundVnd * 100,
-                'paid_amount' => $totalRefundVnd * 100,
+                'paid_amount' => $settledVnd * 100,
                 'due_amount' => 0,
+                'due_reduction_amount' => $settlement['due_reduction_vnd'] * 100,
+                'points_restored' => $settlement['points_restored'],
+                'points_restored_amount' => $settlement['points_restored_vnd'] * 100,
                 'status' => 'Completed',
                 'payment_status' => 'Paid',
                 'payment_method' => $refundMethod,
@@ -340,18 +355,30 @@ class SaleReturnService
             }
 
             // Record cash/bank outflow in sale_return_payments (note: SaleReturnPayment has setAmountAttribute * 100)
-            if ($totalRefundVnd > 0 && in_array($refundMethod, ['Cash', 'Bank Transfer'], true)) {
+            // Capped at what the customer actually paid in cash/bank for the original sale (minus earlier refunds).
+            if ($cashRefundVnd > 0 && in_array($refundMethod, ['Cash', 'Bank Transfer'], true)) {
                 SaleReturnPayment::create([
                     'date' => $nowFormatted,
                     'reference' => 'RET/' . $saleReturn->reference,
-                    'amount' => $totalRefundVnd,
+                    'amount' => $cashRefundVnd,
                     'sale_return_id' => $saleReturn->id,
                     'payment_method' => $refundMethod,
                     'note' => 'Hoàn tiền trả hàng theo đơn ' . $sale->reference,
                 ]);
             }
 
-            app(\Modules\People\Services\LoyaltyService::class)->deductForSaleReturn(
+            $loyaltyService = app(\Modules\People\Services\LoyaltyService::class);
+
+            if ($settlement['points_restored'] > 0) {
+                $loyaltyService->restoreRedeemedForSaleReturn(
+                    sale: $sale,
+                    saleReturn: $saleReturn,
+                    points: $settlement['points_restored'],
+                    user: $user
+                );
+            }
+
+            $loyaltyService->deductForSaleReturn(
                 sale: $sale,
                 saleReturn: $saleReturn,
                 returnRefundVnd: $totalRefundVnd,
@@ -361,6 +388,75 @@ class SaleReturnService
 
             return $saleReturn->fresh(['saleReturnDetails', 'saleReturnPayments', 'sale']);
         });
+    }
+
+    /**
+     * Decide how the value of returned goods is settled with the customer, in this order:
+     * 1. reduce the original sale's remaining debt (credit sales),
+     * 2. give back loyalty points the sale redeemed, proportionally to the cumulative returned value,
+     * 3. refund cash/bank, capped at what the customer actually paid with cash/bank minus earlier refunds.
+     * Whatever is left after the cap was never paid by the customer and is not refunded.
+     * Must be called with the sale row locked (FOR UPDATE).
+     *
+     * @return array{due_reduction_vnd: int, points_restored: int, points_restored_vnd: int, cash_refund_vnd: int}
+     */
+    private function planRefundSettlement(Sale $sale, int $returnValueVnd, int $previousReturnValueVnd): array
+    {
+        $returnValueVnd = max(0, $returnValueVnd);
+
+        $saleDueVnd = max(0, (int) round($sale->due_amount));
+        $dueReductionVnd = min($saleDueVnd, $returnValueVnd);
+        $remainingVnd = $returnValueVnd - $dueReductionVnd;
+
+        $previousReturns = DB::table('sale_returns')
+            ->where('sale_id', $sale->id)
+            ->where('status', 'Completed')
+            ->selectRaw('COALESCE(SUM(points_restored), 0) as pts, COALESCE(SUM(points_restored_amount), 0) as pts_cents')
+            ->first();
+        $previousPointsRestored = (int) ($previousReturns->pts ?? 0);
+        $previousPointsRestoredVnd = (int) round(((int) ($previousReturns->pts_cents ?? 0)) / 100);
+
+        $pointsRedeemed = max(0, (int) ($sale->points_redeemed ?? 0));
+        $pointsRedeemedVnd = max(0, (int) round((float) ($sale->points_redeemed_amount ?? 0)));
+        $pointsRestored = 0;
+        $pointsRestoredVnd = 0;
+
+        if ($remainingVnd > 0 && $pointsRedeemed > 0 && $pointsRedeemedVnd > 0) {
+            $pointUnitVnd = max(1, intdiv($pointsRedeemedVnd, $pointsRedeemed));
+            $saleTotalVnd = max(0, (int) round($sale->total_amount));
+            $cumulativeReturnedVnd = max(0, $previousReturnValueVnd) + $returnValueVnd;
+
+            $targetCumulativePoints = ($saleTotalVnd <= 0 || $cumulativeReturnedVnd >= $saleTotalVnd)
+                ? $pointsRedeemed
+                : intdiv($pointsRedeemed * $cumulativeReturnedVnd, $saleTotalVnd);
+
+            $pointsRestored = max(0, min(
+                $pointsRedeemed - $previousPointsRestored,
+                $targetCumulativePoints - $previousPointsRestored,
+                intdiv($remainingVnd, $pointUnitVnd)
+            ));
+            $pointsRestoredVnd = $pointsRestored * $pointUnitVnd;
+            $remainingVnd -= $pointsRestoredVnd;
+        }
+
+        $previousCashRefundCents = (int) DB::table('sale_return_payments')
+            ->join('sale_returns', 'sale_returns.id', '=', 'sale_return_payments.sale_return_id')
+            ->where('sale_returns.sale_id', $sale->id)
+            ->where('sale_returns.status', 'Completed')
+            ->sum('sale_return_payments.amount');
+        $previousCashRefundVnd = (int) round($previousCashRefundCents / 100);
+
+        $netPaidVnd = max(0, (int) round($sale->paid_amount) - (int) round($sale->change_amount ?? 0));
+        $cashPaidVnd = max(0, $netPaidVnd - $pointsRedeemedVnd);
+        $cashRefundableVnd = max(0, $cashPaidVnd - $previousCashRefundVnd);
+        $cashRefundVnd = min($remainingVnd, $cashRefundableVnd);
+
+        return [
+            'due_reduction_vnd' => $dueReductionVnd,
+            'points_restored' => $pointsRestored,
+            'points_restored_vnd' => $pointsRestoredVnd,
+            'cash_refund_vnd' => $cashRefundVnd,
+        ];
     }
 
     /**

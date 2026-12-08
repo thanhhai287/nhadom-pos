@@ -92,31 +92,8 @@ Route::group(['middleware' => 'auth'], function () {
     Route::get('/sales/{sale}/receipt', 'SaleReceiptController@show')->name('sales.receipt');
 
     //Generate PDF (legacy compatibility)
-    Route::get('/sales/pdf/{id}', function ($id) {
-        $sale = \Modules\Sale\Entities\Sale::findOrFail($id);
-        $customer = \Modules\People\Entities\Customer::findOrFail($sale->customer_id);
-
-        $pdf = \PDF::loadView('sale::print', [
-            'sale' => $sale,
-            'customer' => $customer,
-        ])->setPaper('a4');
-
-        return $pdf->stream('sale-'. $sale->reference .'.pdf');
-    })->name('sales.pdf');
-
-    Route::get('/sales/pos/pdf/{id}', function ($id) {
-        $sale = \Modules\Sale\Entities\Sale::findOrFail($id);
-
-        $pdf = \PDF::loadView('sale::print-pos', [
-            'sale' => $sale,
-        ])->setPaper('a7')
-            ->setOption('margin-top', 8)
-            ->setOption('margin-bottom', 8)
-            ->setOption('margin-left', 5)
-            ->setOption('margin-right', 5);
-
-        return $pdf->stream('sale-'. $sale->reference .'.pdf');
-    })->name('sales.pos.pdf');
+    Route::get('/sales/pdf/{id}', 'SaleReceiptController@pdf')->name('sales.pdf');
+    Route::get('/sales/pos/pdf/{id}', 'SaleReceiptController@posPdf')->name('sales.pos.pdf');
 
     //Sales
     Route::resource('sales', 'SaleController');

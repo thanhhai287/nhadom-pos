@@ -141,6 +141,44 @@ export function summarizeShopCart(items) {
     };
 }
 
+export function generateShopOrderUuid() {
+    const cryptoApi = globalThis?.crypto;
+    if (cryptoApi && typeof cryptoApi.randomUUID === 'function') {
+        return cryptoApi.randomUUID();
+    }
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (char) => {
+        const nibble = (Math.random() * 16) | 0;
+        const value = char === 'x' ? nibble : (nibble & 0x3) | 0x8;
+        return value.toString(16);
+    });
+}
+
+export const SHOP_IDEMPOTENCY_KEY_PATTERN = /^[A-Za-z0-9_-]{8,64}$/;
+
+/**
+ * Idempotency key for one checkout attempt (server field `idempotency_key`, [A-Za-z0-9_-]{8,64}).
+ * The same key is reused for double clicks and retries after a lost response / network error,
+ * so the server never creates a second order; it is renewed only after a successful order.
+ */
+export function createShopOrderIdempotency(generate = generateShopOrderUuid) {
+    let currentKey = null;
+
+    return {
+        current() {
+            if (!currentKey) {
+                const candidate = String(generate() || '');
+                currentKey = SHOP_IDEMPOTENCY_KEY_PATTERN.test(candidate)
+                    ? candidate
+                    : generateShopOrderUuid();
+            }
+            return currentKey;
+        },
+        reset() {
+            currentKey = null;
+        },
+    };
+}
+
 export function initShopStorefront(doc = globalThis?.document) {
     if (!doc) {
         return null;
@@ -162,6 +200,8 @@ export function initShopStorefront(doc = globalThis?.document) {
     const catalogById = new Map(catalog.map((p) => [Number(p.id), p]));
 
     let cartItems = loadShopCart();
+    let isSubmittingOrder = false;
+    const orderIdempotency = createShopOrderIdempotency();
 
     const drawer = root.querySelector('[data-shop-drawer]');
     const backdrop = root.querySelector('[data-shop-backdrop]');
@@ -217,7 +257,7 @@ export function initShopStorefront(doc = globalThis?.document) {
             itemsInputEl.value = JSON.stringify(summary.orderItemsPayload);
         }
         if (submitBtnEl) {
-            submitBtnEl.disabled = cartItems.length === 0;
+            submitBtnEl.disabled = cartItems.length === 0 || isSubmittingOrder;
         }
 
         if (cartListEl) {
@@ -392,6 +432,9 @@ export function initShopStorefront(doc = globalThis?.document) {
     if (checkoutForm) {
         checkoutForm.addEventListener('submit', async (event) => {
             event.preventDefault();
+            if (isSubmittingOrder) {
+                return;
+            }
             if (errorBoxEl) {
                 errorBoxEl.classList.add('d-none');
                 errorBoxEl.textContent = '';
@@ -417,11 +460,13 @@ export function initShopStorefront(doc = globalThis?.document) {
                 payment_method: String(formData.get('payment_method') || 'cod'),
                 note: String(formData.get('note') || ''),
                 items: summary.orderItemsPayload,
+                idempotency_key: orderIdempotency.current(),
             };
 
             const csrfToken = doc.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
             const orderUrl = root.getAttribute('data-order-url') || '/shop/orders';
 
+            isSubmittingOrder = true;
             if (submitBtnEl) {
                 submitBtnEl.disabled = true;
             }
@@ -446,12 +491,14 @@ export function initShopStorefront(doc = globalThis?.document) {
                         errorBoxEl.textContent = String(firstErr);
                         errorBoxEl.classList.remove('d-none');
                     }
+                    isSubmittingOrder = false;
                     if (submitBtnEl) {
-                        submitBtnEl.disabled = false;
+                        submitBtnEl.disabled = cartItems.length === 0;
                     }
                     return;
                 }
 
+                orderIdempotency.reset();
                 clearShopCart();
                 cartItems = [];
                 renderCart();
@@ -464,8 +511,9 @@ export function initShopStorefront(doc = globalThis?.document) {
                     errorBoxEl.textContent = 'Mất kết nối mạng khi gửi đơn đặt hàng. Vui lòng thử lại.';
                     errorBoxEl.classList.remove('d-none');
                 }
+                isSubmittingOrder = false;
                 if (submitBtnEl) {
-                    submitBtnEl.disabled = false;
+                    submitBtnEl.disabled = cartItems.length === 0;
                 }
             }
         });

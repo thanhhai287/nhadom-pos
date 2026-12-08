@@ -375,7 +375,7 @@ class DashboardTest extends TestCase
             ->assertSee(route('vouchers.index'), false);
     }
 
-    public function test_cashier_never_sees_profit_on_html_or_chart_api_and_60s_cache_isolates_roles_and_legacy_charts_pass_strict_sql(): void
+    public function test_cashier_never_sees_profit_on_html_or_chart_api_and_60s_cache_isolates_roles_and_legacy_charts_are_removed(): void
     {
         $admin = $this->createAdminUser();
         $cashier = $this->createCashierUser();
@@ -418,13 +418,10 @@ class DashboardTest extends TestCase
             ->assertDontSee('64.000');
         $this->assertArrayNotHasKey('gross_profit', $cashierHome->viewData('today_cards'));
 
-        $cashierChart7 = $this->actingAs($cashier)->getJson(route('dashboard.chart-data', ['days' => 7]));
-        $cashierChart7->assertOk()->assertJsonPath('days', 7);
-        $this->assertArrayNotHasKey('gross_profit', $cashierChart7->json());
-
-        $cashierChart30 = $this->actingAs($cashier)->getJson(route('dashboard.chart-data', ['days' => 30]));
-        $cashierChart30->assertOk()->assertJsonPath('days', 30);
-        $this->assertArrayNotHasKey('gross_profit', $cashierChart30->json());
+        // Cashier has no show_weekly_sales_purchases permission -> the revenue chart API is forbidden (fix: money widgets gated).
+        $this->actingAs($cashier)->getJson(route('dashboard.chart-data', ['days' => 7]))->assertForbidden();
+        $this->actingAs($cashier)->getJson(route('dashboard.chart-data', ['days' => 30]))->assertForbidden();
+        $this->assertArrayNotHasKey('net_revenue', $cashierHome->viewData('today_cards'));
 
         // 3. Verify 60-second cache holds within TTL, then refreshes after 61 seconds
         $this->actingAs($admin)->postJson(route('app.pos.checkout'), [
@@ -442,11 +439,9 @@ class DashboardTest extends TestCase
         $refreshedHome = $this->actingAs($admin)->get(route('home'));
         $this->assertSame(2, $refreshedHome->viewData('today_cards')['orders_count']['today']);
 
-        // 4. Verify all legacy chart routes also pass under DB_STRICT=true / ONLY_FULL_GROUP_BY
-        $this->actingAs($admin)->getJson(route('sales-purchases.chart'))->assertOk();
-        $this->actingAs($admin)->postJson(route('sales.chart'), ['picker_value' => 'Monthly'])->assertOk();
-        $this->actingAs($admin)->postJson(route('sales.chart'), ['picker_value' => 'Yearly'])->assertOk();
-        $this->actingAs($admin)->getJson(route('current-month.chart'))->assertOk();
-        $this->actingAs($admin)->getJson(route('payment-flow.chart'))->assertOk();
+        // 4. Unused, ungated legacy chart endpoints were removed (fix: they leaked revenue to every logged-in user)
+        foreach (['sales-purchases.chart', 'sales.chart', 'current-month.chart', 'current.chart', 'payment-flow.chart'] as $legacyRoute) {
+            $this->assertFalse(\Illuminate\Support\Facades\Route::has($legacyRoute), "Legacy route {$legacyRoute} must not exist.");
+        }
     }
 }

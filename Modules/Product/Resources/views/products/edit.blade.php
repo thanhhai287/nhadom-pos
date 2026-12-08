@@ -265,13 +265,13 @@
                 'X-CSRF-TOKEN': "{{ csrf_token() }}"
             },
             success: function (file, response) {
-                $('form').append('<input type="hidden" name="document[]" value="' + response.name + '">');
+                $('<input>', {type: 'hidden', name: 'document[]', value: response.name}).appendTo('form');
                 uploadedDocumentMap[file.name] = response.name;
             },
             removedfile: function (file) {
                 file.previewElement.remove();
                 var name = typeof file.file_name !== 'undefined' ? file.file_name : uploadedDocumentMap[file.name];
-                $('form').find('input[name="document[]"][value="' + name + '"]').remove();
+                $('form').find('input[name="document[]"]').filter(function () { return this.value === name; }).remove();
             },
             init: function () {
                 @if(isset($product) && $product->getMedia('images'))
@@ -281,7 +281,7 @@
                     this.options.addedfile.call(this, file);
                     this.options.thumbnail.call(this, file, file.original_url);
                     file.previewElement.classList.add('dz-complete');
-                    $('form').append('<input type="hidden" name="document[]" value="' + file.file_name + '">');
+                    $('<input>', {type: 'hidden', name: 'document[]', value: file.file_name}).appendTo('form');
                 }
                 @endif
             }

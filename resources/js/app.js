@@ -11,6 +11,7 @@ import {
     unmaskFormMoneyInputs,
 } from './admin/moneyInput.js';
 import { initShopStorefront } from './shop/storefrontCart.js';
+import { installPosLogoutCleanup } from './pos/session.js';
 
 if (typeof window !== 'undefined') {
     window.loadZxingBrowser = () => import('@zxing/browser');
@@ -25,10 +26,12 @@ if (typeof document !== 'undefined') {
         document.addEventListener('DOMContentLoaded', () => {
             initMoneyInputs(document);
             initShopStorefront(document);
+            installPosLogoutCleanup(document);
         });
     } else {
         initMoneyInputs(document);
         initShopStorefront(document);
+        installPosLogoutCleanup(document);
     }
 }
 
@@ -54,6 +57,26 @@ if (
     import.meta.env?.PROD
 ) {
     window.addEventListener('load', () => {
-        navigator.serviceWorker.register('/build/sw.js').catch(() => {});
+        // The worker is published at the web root (copied from /build/sw.js at build time) so its
+        // scope covers /app/pos; a worker under /build/ could only control /build/* URLs.
+        navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {});
+
+        // Drop the old, inert registration scoped to /build/.
+        if (typeof navigator.serviceWorker.getRegistrations === 'function') {
+            navigator.serviceWorker
+                .getRegistrations()
+                .then((registrations) => {
+                    for (const registration of registrations) {
+                        try {
+                            if (new URL(registration.scope).pathname === '/build/') {
+                                registration.unregister();
+                            }
+                        } catch (err) {
+                            // ignore malformed scope
+                        }
+                    }
+                })
+                .catch(() => {});
+        }
     });
 }

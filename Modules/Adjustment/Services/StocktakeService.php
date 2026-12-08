@@ -55,7 +55,9 @@ class StocktakeService
 
     /**
      * Scan barcode / product_code / variant SKU:
-     * - If already in draft stocktake: increment counted_quantity by $step (or unit ratio if unit barcode scanned).
+     * - If the line was already counted: increment counted_quantity by $step (or unit ratio if unit barcode scanned).
+     * - If the line exists but was only prefilled (not counted yet): counting starts from 0, so counted = $step
+     *   (scans never add on top of a prefilled system quantity).
      * - If not yet in draft stocktake: add new row with counted_quantity = $step.
      *
      * @return array{stocktake: Stocktake, item: StocktakeItem, added_new: bool, increment: int}
@@ -93,32 +95,21 @@ class StocktakeService
 
             if ($existing === null) {
                 $addedNew = true;
-                $counted = $increment;
-                $diffQty = $counted - $sysQty;
-                $existing = StocktakeItem::create([
+                $existing = StocktakeItem::create(array_merge([
                     'stocktake_id' => $lockedStocktake->id,
                     'product_id' => $product->id,
                     'variant_id' => $variantId,
                     'variant_key' => $variantKey,
                     'system_quantity_initial' => $sysQty,
-                    'system_quantity' => $sysQty,
-                    'in_progress_delta' => 0,
-                    'counted_quantity' => $counted,
-                    'difference_quantity' => $diffQty,
-                    'unit_cost' => $costVnd * 100,
-                    'difference_value' => $diffQty * ($costVnd * 100),
-                ]);
+                ], $this->countedPayload($increment, $sysQty, $sysQty, $costVnd)));
             } else {
-                $counted = max(0, (int) $existing->counted_quantity + $increment);
-                $diffQty = $counted - $sysQty;
-                $existing->update([
-                    'system_quantity' => $sysQty,
-                    'in_progress_delta' => $sysQty - (int) $existing->system_quantity_initial,
-                    'counted_quantity' => $counted,
-                    'difference_quantity' => $diffQty,
-                    'unit_cost' => $costVnd * 100,
-                    'difference_value' => $diffQty * ($costVnd * 100),
-                ]);
+                $base = $existing->is_counted ? (int) $existing->counted_quantity : 0;
+                $existing->update($this->countedPayload(
+                    max(0, $base + $increment),
+                    $sysQty,
+                    (int) $existing->system_quantity_initial,
+                    $costVnd
+                ));
             }
 
             $this->recalculateTotals($lockedStocktake);
@@ -180,35 +171,27 @@ class StocktakeService
                 ->first();
 
             if ($existing !== null) {
-                $nextCounted = $countedQuantity !== null
-                    ? max(0, $countedQuantity)
-                    : ((int) $existing->counted_quantity + 1);
-                $diffQty = $nextCounted - $sysQty;
-                $existing->update([
-                    'system_quantity' => $sysQty,
-                    'in_progress_delta' => $sysQty - (int) $existing->system_quantity_initial,
-                    'counted_quantity' => $nextCounted,
-                    'difference_quantity' => $diffQty,
-                    'unit_cost' => $costVnd * 100,
-                    'difference_value' => $diffQty * ($costVnd * 100),
-                ]);
+                $base = $existing->is_counted ? (int) $existing->counted_quantity : 0;
+                $nextCounted = $countedQuantity !== null ? max(0, $countedQuantity) : ($base + 1);
+                $existing->update($this->countedPayload(
+                    $nextCounted,
+                    $sysQty,
+                    (int) $existing->system_quantity_initial,
+                    $costVnd
+                ));
                 $item = $existing;
             } else {
-                $nextCounted = $countedQuantity !== null ? max(0, $countedQuantity) : $sysQty;
-                $diffQty = $nextCounted - $sysQty;
-                $item = StocktakeItem::create([
+                $identity = [
                     'stocktake_id' => $lockedStocktake->id,
                     'product_id' => $product->id,
                     'variant_id' => $vId,
                     'variant_key' => $vKey,
                     'system_quantity_initial' => $sysQty,
-                    'system_quantity' => $sysQty,
-                    'in_progress_delta' => 0,
-                    'counted_quantity' => $nextCounted,
-                    'difference_quantity' => $diffQty,
-                    'unit_cost' => $costVnd * 100,
-                    'difference_value' => $diffQty * ($costVnd * 100),
-                ]);
+                ];
+                // Without an explicit count the line is only prefilled with the system quantity (not counted).
+                $item = StocktakeItem::create(array_merge($identity, $countedQuantity !== null
+                    ? $this->countedPayload(max(0, $countedQuantity), $sysQty, $sysQty, $costVnd)
+                    : $this->uncountedPayload($sysQty, $sysQty, $sysQty, $costVnd)));
             }
 
             $this->recalculateTotals($lockedStocktake);
@@ -254,7 +237,8 @@ class StocktakeService
         Stocktake $stocktake,
         StocktakeItem $item,
         int $countedQuantity,
-        ?string $itemNote = null
+        ?string $itemNote = null,
+        bool $isCounted = true
     ): StocktakeItem {
         if ($countedQuantity < 0) {
             throw ValidationException::withMessages([
@@ -262,7 +246,7 @@ class StocktakeService
             ]);
         }
 
-        return DB::transaction(function () use ($stocktake, $item, $countedQuantity, $itemNote): StocktakeItem {
+        return DB::transaction(function () use ($stocktake, $item, $countedQuantity, $itemNote, $isCounted): StocktakeItem {
             $lockedStocktake = $this->lockAndAssertDraft($stocktake);
 
             /** @var StocktakeItem|null $lockedItem */
@@ -284,16 +268,10 @@ class StocktakeService
                 : null;
 
             [$sysQty, $costVnd] = $this->resolveCurrentSystemStockAndCost($product, $variant);
-            $diffQty = $countedQuantity - $sysQty;
 
-            $updatePayload = [
-                'system_quantity' => $sysQty,
-                'in_progress_delta' => $sysQty - (int) $lockedItem->system_quantity_initial,
-                'counted_quantity' => $countedQuantity,
-                'difference_quantity' => $diffQty,
-                'unit_cost' => $costVnd * 100,
-                'difference_value' => $diffQty * ($costVnd * 100),
-            ];
+            $updatePayload = $isCounted
+                ? $this->countedPayload($countedQuantity, $sysQty, (int) $lockedItem->system_quantity_initial, $costVnd)
+                : $this->uncountedPayload($countedQuantity, $sysQty, (int) $lockedItem->system_quantity_initial, $costVnd);
 
             if ($itemNote !== null) {
                 $trimmed = trim($itemNote);
@@ -337,11 +315,21 @@ class StocktakeService
                     continue;
                 }
 
-                $rawCounted = is_array($entry) ? ($entry['counted_quantity'] ?? 0) : $entry;
-                $counted = max(0, (int) $rawCounted);
+                $rawCounted = is_array($entry) ? ($entry['counted_quantity'] ?? null) : $entry;
+                $hasCountedValue = $rawCounted !== null && $rawCounted !== '';
+                $counted = $hasCountedValue ? max(0, (int) $rawCounted) : (int) $lockedItem->counted_quantity;
                 $itemNote = is_array($entry) && array_key_exists('note', $entry)
                     ? (trim((string) $entry['note']) ?: null)
                     : $lockedItem->note;
+
+                // A line becomes "counted" only by an explicit tick, or when staff actually changed the number.
+                // Untouched prefilled lines stay uncounted and are skipped at balancing.
+                if (is_array($entry) && array_key_exists('is_counted', $entry)) {
+                    $isCounted = filter_var($entry['is_counted'], FILTER_VALIDATE_BOOLEAN);
+                } else {
+                    $isCounted = (bool) $lockedItem->is_counted
+                        || ($hasCountedValue && $counted !== (int) $lockedItem->counted_quantity);
+                }
 
                 $product = Product::without(['media'])->find($lockedItem->product_id);
                 if ($product === null) {
@@ -352,17 +340,19 @@ class StocktakeService
                     : null;
 
                 [$sysQty, $costVnd] = $this->resolveCurrentSystemStockAndCost($product, $variant);
-                $diffQty = $counted - $sysQty;
+                $initialSys = (int) $lockedItem->system_quantity_initial;
 
-                $lockedItem->update([
-                    'system_quantity' => $sysQty,
-                    'in_progress_delta' => $sysQty - (int) $lockedItem->system_quantity_initial,
-                    'counted_quantity' => $counted,
-                    'difference_quantity' => $diffQty,
-                    'unit_cost' => $costVnd * 100,
-                    'difference_value' => $diffQty * ($costVnd * 100),
-                    'note' => $itemNote,
-                ]);
+                if ($isCounted) {
+                    $countChanged = !$lockedItem->is_counted || $counted !== (int) $lockedItem->counted_quantity;
+                    $payload = $countChanged
+                        ? $this->countedPayload($counted, $sysQty, $initialSys, $costVnd)
+                        : []; // unchanged count keeps its original count-time system quantity
+                } else {
+                    $payload = $this->uncountedPayload($counted, $sysQty, $initialSys, $costVnd);
+                }
+
+                $payload['note'] = $itemNote;
+                $lockedItem->update($payload);
             }
 
             $this->recalculateTotals($lockedStocktake);
@@ -415,9 +405,12 @@ class StocktakeService
     }
 
     /**
-     * Balance inventory to match physical counted quantities:
-     * - Re-reads latest system stock under FOR UPDATE lock to handle sales/purchases that occurred while draft was open.
-     * - Calls StockService::setTo(..., StockMovement::TYPE_STOCKTAKE) for every line.
+     * Balance inventory from physical counts:
+     * - Only lines explicitly counted (is_counted) are applied; prefilled/uncounted lines are skipped.
+     * - Each counted line is applied as a DELTA against the system quantity recorded at counting time:
+     *     new_qty = current_qty + (counted_quantity - counted_system_quantity)
+     *   so sales/purchases that happened between counting and balancing are preserved (never overwritten).
+     *   The result is floored at 0 (a physical count can never justify negative stock).
      * - Transitions status to 'balanced' and permanently locks the stocktake.
      */
     public function balance(Stocktake $stocktake, ?int $userId = null): Stocktake
@@ -438,10 +431,23 @@ class StocktakeService
                 ]);
             }
 
+            if (!$items->contains(fn (StocktakeItem $i) => (bool) $i->is_counted)) {
+                throw ValidationException::withMessages([
+                    'items' => ['Chưa có dòng nào được xác nhận đã đếm. Hãy quét mã, nhập số đếm hoặc tích "Đã đếm" trước khi cân bằng.'],
+                ]);
+            }
+
             $totalDiffQty = 0;
             $totalDiffValueRaw = 0;
 
             foreach ($items as $item) {
+                if (!$item->is_counted) {
+                    if ((int) $item->difference_quantity !== 0 || (int) $item->getRawOriginal('difference_value') !== 0) {
+                        $item->update(['difference_quantity' => 0, 'difference_value' => 0]);
+                    }
+                    continue;
+                }
+
                 /** @var Product $lockedProduct */
                 $lockedProduct = Product::without(['media'])
                     ->whereKey($item->product_id)
@@ -477,8 +483,15 @@ class StocktakeService
                 }
 
                 $countedQty = max(0, (int) $item->counted_quantity);
+                $systemAtCount = $item->counted_system_quantity !== null
+                    ? (int) $item->counted_system_quantity
+                    : (int) $item->system_quantity;
                 $inProgressDelta = $latestSystemQty - (int) $item->system_quantity_initial;
-                $diffQty = $countedQty - $latestSystemQty;
+
+                $diffQty = $countedQty - $systemAtCount;
+                if ($diffQty < 0 && $latestSystemQty + $diffQty < 0) {
+                    $diffQty = min(0, -$latestSystemQty);
+                }
                 $diffValueRaw = $diffQty * ($costVnd * 100);
 
                 $item->update([
@@ -489,22 +502,26 @@ class StocktakeService
                     'difference_value' => $diffValueRaw,
                 ]);
 
-                $variantSuffix = $lockedVariant ? ' [' . $lockedVariant->variant_label . ']' : '';
-                $deltaNote = $inProgressDelta !== 0
-                    ? sprintf(' (tồn thay đổi %+d trong lúc kiểm)', $inProgressDelta)
-                    : '';
-                $itemExtra = $item->note ? ' — ' . $item->note : '';
+                if ($diffQty !== 0) {
+                    $variantSuffix = $lockedVariant ? ' [' . $lockedVariant->variant_label . ']' : '';
+                    $sinceCount = $latestSystemQty - $systemAtCount;
+                    $deltaNote = $sinceCount !== 0
+                        ? sprintf(' (tồn thay đổi %+d sau lúc đếm)', $sinceCount)
+                        : '';
+                    $itemExtra = $item->note ? ' — ' . $item->note : '';
 
-                $this->stockService->setTo(
-                    product: $lockedProduct,
-                    targetQuantity: $countedQty,
-                    type: StockMovement::TYPE_STOCKTAKE,
-                    reference: $lockedStocktake,
-                    note: 'Cân bằng kiểm kho ' . $lockedStocktake->reference . $variantSuffix . $deltaNote . $itemExtra,
-                    unitCostVnd: $costVnd,
-                    userId: $userId,
-                    variantId: $variantId
-                );
+                    $this->stockService->move(
+                        product: $lockedProduct,
+                        quantityDelta: $diffQty,
+                        type: StockMovement::TYPE_STOCKTAKE,
+                        reference: $lockedStocktake,
+                        note: 'Cân bằng kiểm kho ' . $lockedStocktake->reference . $variantSuffix . $deltaNote . $itemExtra,
+                        unitCostVnd: $costVnd,
+                        userId: $userId,
+                        enforceStockCheck: false,
+                        variantId: $variantId
+                    );
+                }
 
                 $totalDiffQty += $diffQty;
                 $totalDiffValueRaw += $diffValueRaw;
@@ -577,22 +594,15 @@ class StocktakeService
                     }
 
                     [$sysQty, $costVnd] = $this->resolveCurrentSystemStockAndCost($product, $variant);
-                    $counted = $defaultCountMode === 'zero' ? 0 : max(0, $sysQty);
-                    $diffQty = $counted - $sysQty;
+                    $prefill = $defaultCountMode === 'zero' ? 0 : max(0, $sysQty);
 
-                    StocktakeItem::create([
+                    StocktakeItem::create(array_merge([
                         'stocktake_id' => $stocktake->id,
                         'product_id' => $product->id,
                         'variant_id' => $variant->id,
                         'variant_key' => (int) $variant->id,
                         'system_quantity_initial' => $sysQty,
-                        'system_quantity' => $sysQty,
-                        'in_progress_delta' => 0,
-                        'counted_quantity' => $counted,
-                        'difference_quantity' => $diffQty,
-                        'unit_cost' => $costVnd * 100,
-                        'difference_value' => $diffQty * ($costVnd * 100),
-                    ]);
+                    ], $this->uncountedPayload($prefill, $sysQty, $sysQty, $costVnd)));
 
                     $existingKeys[$key] = true;
                     $added++;
@@ -604,22 +614,15 @@ class StocktakeService
                 }
 
                 [$sysQty, $costVnd] = $this->resolveCurrentSystemStockAndCost($product, null);
-                $counted = $defaultCountMode === 'zero' ? 0 : max(0, $sysQty);
-                $diffQty = $counted - $sysQty;
+                $prefill = $defaultCountMode === 'zero' ? 0 : max(0, $sysQty);
 
-                StocktakeItem::create([
+                StocktakeItem::create(array_merge([
                     'stocktake_id' => $stocktake->id,
                     'product_id' => $product->id,
                     'variant_id' => null,
                     'variant_key' => 0,
                     'system_quantity_initial' => $sysQty,
-                    'system_quantity' => $sysQty,
-                    'in_progress_delta' => 0,
-                    'counted_quantity' => $counted,
-                    'difference_quantity' => $diffQty,
-                    'unit_cost' => $costVnd * 100,
-                    'difference_value' => $diffQty * ($costVnd * 100),
-                ]);
+                ], $this->uncountedPayload($prefill, $sysQty, $sysQty, $costVnd)));
 
                 $existingKeys[$key] = true;
                 $added++;
@@ -710,6 +713,48 @@ class StocktakeService
         return [
             (int) $product->product_quantity,
             max(0, (int) round($product->product_cost)),
+        ];
+    }
+
+    /**
+     * Row attributes for a line that staff explicitly counted now.
+     *
+     * @return array<string, mixed>
+     */
+    private function countedPayload(int $countedQty, int $sysQty, int $initialSysQty, int $costVnd): array
+    {
+        $diffQty = $countedQty - $sysQty;
+
+        return [
+            'system_quantity' => $sysQty,
+            'in_progress_delta' => $sysQty - $initialSysQty,
+            'counted_quantity' => max(0, $countedQty),
+            'is_counted' => true,
+            'counted_at' => now(),
+            'counted_system_quantity' => $sysQty,
+            'difference_quantity' => $diffQty,
+            'unit_cost' => $costVnd * 100,
+            'difference_value' => $diffQty * ($costVnd * 100),
+        ];
+    }
+
+    /**
+     * Row attributes for a line that is only prefilled (not counted): no difference, skipped at balancing.
+     *
+     * @return array<string, mixed>
+     */
+    private function uncountedPayload(int $prefillQty, int $sysQty, int $initialSysQty, int $costVnd): array
+    {
+        return [
+            'system_quantity' => $sysQty,
+            'in_progress_delta' => $sysQty - $initialSysQty,
+            'counted_quantity' => max(0, $prefillQty),
+            'is_counted' => false,
+            'counted_at' => null,
+            'counted_system_quantity' => null,
+            'difference_quantity' => 0,
+            'unit_cost' => $costVnd * 100,
+            'difference_value' => 0,
         ];
     }
 

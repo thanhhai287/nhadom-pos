@@ -2,6 +2,7 @@
 
 namespace Modules\Product\Exports;
 
+use App\Support\SpreadsheetSanitizer;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Gate;
 use Maatwebsite\Excel\Concerns\FromQuery;
@@ -99,13 +100,14 @@ class ProductsExport implements FromQuery, WithHeadings, WithMapping, ShouldAuto
      */
     public function map($product): array
     {
-        $row = [
+        // Chuỗi do người dùng nhập phải qua SpreadsheetSanitizer để chống formula injection.
+        $row = SpreadsheetSanitizer::row([
             (string) ($product->product_code ?? ''),
             (string) ($product->product_barcode ?? ''),
             (string) $product->product_name,
             (string) ($product->category?->category_name ?? ''),
             (string) ($product->product_unit ?? 'Cái'),
-        ];
+        ]);
 
         if ($this->canViewCost) {
             $row[] = (int) round($product->product_cost);
@@ -114,7 +116,7 @@ class ProductsExport implements FromQuery, WithHeadings, WithMapping, ShouldAuto
         $row[] = (int) round($product->product_price);
         $row[] = (int) $product->product_quantity;
         $row[] = (int) ($product->product_stock_alert ?? 0);
-        $row[] = (string) ($product->product_note ?? '');
+        $row[] = SpreadsheetSanitizer::cell((string) ($product->product_note ?? ''));
 
         return $row;
     }

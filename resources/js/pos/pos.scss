@@ -2984,6 +2984,35 @@
     font-size: 0.82rem;
 }
 
+.pos-offline-queue__discard-warning {
+    flex-basis: 100%;
+    color: var(--pos-danger);
+    font-size: 0.82rem;
+    font-weight: 600;
+}
+
+.pos-offline-queue__card.is-foreign {
+    opacity: 0.85;
+}
+
+.pos-offline-queue__foreign {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.4rem;
+    margin-top: 0.35rem;
+    padding: 0.35rem 0.55rem;
+    border-radius: 6px;
+    background: var(--pos-warning-bg);
+    color: var(--pos-warning-text);
+    font-size: 0.82rem;
+    font-weight: 600;
+}
+
+/* The checkout drawer receives programmatic focus (focus trap); no outline on the container itself */
+.pos-checkout-drawer:focus {
+    outline: none;
+}
+
 /* T36 — High-Contrast Dark Theme Customer Display (/app/pos/customer-display) */
 .nd-customer-display-body {
     margin: 0;

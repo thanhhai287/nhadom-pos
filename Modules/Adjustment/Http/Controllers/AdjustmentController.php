@@ -41,9 +41,16 @@ class AdjustmentController extends Controller
             'reference'   => 'required|string|max:255',
             'date'        => 'required|date',
             'note'        => 'nullable|string|max:1000',
-            'product_ids' => 'required',
-            'quantities'  => 'required',
-            'types'       => 'required',
+            'product_ids'   => 'required|array|min:1|max:500',
+            'product_ids.*' => 'required|integer|distinct|exists:products,id',
+            'quantities'    => 'required|array|size:' . count((array) $request->input('product_ids', [])),
+            'quantities.*'  => 'required|integer|min:1|max:1000000',
+            'types'         => 'required|array|size:' . count((array) $request->input('product_ids', [])),
+            'types.*'       => 'required|string|in:add,sub',
+        ], [
+            'product_ids.*.distinct' => 'Mỗi sản phẩm chỉ được xuất hiện một lần trong phiếu điều chỉnh.',
+            'quantities.*.min' => 'Số lượng điều chỉnh phải lớn hơn 0.',
+            'types.*.in' => 'Loại điều chỉnh không hợp lệ.',
         ]);
 
         DB::transaction(function () use ($request) {
@@ -77,7 +84,8 @@ class AdjustmentController extends Controller
                     type: StockMovement::TYPE_ADJUSTMENT,
                     reference: $adjustment,
                     note: $request->note ?: ('Điều chỉnh kho ' . $adjustment->reference),
-                    userId: auth()->id()
+                    userId: auth()->id(),
+                    enforceStockCheck: true
                 );
             }
         });
@@ -109,9 +117,16 @@ class AdjustmentController extends Controller
             'reference'   => 'required|string|max:255',
             'date'        => 'required|date',
             'note'        => 'nullable|string|max:1000',
-            'product_ids' => 'required',
-            'quantities'  => 'required',
-            'types'       => 'required',
+            'product_ids'   => 'required|array|min:1|max:500',
+            'product_ids.*' => 'required|integer|distinct|exists:products,id',
+            'quantities'    => 'required|array|size:' . count((array) $request->input('product_ids', [])),
+            'quantities.*'  => 'required|integer|min:1|max:1000000',
+            'types'         => 'required|array|size:' . count((array) $request->input('product_ids', [])),
+            'types.*'       => 'required|string|in:add,sub',
+        ], [
+            'product_ids.*.distinct' => 'Mỗi sản phẩm chỉ được xuất hiện một lần trong phiếu điều chỉnh.',
+            'quantities.*.min' => 'Số lượng điều chỉnh phải lớn hơn 0.',
+            'types.*.in' => 'Loại điều chỉnh không hợp lệ.',
         ]);
 
         DB::transaction(function () use ($request, $adjustment) {
@@ -133,7 +148,8 @@ class AdjustmentController extends Controller
                         type: StockMovement::TYPE_ADJUSTMENT,
                         reference: $adjustment,
                         note: 'Đảo điều chỉnh cũ khi cập nhật ' . $adjustment->reference,
-                        userId: auth()->id()
+                        userId: auth()->id(),
+                        enforceStockCheck: true
                     );
                 }
 
@@ -165,7 +181,8 @@ class AdjustmentController extends Controller
                     type: StockMovement::TYPE_ADJUSTMENT,
                     reference: $adjustment,
                     note: $request->note ?: ('Điều chỉnh kho (cập nhật) ' . $adjustment->reference),
-                    userId: auth()->id()
+                    userId: auth()->id(),
+                    enforceStockCheck: true
                 );
             }
         });
@@ -192,7 +209,8 @@ class AdjustmentController extends Controller
                         type: StockMovement::TYPE_ADJUSTMENT,
                         reference: null,
                         note: 'Hoàn điều chỉnh do xóa phiếu ' . $adjustment->reference,
-                        userId: auth()->id()
+                        userId: auth()->id(),
+                        enforceStockCheck: true
                     );
                 }
 

@@ -12,6 +12,11 @@ use Yajra\DataTables\Services\DataTable;
 
 class SalesDataTable extends DataTable
 {
+    /**
+     * Xuất Excel phía server có chống formula injection (ô bắt đầu bằng = + - @ ...).
+     */
+    protected string $exportClass = \App\Support\SanitizedDataTablesExportHandler::class;
+
 
     public function dataTable($query) {
         return datatables()
@@ -39,7 +44,8 @@ class SalesDataTable extends DataTable
     }
 
     public function query(Sale $model) {
-        $baseQuery = $model->newQuery();
+        // Cashiers (without view_all_sales) only see the sales they created.
+        $baseQuery = $model->newQuery()->visibleTo(auth()->user());
         if (\Illuminate\Support\Facades\Schema::hasTable('e_invoices')) {
             $baseQuery->with(['issuedEInvoice']);
         }

@@ -35,6 +35,56 @@ export function resolveDefaultSaleUnit(product) {
     );
 }
 
+/**
+ * Variant price for a sale unit — 1:1 with PHP ProductVariant::getEffectivePrice():
+ * base = variant.price × ratio, then the parent product's catalog discount
+ * (percentage on the multiplied base; fixed amount only for ratio 1).
+ * `discountSource` is the product (or a cart line carrying the product_* discount fields).
+ */
+export function computeVariantUnitPrice(discountSource, variantOrBasePrice, unitRatio = 1) {
+    const ratio = Math.max(1, Number.parseInt(unitRatio, 10) || 1);
+    const rawBase =
+        variantOrBasePrice !== null && typeof variantOrBasePrice === 'object'
+            ? variantOrBasePrice.price ?? variantOrBasePrice.effective_price
+            : variantOrBasePrice;
+    const basePrice = Math.round(Number(rawBase) || 0) * ratio;
+
+    if (discountSource && Number(discountSource.product_is_discount) === 1) {
+        const percentage = Number.parseInt(discountSource.product_discount_percentage, 10) || 0;
+        const amount = Math.round(Number(discountSource.product_discount_amount) || 0);
+
+        if (percentage > 0) {
+            return Math.max(0, Math.round((basePrice * (100 - percentage)) / 100));
+        }
+        if (amount > 0 && ratio === 1) {
+            return Math.max(0, basePrice - amount);
+        }
+    }
+
+    return Math.max(0, basePrice);
+}
+
+/**
+ * Retail (pre-wholesale) unit price of a catalog product for the chosen unit/variant.
+ */
+export function resolveCatalogLinePrice(product, unit = null, variant = null) {
+    const unitRatio = unit ? Math.max(1, Number.parseInt(unit.ratio, 10) || 1) : 1;
+    if (variant) {
+        return computeVariantUnitPrice(product, variant, unitRatio);
+    }
+    if (unit) {
+        return Number(unit.effective_price ?? unit.price) || 0;
+    }
+    return Number(product?.product_price) || 0;
+}
+
+export function resolveVariantBasePrice(variant) {
+    if (!variant) {
+        return null;
+    }
+    return Math.round(Number(variant.price ?? variant.effective_price) || 0);
+}
+
 export function sanitizeDiscount(raw) {
     if (!raw || typeof raw !== 'object') {
         return { type: 'amount', value: 0 };
@@ -432,15 +482,8 @@ export function useCart(options = {}) {
         const unitRatio = chosenUnit ? Math.max(1, Number.parseInt(chosenUnit.ratio, 10) || 1) : 1;
         const variantId = chosenVariant && chosenVariant.id ? Number(chosenVariant.id) : null;
         const variantLabel = chosenVariant ? String(chosenVariant.variant_label || '') : null;
-        const variantBasePrice = chosenVariant
-            ? Number(chosenVariant.effective_price ?? chosenVariant.price) || 0
-            : null;
-        const resolvedPrice =
-            variantBasePrice !== null
-                ? variantBasePrice * unitRatio
-                : chosenUnit
-                  ? Number(chosenUnit.effective_price ?? chosenUnit.price) || 0
-                  : Number(product.product_price) || 0;
+        const variantBasePrice = resolveVariantBasePrice(chosenVariant);
+        const resolvedPrice = resolveCatalogLinePrice(product, chosenUnit, chosenVariant);
 
         const targetKey = buildCartLineKey(productId, unitId, variantId);
         const existingIndex = items.value.findIndex((entry) => entry.line_key === targetKey);
@@ -516,7 +559,7 @@ export function useCart(options = {}) {
         current.unit_ratio = nextRatio;
         const nextRetailPrice =
             current.variant_id && current.variant_price !== null
-                ? Number(current.variant_price) * nextRatio
+                ? computeVariantUnitPrice(current, current.variant_price, nextRatio)
                 : Number(targetUnit.effective_price ?? targetUnit.price) || 0;
         current.retail_price = nextRetailPrice;
         current.product_price = nextRetailPrice;

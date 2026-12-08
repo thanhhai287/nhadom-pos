@@ -20,8 +20,9 @@ class StoreSaleRequest extends FormRequest
             'tax_percentage' => 'nullable|integer|min:0|max:100',
             'discount_percentage' => 'nullable|integer|min:0|max:100',
             'shipping_amount' => 'nullable|numeric',
-            'total_amount' => 'required|numeric',
-            'paid_amount' => 'required|numeric',
+            // Ignored: the controller recomputes the total from the server-side cart.
+            'total_amount' => 'nullable|numeric',
+            'paid_amount' => 'required|numeric|min:0|max:100000000000',
             'status' => 'required|string|max:255',
             'payment_method' => 'required|string|max:255',
             'note' => 'nullable|string|max:1000'

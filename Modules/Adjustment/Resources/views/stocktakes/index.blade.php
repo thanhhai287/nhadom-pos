@@ -101,7 +101,11 @@
                                             {{ $st->total_difference_qty > 0 ? '+' . number_format($st->total_difference_qty) : number_format($st->total_difference_qty) }}
                                         </td>
                                         <td class="text-right font-weight-bold {{ $st->total_difference_value > 0 ? 'text-success' : ($st->total_difference_value < 0 ? 'text-danger' : 'text-muted') }}">
-                                            {{ $st->total_difference_value > 0 ? '+' . format_currency($st->total_difference_value) : format_currency($st->total_difference_value) }}
+                                            @can('view_cost_and_profit')
+                                                {{ $st->total_difference_value > 0 ? '+' . format_currency($st->total_difference_value) : format_currency($st->total_difference_value) }}
+                                            @else
+                                                —
+                                            @endcan
                                         </td>
                                         <td class="small">
                                             <div>Tạo: {{ $st->creator?->name ?? '—' }}</div>

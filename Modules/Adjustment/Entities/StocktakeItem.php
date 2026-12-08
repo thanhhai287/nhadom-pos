@@ -23,6 +23,9 @@ class StocktakeItem extends Model
         'in_progress_delta' => 'integer',
         'counted_quantity' => 'integer',
         'difference_quantity' => 'integer',
+        'is_counted' => 'boolean',
+        'counted_at' => 'datetime',
+        'counted_system_quantity' => 'integer',
     ];
 
     public function stocktake(): BelongsTo

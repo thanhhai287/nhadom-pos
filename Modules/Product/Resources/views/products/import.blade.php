@@ -61,6 +61,12 @@
                         </div>
                     @endif
 
+                    @if(!empty($preview['cost_ignored']))
+                        <div class="alert alert-info small">
+                            <i class="bi bi-info-circle mr-1"></i> Cột "Giá vốn" trong file được bỏ qua vì tài khoản của bạn không có quyền xem giá vốn: sản phẩm mới có giá vốn 0, sản phẩm đã có giữ nguyên giá vốn hiện tại.
+                        </div>
+                    @endif
+
                     @if(!empty($preview['valid_rows']))
                         <div class="table-responsive mb-3" style="max-height: 420px; overflow: auto;">
                             <table class="table table-sm table-bordered table-hover mb-0">
@@ -72,7 +78,9 @@
                                         <th>Tên sản phẩm</th>
                                         <th>Danh mục</th>
                                         <th>ĐVT</th>
-                                        <th class="text-right">Giá vốn</th>
+                                        @if(empty($preview['cost_ignored']))
+                                            <th class="text-right">Giá vốn</th>
+                                        @endif
                                         <th class="text-right">Giá bán</th>
                                         <th class="text-right">Tồn đầu kỳ</th>
                                         <th>Trạng thái</th>
@@ -92,7 +100,9 @@
                                                 @endif
                                             </td>
                                             <td>{{ $row['product_unit'] }}</td>
-                                            <td class="text-right">{{ format_currency($row['product_cost']) }}</td>
+                                            @if(empty($preview['cost_ignored']))
+                                                <td class="text-right">{{ format_currency($row['product_cost'] ?? 0) }}</td>
+                                            @endif
                                             <td class="text-right">{{ format_currency($row['product_price']) }}</td>
                                             <td class="text-right">{{ number_format($row['opening_quantity']) }}</td>
                                             <td>

@@ -27,6 +27,7 @@
         "@zxing/library": "^0.21.3",
         "autoprefixer": "^10.3.1",
         "html2canvas": "^1.4.1",
+        "vue": "^3.4.19",
         "vue-web-screen-shot": "^1.5.3"
     },
     "type": "module"

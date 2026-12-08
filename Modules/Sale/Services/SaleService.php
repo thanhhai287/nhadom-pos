@@ -61,14 +61,22 @@ class SaleService
             }
         }
 
+        $offlineSoldAt = $this->resolveOfflineSoldAt($data);
+        $createdNewSale = false;
+
         try {
-            $completedSale = DB::transaction(function () use ($data, $user, $clientUuid) {
-                if ($clientUuid !== null) {
-                    $existingInTx = Sale::query()->where('client_uuid', $clientUuid)->lockForUpdate()->first();
-                    if ($existingInTx !== null) {
-                        return $existingInTx;
-                    }
-                }
+            $completedSale = DB::transaction(function () use ($data, $user, $clientUuid, $offlineSoldAt, &$createdNewSale) {
+                $createdNewSale = false;
+
+                // Lock order (deadlock-safe, shared with other flows): customer → products/stock →
+                // promotions/vouchers → cash account. The customer row is locked FIRST, before any
+                // consistent (non-locking) read in this transaction, so the REPEATABLE READ snapshot
+                // used by the debt / credit-limit check is taken only after concurrent credit sales
+                // for the same customer have committed.
+                $customerId = !empty($data['customer_id']) ? (int) $data['customer_id'] : 1;
+                $customer = $customerId === 1
+                    ? Customer::with('group')->findOrFail($customerId)
+                    : Customer::with('group')->whereKey($customerId)->lockForUpdate()->firstOrFail();
 
                 $items = $data['items'];
                 $productIds = collect($items)
@@ -90,6 +98,17 @@ class SaleService
                     throw ValidationException::withMessages([
                         'items' => ['Một hoặc nhiều sản phẩm trong giỏ hàng không tồn tại.'],
                     ]);
+                }
+
+                // Idempotent replay check AFTER the row locks above (a concurrent duplicate request for
+                // the same cart waits on those locks). Deliberately a plain read: a locking read on a
+                // non-existent client_uuid would take an InnoDB gap lock and deadlock concurrent
+                // checkouts on insert. Remaining races are resolved by the unique index (see catch).
+                if ($clientUuid !== null) {
+                    $existingInTx = Sale::query()->where('client_uuid', $clientUuid)->first();
+                    if ($existingInTx !== null) {
+                        return $existingInTx;
+                    }
                 }
 
                 $unitsByProduct = ProductUnit::query()
@@ -179,17 +198,19 @@ class SaleService
                 $allowNegativeStock = $setting ? (bool) ($setting->allow_negative_stock ?? true) : true;
                 $requireShift = $setting ? (bool) ($setting->require_shift ?? false) : false;
 
-                $openShift = app(CashShiftService::class)->getOpenShiftForUser($user);
+                $cashShiftService = app(CashShiftService::class);
+                // Offline-synced sale: attribute to the seller's shift that was open when the sale was made.
+                $openShift = $offlineSoldAt !== null
+                    ? $cashShiftService->findShiftOpenAt($user, $offlineSoldAt)
+                    : null;
+                if ($openShift === null) {
+                    $openShift = $cashShiftService->getOpenShiftForUser($user);
+                }
                 if ($requireShift && $openShift === null) {
                     throw ValidationException::withMessages([
                         'shift' => ['Cửa hàng yêu cầu mở ca bán hàng trước khi thanh toán. Vui lòng mở ca làm việc.'],
                     ]);
                 }
-
-                $customerId = !empty($data['customer_id']) ? (int) $data['customer_id'] : 1;
-                $customer = (int) $customerId === 1
-                    ? Customer::with('group')->findOrFail($customerId)
-                    : Customer::with('group')->whereKey($customerId)->lockForUpdate()->firstOrFail();
 
                 $pricingService = app(PricingService::class);
                 $costingService = app(CostingService::class);
@@ -869,7 +890,8 @@ class SaleService
 
                 $paymentMethodLabel = $this->resolvePrimaryPaymentLabel($paymentEntries, $dueVnd);
                 $paymentRef = make_pos_payment_ref($clientUuid);
-                $nowFormatted = now()->format('Y-m-d H:i:s');
+                // Offline-synced sales are booked at the time they were actually sold (app timezone).
+                $nowFormatted = ($offlineSoldAt ?? now())->format('Y-m-d H:i:s');
 
                 $orderNote = isset($data['note']) ? trim((string) $data['note']) : null;
                 if ($orderNote === '') {
@@ -913,6 +935,11 @@ class SaleService
                     'payment_method' => $paymentMethodLabel,
                     'note' => $orderNote,
                 ];
+
+                if ($offlineSoldAt !== null) {
+                    // Sales index / date filters use created_at; keep it consistent with the sale date.
+                    $saleCreatePayload['created_at'] = $nowFormatted;
+                }
 
                 if (Schema::hasColumn('sales', 'buyer_tax_code')) {
                     $saleCreatePayload['buyer_tax_code'] = isset($data['buyer_tax_code']) && trim((string) $data['buyer_tax_code']) !== ''
@@ -1078,13 +1105,15 @@ class SaleService
 
                 $freshSale = $sale->fresh();
                 $freshSale->creditWarnings = $creditWarnings;
+                $createdNewSale = true;
 
                 return $freshSale;
-            });
+            }, 3);
 
             $createdSaleSetting = Schema::hasTable('settings') ? Setting::without(['currency'])->first() : null;
             if (
-                $createdSaleSetting !== null
+                $createdNewSale
+                && $createdSaleSetting !== null
                 && (string) ($createdSaleSetting->einvoice_issue_mode ?? 'manual') === 'auto_on_checkout'
                 && Schema::hasTable('e_invoices')
             ) {
@@ -1093,6 +1122,8 @@ class SaleService
 
             return $completedSale;
         } catch (QueryException $e) {
+            // Concurrent duplicate of the same client_uuid (unique violation, or a deadlock that
+            // survived the retries): replay the sale that won the race instead of failing with 500.
             if ($clientUuid !== null) {
                 $existing = Sale::query()->where('client_uuid', $clientUuid)->first();
                 if ($existing !== null) {
@@ -1102,6 +1133,202 @@ class SaleService
 
             throw $e;
         }
+    }
+
+    /**
+     * Delete a sale with a full, atomic reversal of its side effects:
+     * stock (mirrors the sale's own stock-movement ledger, so units/variants/gifts and
+     * never-deducted orders are handled exactly), loyalty points earned/redeemed, promotion and
+     * voucher usage counters; cash vouchers are voided by the Cashbook `Sale::deleting` hook and
+     * customer debt is re-synced by the People `Sale::deleted` hook.
+     *
+     * Refused (ValidationException) when the sale has sale returns, an issued / issuing /
+     * cancelled / replaced e-invoice or a non-cancelled shipment.
+     */
+    public function deleteSale(Sale $sale, User $user): void
+    {
+        DB::transaction(function () use ($sale, $user): void {
+            /** @var Sale $lockedSale */
+            $lockedSale = Sale::query()->whereKey($sale->id)->lockForUpdate()->firstOrFail();
+
+            // Issued / issuing / cancelled / replaced e-invoices are legal or in-flight records and
+            // e_invoices.sale_id is ON DELETE RESTRICT: such sales can never be deleted. Pending or
+            // failed attempts carry no legal effect and are removed together with the sale.
+            if (Schema::hasTable('e_invoices')) {
+                $blockingInvoice = $lockedSale->eInvoices()
+                    ->whereIn('status', ['issued', 'issuing', 'cancelled', 'replaced'])
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($blockingInvoice !== null) {
+                    throw ValidationException::withMessages([
+                        'e_invoice' => [match ((string) $blockingInvoice->status) {
+                            'issued' => 'Đơn bán hàng đã phát hành hóa đơn điện tử nên không thể xóa.',
+                            'issuing' => 'Đơn bán hàng đang được phát hành hóa đơn điện tử nên tạm thời không thể xóa.',
+                            default => 'Đơn bán hàng có hóa đơn điện tử đã hủy/thay thế (hồ sơ pháp lý phải lưu giữ) nên không thể xóa.',
+                        }],
+                    ]);
+                }
+            }
+
+            if (Schema::hasTable('sale_returns') && DB::table('sale_returns')->where('sale_id', $lockedSale->id)->exists()) {
+                throw ValidationException::withMessages([
+                    'sale_returns' => ['Đơn bán hàng đã có phiếu trả hàng nên không thể xóa. Vui lòng xử lý các phiếu trả hàng trước.'],
+                ]);
+            }
+
+            if (
+                Schema::hasTable('shipments')
+                && DB::table('shipments')->where('sale_id', $lockedSale->id)->where('status', '!=', 'cancelled')->exists()
+            ) {
+                throw ValidationException::withMessages([
+                    'shipments' => ['Đơn bán hàng đang có vận đơn giao hàng nên không thể xóa. Vui lòng hủy vận đơn trước.'],
+                ]);
+            }
+
+            // Lock order: customer → products/stock → promotions → vouchers (same as checkout).
+            $customer = null;
+            if ($lockedSale->customer_id && (int) $lockedSale->customer_id !== 1) {
+                /** @var Customer|null $customer */
+                $customer = Customer::query()->whereKey($lockedSale->customer_id)->lockForUpdate()->first();
+            }
+
+            // 1) Stock: reverse the net quantity this sale moved, per product/variant.
+            $netMovements = StockMovement::query()
+                ->where('reference_type', $lockedSale->getMorphClass())
+                ->where('reference_id', $lockedSale->id)
+                ->select('product_id', 'variant_id')
+                ->selectRaw('SUM(quantity) as net_quantity')
+                ->selectRaw('MAX(unit_cost) as max_unit_cost')
+                ->groupBy('product_id', 'variant_id')
+                ->orderBy('product_id')
+                ->orderBy('variant_id')
+                ->get();
+
+            // Sales booked before the stock ledger existed have no movements and are not touched:
+            // historically some of them (old /store-sale) never deducted stock at all.
+            $stockService = app(StockService::class);
+            $note = 'Hoàn kho do xóa đơn bán ' . $lockedSale->reference;
+
+            foreach ($netMovements as $row) {
+                $netQuantity = (int) $row->net_quantity;
+                if ($netQuantity >= 0 || !$row->product_id || !Product::query()->whereKey($row->product_id)->exists()) {
+                    continue;
+                }
+                if ($row->variant_id && !ProductVariant::query()->whereKey($row->variant_id)->exists()) {
+                    continue;
+                }
+
+                $stockService->move(
+                    product: (int) $row->product_id,
+                    quantityDelta: -$netQuantity,
+                    type: StockMovement::TYPE_SALE_RETURN,
+                    reference: $lockedSale,
+                    note: $note,
+                    unitCostVnd: (int) round(((int) $row->max_unit_cost) / 100),
+                    userId: $user->id,
+                    enforceStockCheck: false,
+                    variantId: $row->variant_id ? (int) $row->variant_id : null
+                );
+            }
+
+            // 2) Loyalty: take back earned points, give back redeemed points.
+            if ($customer !== null) {
+                $loyaltyService = app(LoyaltyService::class);
+                $loyaltyService->reverseEarnedForDeletedSale($customer, $lockedSale, $user);
+                $loyaltyService->restoreRedeemedForDeletedSale($customer, $lockedSale, $user);
+            }
+
+            // 3) Promotion usage counters.
+            if (Schema::hasTable('sale_promotions')) {
+                $promotionUses = SalePromotion::query()
+                    ->where('sale_id', $lockedSale->id)
+                    ->whereNotNull('promotion_id')
+                    ->selectRaw('promotion_id, COUNT(*) as uses')
+                    ->groupBy('promotion_id')
+                    ->pluck('uses', 'promotion_id');
+
+                if ($promotionUses->isNotEmpty()) {
+                    $promotions = Promotion::query()
+                        ->whereIn('id', $promotionUses->keys()->all())
+                        ->orderBy('id')
+                        ->lockForUpdate()
+                        ->get();
+                    foreach ($promotions as $promotion) {
+                        $decrement = min((int) $promotion->used_count, (int) $promotionUses[$promotion->id]);
+                        if ($decrement > 0) {
+                            $promotion->decrement('used_count', $decrement);
+                        }
+                    }
+                }
+            }
+
+            // 4) Voucher usage counters (usage rows cascade with the sale).
+            if (Schema::hasTable('voucher_usages')) {
+                $voucherUses = VoucherUsage::query()
+                    ->where('sale_id', $lockedSale->id)
+                    ->selectRaw('voucher_id, COUNT(*) as uses')
+                    ->groupBy('voucher_id')
+                    ->pluck('uses', 'voucher_id');
+
+                if ($voucherUses->isNotEmpty()) {
+                    $vouchers = Voucher::query()
+                        ->whereIn('id', $voucherUses->keys()->all())
+                        ->orderBy('id')
+                        ->lockForUpdate()
+                        ->get();
+                    foreach ($vouchers as $voucher) {
+                        $decrement = min((int) $voucher->used_count, (int) $voucherUses[$voucher->id]);
+                        if ($decrement > 0) {
+                            $voucher->decrement('used_count', $decrement);
+                        }
+                    }
+                }
+            }
+
+            // 5) Remove non-legal e-invoice attempts (pending / failed) that would block the RESTRICT FK.
+            if (Schema::hasTable('e_invoices')) {
+                $lockedSale->eInvoices()->whereIn('status', ['pending', 'failed'])->delete();
+            }
+
+            // 5b) Bank transfers matched to this sale go back to the unmatched queue (money was received;
+            //     staff can re-assign it), instead of staying "processed" with no sale.
+            if (Schema::hasTable('bank_transactions')) {
+                DB::table('bank_transactions')
+                    ->where('matched_sale_id', $lockedSale->id)
+                    ->update(['matched_sale_id' => null, 'processed_at' => null, 'updated_at' => now()]);
+            }
+
+            // 6) Delete: Cashbook hook voids receipts of the sale & its payments; lines, payments,
+            //    sale_promotions and voucher_usages cascade; People hook re-syncs customer debt.
+            $lockedSale->delete();
+        });
+    }
+
+    /**
+     * Resolve the real sale time of an offline-queued sale (client clock, ISO-8601 with offset).
+     * Accepted only within [now - 7 days, now + 5 minutes]; otherwise null (booked at sync time).
+     */
+    private function resolveOfflineSoldAt(array $data): ?CarbonImmutable
+    {
+        if (empty($data['is_offline_sync']) || empty($data['offline_sold_at']) || !is_string($data['offline_sold_at'])) {
+            return null;
+        }
+
+        try {
+            $soldAt = CarbonImmutable::parse($data['offline_sold_at'])
+                ->setTimezone((string) config('app.timezone', 'Asia/Ho_Chi_Minh'));
+        } catch (\Throwable) {
+            return null;
+        }
+
+        $now = CarbonImmutable::now();
+        if ($soldAt->lt($now->subDays(7)) || $soldAt->gt($now->addMinutes(5))) {
+            return null;
+        }
+
+        // Small forward clock skew is tolerated but never books a sale in the future.
+        return $soldAt->gt($now) ? $now : $soldAt;
     }
 
     /**

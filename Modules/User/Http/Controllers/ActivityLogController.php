@@ -142,6 +142,29 @@ class ActivityLogController extends Controller
         ];
     }
 
+    /**
+     * Thuộc tính không bao giờ hiển thị trên nhật ký (mã bí mật trong link công khai, mật khẩu...),
+     * cộng thêm các cột giá vốn khi người xem không có quyền view_cost_and_profit.
+     *
+     * @return array<int, string>
+     */
+    public static function hiddenAttributes(bool $canViewCost): array
+    {
+        $hidden = [
+            'password',
+            'remember_token',
+            'token',
+            'public_order_token',
+            'public_debt_token',
+        ];
+
+        if (!$canViewCost) {
+            array_push($hidden, 'product_cost', 'cost', 'cost_price', 'unit_cost', 'total_cost', 'cogs_amount', 'gross_profit');
+        }
+
+        return $hidden;
+    }
+
     public function index(Request $request): View
     {
         abort_if(Gate::denies('access_activity_log'), 403);
@@ -195,6 +218,7 @@ class ActivityLogController extends Controller
             'eventLabels' => self::eventLabels(),
             'attributeLabels' => self::attributeLabels(),
             'monetaryAttributes' => self::monetaryAttributes(),
+            'hiddenAttributes' => self::hiddenAttributes(Gate::allows('view_cost_and_profit')),
             'filters' => [
                 'user_id' => $validated['user_id'] ?? '',
                 'subject_type' => $validated['subject_type'] ?? '',

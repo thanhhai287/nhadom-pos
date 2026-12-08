@@ -2,6 +2,7 @@ import { computed, ref } from 'vue';
 import {
     extractApiError,
     fetchPosCsrfToken,
+    probePosServer,
     setCsrfToken,
     submitPosCheckout,
 } from '../api';
@@ -16,6 +17,82 @@ import {
 export const OFFLINE_CASH_ONLY_MESSAGE = 'Đang ngoại tuyến: chỉ hỗ trợ thanh toán Tiền mặt';
 export const OFFLINE_SESSION_EXPIRED_MESSAGE =
     'Phiên đăng nhập đã hết hạn. Toàn bộ đơn ngoại tuyến vẫn được giữ an toàn trên thiết bị — vui lòng đăng nhập lại để tiếp tục đồng bộ.';
+
+export const OFFLINE_FOREIGN_ORDER_MESSAGE =
+    'Đơn của nhân viên khác — cần đăng nhập đúng tài khoản để đồng bộ';
+export const OFFLINE_PROBE_INTERVAL_MS = 15000;
+const OFFLINE_SYNC_LOCK_NAME = 'nhadom-pos-offline-sync';
+
+/**
+ * ISO-8601 timestamp WITH the device's timezone offset, e.g. 2026-12-08T09:15:00+07:00.
+ */
+export function formatIsoWithOffset(input = new Date()) {
+    const date = input instanceof Date ? input : new Date(input);
+    if (Number.isNaN(date.getTime())) {
+        return null;
+    }
+
+    const pad = (value) => String(Math.abs(Math.trunc(value))).padStart(2, '0');
+    const offsetMinutes = -date.getTimezoneOffset();
+    const sign = offsetMinutes >= 0 ? '+' : '-';
+
+    return (
+        `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}` +
+        `T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}` +
+        `${sign}${pad(offsetMinutes / 60)}:${pad(offsetMinutes % 60)}`
+    );
+}
+
+export function normalizeQueueUserId(value) {
+    if (value === null || value === undefined || value === '' || value === 0 || value === '0') {
+        return null;
+    }
+    return String(value);
+}
+
+/**
+ * Orders queued before per-user scoping existed carry no user_id: any logged-in user may sync them.
+ */
+export function isOfflineOrderOwnedBy(order, userId) {
+    const current = normalizeQueueUserId(userId);
+    if (current === null) {
+        return true;
+    }
+    const owner = normalizeQueueUserId(order ? order.user_id : null);
+    return owner === null || owner === current;
+}
+
+function buildSyncPayload(order) {
+    const payload = { ...(order && order.payload ? order.payload : {}) };
+    // The server books the sale for the authenticated user; never send a user id from the device.
+    delete payload.user_id;
+    payload.is_offline_sync = true;
+    if (!payload.offline_sold_at) {
+        const fallback = formatIsoWithOffset(order?.sold_at || order?.created_at || new Date());
+        if (fallback) {
+            payload.offline_sold_at = fallback;
+        }
+    }
+    return payload;
+}
+
+async function runWithCrossTabLock(task) {
+    const locks = typeof navigator !== 'undefined' && navigator ? navigator.locks : null;
+    if (!locks || typeof locks.request !== 'function') {
+        return task();
+    }
+
+    let ran = false;
+    const result = await locks.request(OFFLINE_SYNC_LOCK_NAME, { ifAvailable: true }, async (lock) => {
+        if (!lock) {
+            return null;
+        }
+        ran = true;
+        return task();
+    });
+
+    return ran ? result : null;
+}
 
 export function validateOfflineCheckout({ payments = [], shortfall = 0 } = {}) {
     if (!Array.isArray(payments) || payments.length === 0) {
@@ -56,6 +133,13 @@ export function useOfflineQueue(options = {}) {
 
     const submitFn = options.submitCheckout || submitPosCheckout;
     const refreshCsrfFn = options.refreshCsrfToken || fetchPosCsrfToken;
+    const probeFn = options.probe || (() => probePosServer(getCsrfTokenUrl()));
+    const probeIntervalMs =
+        Number(options.probeIntervalMs) > 0 ? Number(options.probeIntervalMs) : OFFLINE_PROBE_INTERVAL_MS;
+    const resolveUserId = () =>
+        normalizeQueueUserId(
+            typeof options.currentUserId === 'function' ? options.currentUserId() : options.currentUserId
+        );
 
     const initialOnline =
         typeof options.initialOnline === 'boolean'
@@ -77,6 +161,18 @@ export function useOfflineQueue(options = {}) {
     const needsAttentionCount = computed(
         () => queuedOrders.value.filter((entry) => entry.status === 'needs_attention').length
     );
+    const foreignOrdersCount = computed(
+        () => queuedOrders.value.filter((entry) => !isOfflineOrderOwnedBy(entry, resolveUserId())).length
+    );
+
+    function isOrderOwnedByCurrentUser(order) {
+        return isOfflineOrderOwnedBy(order, resolveUserId());
+    }
+
+    let activeSyncPromise = null;
+    let probeTimer = null;
+    let probeEnabled = false;
+    let probeInFlight = null;
 
     async function refreshQueue() {
         queuedOrders.value = await getOfflineOrders();
@@ -115,11 +211,16 @@ export function useOfflineQueue(options = {}) {
         const tempReference =
             summary.reference || `OFF-${makePaymentRefFromUuid(clientUuid) || clientUuid.slice(0, 8).toUpperCase()}`;
 
+        const soldAtIso =
+            formatIsoWithOffset(summary.sold_at ? new Date(summary.sold_at) : new Date()) ||
+            formatIsoWithOffset(new Date());
+
         const enrichedPayload = {
             ...payload,
             client_uuid: clientUuid,
             client_expected_total: expectedTotal,
             is_offline_sync: true,
+            offline_sold_at: soldAtIso,
             payments: [
                 {
                     method: 'cash',
@@ -127,9 +228,12 @@ export function useOfflineQueue(options = {}) {
                 },
             ],
         };
+        delete enrichedPayload.user_id;
 
         const record = await enqueueOfflineOrder({
             client_uuid: clientUuid,
+            user_id: resolveUserId(),
+            sold_at: soldAtIso,
             temp_reference: tempReference,
             client_expected_total: expectedTotal,
             paid_amount: cashPaid,
@@ -154,8 +258,10 @@ export function useOfflineQueue(options = {}) {
         const checkoutUrl = getCheckoutUrl();
         const csrfUrl = getCsrfTokenUrl();
 
+        const payload = buildSyncPayload(order);
+
         try {
-            const response = await submitFn(order.payload, checkoutUrl);
+            const response = await submitFn(payload, checkoutUrl);
             return { ok: true, response };
         } catch (err) {
             const status = err?.response?.status ?? 0;
@@ -175,7 +281,7 @@ export function useOfflineQueue(options = {}) {
                 }
 
                 try {
-                    const retryResponse = await submitFn(order.payload, checkoutUrl);
+                    const retryResponse = await submitFn(payload, checkoutUrl);
                     return { ok: true, response: retryResponse };
                 } catch (retryErr) {
                     return {
@@ -190,15 +296,50 @@ export function useOfflineQueue(options = {}) {
         }
     }
 
-    async function syncOfflineOrders({ includeNeedsAttention = false } = {}) {
-        if (isSyncing.value || isOffline.value) {
-            return { synced: 0, remaining: queuedOrders.value.length, pausedByAuth: false };
+    function emptySyncResult() {
+        return { synced: 0, remaining: queuedOrders.value.length, pausedByAuth: false };
+    }
+
+    /**
+     * Only one sync loop may run at a time (per page via `activeSyncPromise`, across POS
+     * windows via the Web Locks API when available). A targeted sync requested while another
+     * loop is running is chained after it instead of being dropped.
+     */
+    function syncOfflineOrders(syncOptions = {}) {
+        if (activeSyncPromise) {
+            if (Array.isArray(syncOptions.onlyClientUuids)) {
+                return activeSyncPromise.catch(() => null).then(() => syncOfflineOrders(syncOptions));
+            }
+            return activeSyncPromise;
+        }
+        if (isOffline.value) {
+            return Promise.resolve(emptySyncResult());
         }
 
+        isSyncing.value = true;
+        activeSyncPromise = runWithCrossTabLock(() => runSync(syncOptions))
+            .then((result) => result || emptySyncResult())
+            .finally(() => {
+                isSyncing.value = false;
+                activeSyncPromise = null;
+            });
+        return activeSyncPromise;
+    }
+
+    async function runSync({ includeNeedsAttention = false, onlyClientUuids = null } = {}) {
+        isSyncing.value = true;
         const allOrders = await refreshQueue();
-        const targets = allOrders.filter((entry) =>
-            includeNeedsAttention ? true : entry.status !== 'needs_attention'
-        );
+        const onlySet = Array.isArray(onlyClientUuids) ? new Set(onlyClientUuids.map(String)) : null;
+        const userId = resolveUserId();
+        const targets = allOrders.filter((entry) => {
+            if (onlySet && !onlySet.has(String(entry.client_uuid))) {
+                return false;
+            }
+            if (!isOfflineOrderOwnedBy(entry, userId)) {
+                return false;
+            }
+            return includeNeedsAttention ? true : entry.status !== 'needs_attention';
+        });
 
         if (targets.length === 0) {
             return { synced: 0, remaining: allOrders.length, pausedByAuth: false };
@@ -265,12 +406,12 @@ export function useOfflineQueue(options = {}) {
                     break;
                 }
 
-                // Network drop mid-sync -> STOP loop and preserve queue
+                // Network drop mid-sync -> STOP loop, preserve queue and start the reconnect probe
                 if (!outcome.status || outcome.status === 0) {
                     await updateOfflineOrder(order.client_uuid, {
                         status: 'pending',
                     });
-                    isOnline.value = false;
+                    setOnlineState(false);
                     break;
                 }
 
@@ -298,7 +439,6 @@ export function useOfflineQueue(options = {}) {
             }
         } finally {
             await refreshQueue();
-            isSyncing.value = false;
         }
 
         return {
@@ -313,6 +453,9 @@ export function useOfflineQueue(options = {}) {
         const found = currentList.find((entry) => entry.client_uuid === clientUuid);
         if (!found) {
             return null;
+        }
+        if (!isOrderOwnedByCurrentUser(found)) {
+            throw new Error(OFFLINE_FOREIGN_ORDER_MESSAGE);
         }
 
         const targetTotal = Math.max(
@@ -346,12 +489,43 @@ export function useOfflineQueue(options = {}) {
 
         await refreshQueue();
         if (!isOffline.value) {
-            return syncOfflineOrders();
+            return syncOfflineOrders({ onlyClientUuids: [clientUuid] });
         }
         return null;
     }
 
+    /**
+     * Re-submit an order stuck in `needs_attention` with the SAME payload and client_uuid
+     * (server-side idempotency guarantees no duplicate sale if it was already recorded).
+     */
+    async function retryQueuedOrder(clientUuid) {
+        const currentList = await refreshQueue();
+        const found = currentList.find((entry) => entry.client_uuid === clientUuid);
+        if (!found) {
+            return null;
+        }
+        if (!isOrderOwnedByCurrentUser(found)) {
+            throw new Error(OFFLINE_FOREIGN_ORDER_MESSAGE);
+        }
+
+        await updateOfflineOrder(clientUuid, {
+            status: 'pending',
+            last_error: '',
+        });
+        await refreshQueue();
+
+        if (isOffline.value) {
+            return null;
+        }
+        return syncOfflineOrders({ onlyClientUuids: [clientUuid] });
+    }
+
     async function discardQueuedOrder(clientUuid) {
+        const currentList = await refreshQueue();
+        const found = currentList.find((entry) => entry.client_uuid === clientUuid);
+        if (found && !isOrderOwnedByCurrentUser(found)) {
+            throw new Error(OFFLINE_FOREIGN_ORDER_MESSAGE);
+        }
         await removeOfflineOrder(clientUuid);
         await refreshQueue();
     }
@@ -362,18 +536,72 @@ export function useOfflineQueue(options = {}) {
         );
     }
 
+    function stopProbeLoop() {
+        if (probeTimer !== null) {
+            clearInterval(probeTimer);
+            probeTimer = null;
+        }
+    }
+
+    function startProbeLoop() {
+        if (!probeEnabled || probeTimer !== null || typeof setInterval !== 'function') {
+            return;
+        }
+        probeTimer = setInterval(() => {
+            checkConnectivity();
+        }, probeIntervalMs);
+    }
+
     function setOnlineState(online) {
         const next = Boolean(online);
         const wasOffline = !isOnline.value;
         isOnline.value = next;
 
-        if (next && wasOffline) {
-            syncOfflineOrders();
+        if (!next) {
+            startProbeLoop();
+            return;
+        }
+
+        stopProbeLoop();
+        if (wasOffline) {
+            try {
+                options.onReconnected?.();
+            } catch (err) {
+                // Never let a UI callback block the sync
+            }
+            syncOfflineOrders().catch(() => {});
         }
     }
 
+    /**
+     * Probe the server; when it answers, leave offline mode (which triggers the queue sync).
+     */
+    function checkConnectivity() {
+        if (probeInFlight) {
+            return probeInFlight;
+        }
+
+        probeInFlight = (async () => {
+            let reachable = false;
+            try {
+                reachable = Boolean(await probeFn());
+            } catch (err) {
+                reachable = false;
+            }
+            if (reachable && !isOnline.value) {
+                setOnlineState(true);
+            }
+            return reachable;
+        })().finally(() => {
+            probeInFlight = null;
+        });
+
+        return probeInFlight;
+    }
+
     function handleWindowOnline() {
-        setOnlineState(true);
+        // navigator "online" only means a network interface is up; confirm the server answers.
+        checkConnectivity();
     }
 
     function handleWindowOffline() {
@@ -384,9 +612,15 @@ export function useOfflineQueue(options = {}) {
         if (typeof window === 'undefined') {
             return () => {};
         }
+        probeEnabled = true;
         window.addEventListener('online', handleWindowOnline);
         window.addEventListener('offline', handleWindowOffline);
+        if (!isOnline.value) {
+            startProbeLoop();
+        }
         return () => {
+            probeEnabled = false;
+            stopProbeLoop();
             window.removeEventListener('online', handleWindowOnline);
             window.removeEventListener('offline', handleWindowOffline);
         };
@@ -398,6 +632,8 @@ export function useOfflineQueue(options = {}) {
         queuedOrders,
         pendingCount,
         needsAttentionCount,
+        foreignOrdersCount,
+        isOrderOwnedByCurrentUser,
         isSyncing,
         sessionExpired,
         sessionExpiredMessage,
@@ -406,9 +642,11 @@ export function useOfflineQueue(options = {}) {
         queueOfflineSale,
         syncOfflineOrders,
         confirmAdjustedTotalAndSync,
+        retryQueuedOrder,
         discardQueuedOrder,
         dismissPriceAlert,
         setOnlineState,
+        checkConnectivity,
         attachNetworkListeners,
     };
 }

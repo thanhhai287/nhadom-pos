@@ -15,6 +15,11 @@ class SettingDatabaseSeeder extends Seeder
      */
     public function run()
     {
+        // Chạy lại an toàn: chỉ tạo bản ghi cài đặt khi chưa có, không ghi đè cấu hình thật của cửa hàng.
+        if (Setting::query()->exists()) {
+            return;
+        }
+
         Setting::create([
             'company_name' => 'Triangle POS',
             'company_email' => 'company@test.com',

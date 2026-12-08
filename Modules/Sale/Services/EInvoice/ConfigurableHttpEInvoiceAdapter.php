@@ -18,13 +18,15 @@ class ConfigurableHttpEInvoiceAdapter implements EInvoiceProvider
 {
     public const UNCONFIGURED_MESSAGE = 'Chưa cấu hình tài khoản nhà cung cấp HĐĐT';
 
-    public function issue(Sale $sale): EInvoiceProviderResult
+    public function issue(Sale $sale, ?string $idempotencyKey = null): EInvoiceProviderResult
     {
         $cfg = $this->resolveConfig();
         $sale->loadMissing('saleDetails');
 
         $buyer = $this->resolveBuyerMetadata($sale);
-        $idempotencyKey = $this->buildIdempotencyKey($sale);
+        $idempotencyKey = $idempotencyKey !== null && trim($idempotencyKey) !== ''
+            ? trim($idempotencyKey)
+            : $this->buildIdempotencyKey($sale);
 
         $items = [];
         foreach ($sale->saleDetails as $idx => $detail) {

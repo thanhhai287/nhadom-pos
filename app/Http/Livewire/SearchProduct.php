@@ -71,7 +71,15 @@ class SearchProduct extends Component
         $id = is_array($productId) ? (int) ($productId['id'] ?? 0) : (int) $productId;
         $product = Product::with(['units', 'activeVariants'])->find($id);
         if ($product) {
-            $this->emit('productSelected', $product->toArray());
+            // Event payloads reach the browser: never include cost or other internal columns.
+            // Listeners (ProductCart, Adjustment\ProductTable) re-load the product server-side by id.
+            $this->emit('productSelected', [
+                'id' => (int) $product->id,
+                'product_name' => (string) $product->product_name,
+                'product_code' => (string) ($product->product_code ?? ''),
+                'product_quantity' => (int) $product->product_quantity,
+                'product_unit' => (string) ($product->product_unit ?? ''),
+            ]);
         }
     }
 }

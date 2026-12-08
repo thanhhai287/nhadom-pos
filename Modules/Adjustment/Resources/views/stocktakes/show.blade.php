@@ -76,6 +76,10 @@
 @endsection
 
 @section('content')
+    @php
+        $canViewCost = auth()->user()?->can('view_cost_and_profit') ?? false;
+        $tableColumnCount = 4 + ($canViewCost ? 2 : 0) + ($stocktake->isDraft() ? 1 : 0);
+    @endphp
     <div class="container-fluid mb-5">
         @include('utils.alerts')
 
@@ -132,13 +136,13 @@
                 @endif
 
                 <div class="row mt-3 text-center">
-                    <div class="col-4">
+                    <div class="{{ $canViewCost ? 'col-4' : 'col-6' }}">
                         <div class="border rounded p-2 bg-light">
                             <div class="small text-muted">Số dòng kiểm</div>
                             <div class="h5 mb-0 font-weight-bold" id="st-total-items">{{ number_format($stocktake->total_items) }}</div>
                         </div>
                     </div>
-                    <div class="col-4">
+                    <div class="{{ $canViewCost ? 'col-4' : 'col-6' }}">
                         <div class="border rounded p-2 bg-light">
                             <div class="small text-muted">Tổng SL chênh lệch</div>
                             <div class="h5 mb-0 font-weight-bold {{ $stocktake->total_difference_qty > 0 ? 'text-success' : ($stocktake->total_difference_qty < 0 ? 'text-danger' : '') }}" id="st-total-diff-qty">
@@ -146,6 +150,7 @@
                             </div>
                         </div>
                     </div>
+                    @if($canViewCost)
                     <div class="col-4">
                         <div class="border rounded p-2 bg-light">
                             <div class="small text-muted">Giá trị chênh lệch</div>
@@ -154,6 +159,7 @@
                             </div>
                         </div>
                     </div>
+                    @endif
                 </div>
             </div>
         </div>
@@ -302,6 +308,13 @@
                         @endif
                     </div>
 
+                    @if($stocktake->isDraft())
+                        <div class="alert alert-info small py-2">
+                            Chỉ những dòng đã <strong>xác nhận đếm</strong> (quét mã, nhập số hoặc tích "Đã đếm") mới được cân bằng.
+                            Dòng chưa đếm giữ nguyên tồn kho. Chênh lệch được tính theo tồn hệ thống tại thời điểm đếm,
+                            nên hàng bán/nhập sau lúc đếm vẫn được giữ đúng.
+                        </div>
+                    @endif
                     <div class="table-responsive">
                         <table class="table table-bordered table-hover st-table mb-0" id="st-items-table">
                             <thead class="thead-light">
@@ -310,8 +323,10 @@
                                     <th class="text-right">Tồn hệ thống</th>
                                     <th class="text-center">Số đếm thực tế</th>
                                     <th class="text-right">Chênh lệch</th>
-                                    <th class="text-right">Giá vốn</th>
-                                    <th class="text-right">Giá trị lệch</th>
+                                    @if($canViewCost)
+                                        <th class="text-right">Giá vốn</th>
+                                        <th class="text-right">Giá trị lệch</th>
+                                    @endif
                                     @if($stocktake->isDraft())
                                         <th class="text-center">Xóa</th>
                                     @endif
@@ -319,7 +334,7 @@
                             </thead>
                             <tbody id="st-items-tbody">
                                 @forelse($stocktake->items as $item)
-                                    <tr id="st-row-{{ $item->id }}" data-item-id="{{ $item->id }}" data-unit-cost="{{ (int) round($item->unit_cost) }}" data-sys-qty="{{ $item->system_quantity }}">
+                                    <tr id="st-row-{{ $item->id }}" data-item-id="{{ $item->id }}" data-sys-qty="{{ $item->system_quantity }}" data-counted="{{ $item->is_counted ? 1 : 0 }}">
                                         <td data-label="Sản phẩm">
                                             <div>
                                                 <div class="font-weight-bold">
@@ -358,7 +373,8 @@
                                                         min="0"
                                                         step="1"
                                                         name="items[{{ $item->id }}][counted_quantity]"
-                                                        value="{{ $item->counted_quantity }}"
+                                                        value="{{ $item->is_counted ? $item->counted_quantity : '' }}"
+                                                        placeholder="Chưa đếm"
                                                         class="form-control st-touch-input st-counted-input"
                                                         data-item-id="{{ $item->id }}"
                                                         data-update-url="{{ route('stocktakes.items.update', ['stocktake' => $stocktake->id, 'item' => $item->id], false) }}"
@@ -372,19 +388,39 @@
                                                         aria-label="Cộng 1"
                                                     >+</button>
                                                 </div>
+                                                <div class="mt-1 small">
+                                                    <input type="hidden" name="items[{{ $item->id }}][is_counted]" value="0">
+                                                    <label class="mb-0">
+                                                        <input
+                                                            type="checkbox"
+                                                            class="st-counted-check"
+                                                            name="items[{{ $item->id }}][is_counted]"
+                                                            value="1"
+                                                            data-item-id="{{ $item->id }}"
+                                                            data-update-url="{{ route('stocktakes.items.update', ['stocktake' => $stocktake->id, 'item' => $item->id], false) }}"
+                                                            {{ $item->is_counted ? 'checked' : '' }}
+                                                        > Đã đếm
+                                                    </label>
+                                                </div>
                                             @else
-                                                <strong class="h6 mb-0">{{ number_format($item->counted_quantity) }}</strong>
+                                                @if($item->is_counted)
+                                                    <strong class="h6 mb-0">{{ number_format($item->counted_quantity) }}</strong>
+                                                @else
+                                                    <span class="badge badge-secondary">Chưa đếm — không cân bằng</span>
+                                                @endif
                                             @endif
                                         </td>
                                         <td class="text-right align-middle font-weight-bold st-cell-diff-qty {{ $item->difference_quantity > 0 ? 'text-success' : ($item->difference_quantity < 0 ? 'text-danger' : 'text-muted') }}" data-label="Chênh lệch">
                                             {{ $item->difference_quantity > 0 ? '+' . number_format($item->difference_quantity) : number_format($item->difference_quantity) }}
                                         </td>
-                                        <td class="text-right align-middle st-cell-cost" data-label="Giá vốn">
-                                            {{ format_currency($item->unit_cost) }}
-                                        </td>
-                                        <td class="text-right align-middle font-weight-bold st-cell-diff-val {{ $item->difference_value > 0 ? 'text-success' : ($item->difference_value < 0 ? 'text-danger' : 'text-muted') }}" data-label="Giá trị lệch">
-                                            {{ $item->difference_value > 0 ? '+' . format_currency($item->difference_value) : format_currency($item->difference_value) }}
-                                        </td>
+                                        @if($canViewCost)
+                                            <td class="text-right align-middle st-cell-cost" data-label="Giá vốn">
+                                                {{ format_currency($item->unit_cost) }}
+                                            </td>
+                                            <td class="text-right align-middle font-weight-bold st-cell-diff-val {{ $item->difference_value > 0 ? 'text-success' : ($item->difference_value < 0 ? 'text-danger' : 'text-muted') }}" data-label="Giá trị lệch">
+                                                {{ $item->difference_value > 0 ? '+' . format_currency($item->difference_value) : format_currency($item->difference_value) }}
+                                            </td>
+                                        @endif
                                         @if($stocktake->isDraft())
                                             <td class="text-center align-middle" data-label="Thao tác">
                                                 <button
@@ -401,7 +437,7 @@
                                     </tr>
                                 @empty
                                     <tr id="st-empty-row">
-                                        <td colspan="{{ $stocktake->isDraft() ? 7 : 6 }}" class="text-center text-muted py-4">
+                                        <td colspan="{{ $tableColumnCount }}" class="text-center text-muted py-4">
                                             Chưa có mặt hàng nào trong phiếu. Hãy quét mã vạch hoặc chọn thêm sản phẩm ở trên.
                                         </td>
                                     </tr>
@@ -421,6 +457,7 @@
 document.addEventListener('DOMContentLoaded', function () {
     var csrfMeta = document.querySelector('meta[name="csrf-token"]');
     var csrfToken = csrfMeta ? csrfMeta.getAttribute('content') : '';
+    var canViewCost = @json($canViewCost);
     var vndFormatter = new Intl.NumberFormat('vi-VN');
 
     function formatVnd(amount) {
@@ -457,7 +494,7 @@ document.addEventListener('DOMContentLoaded', function () {
             elQty.textContent = formatSignedInt(header.total_difference_qty || 0);
             applySignClass(elQty, header.total_difference_qty || 0);
         }
-        if (elVal) {
+        if (elVal && typeof header.total_difference_value !== 'undefined') {
             elVal.textContent = formatVnd(header.total_difference_value || 0);
             applySignClass(elVal, header.total_difference_value || 0);
         }
@@ -511,18 +548,23 @@ document.addEventListener('DOMContentLoaded', function () {
         var tbody = document.getElementById('st-items-tbody');
         var existingRow = document.getElementById('st-row-' + item.id);
         if (existingRow) {
-            existingRow.dataset.unitCost = item.unit_cost;
             existingRow.dataset.sysQty = item.system_quantity;
+            existingRow.dataset.counted = item.is_counted ? '1' : '0';
             existingRow.querySelector('.st-cell-sys').textContent = vndFormatter.format(item.system_quantity);
             var input = existingRow.querySelector('.st-counted-input');
-            if (input) input.value = item.counted_quantity;
+            if (input) input.value = item.is_counted ? item.counted_quantity : '';
+            var check = existingRow.querySelector('.st-counted-check');
+            if (check) check.checked = !!item.is_counted;
             var diffQtyCell = existingRow.querySelector('.st-cell-diff-qty');
             diffQtyCell.textContent = formatSignedInt(item.difference_quantity);
             applySignClass(diffQtyCell, item.difference_quantity);
-            existingRow.querySelector('.st-cell-cost').textContent = formatCostVnd(item.unit_cost);
+            var costCell = existingRow.querySelector('.st-cell-cost');
+            if (costCell && typeof item.unit_cost !== 'undefined') costCell.textContent = formatCostVnd(item.unit_cost);
             var diffValCell = existingRow.querySelector('.st-cell-diff-val');
-            diffValCell.textContent = formatVnd(item.difference_value);
-            applySignClass(diffValCell, item.difference_value);
+            if (diffValCell && typeof item.difference_value !== 'undefined') {
+                diffValCell.textContent = formatVnd(item.difference_value);
+                applySignClass(diffValCell, item.difference_value);
+            }
             existingRow.classList.remove('st-highlight-row');
             void existingRow.offsetWidth;
             existingRow.classList.add('st-highlight-row');
@@ -532,8 +574,8 @@ document.addEventListener('DOMContentLoaded', function () {
         var tr = document.createElement('tr');
         tr.id = 'st-row-' + item.id;
         tr.dataset.itemId = item.id;
-        tr.dataset.unitCost = item.unit_cost;
         tr.dataset.sysQty = item.system_quantity;
+        tr.dataset.counted = item.is_counted ? '1' : '0';
         var variantBadge = item.variant_label ? ' <span class="badge badge-info">' + escapeHtml(item.variant_label) + '</span>' : '';
         var diffClass = item.difference_quantity > 0 ? 'text-success' : (item.difference_quantity < 0 ? 'text-danger' : 'text-muted');
 
@@ -548,13 +590,19 @@ document.addEventListener('DOMContentLoaded', function () {
             '<td class="text-center align-middle" data-label="Thực đếm">' +
                 '<div class="d-inline-flex align-items-center" style="gap: 4px;">' +
                     '<button type="button" class="btn btn-outline-secondary st-touch-btn st-step-btn" data-delta="-1" data-item-id="' + item.id + '" data-update-url="' + item.update_url + '">-</button>' +
-                    '<input type="number" min="0" step="1" name="items[' + item.id + '][counted_quantity]" value="' + item.counted_quantity + '" class="form-control st-touch-input st-counted-input" data-item-id="' + item.id + '" data-update-url="' + item.update_url + '">' +
+                    '<input type="number" min="0" step="1" name="items[' + item.id + '][counted_quantity]" value="' + (item.is_counted ? item.counted_quantity : '') + '" placeholder="Chưa đếm" class="form-control st-touch-input st-counted-input" data-item-id="' + item.id + '" data-update-url="' + item.update_url + '">' +
                     '<button type="button" class="btn btn-outline-primary st-touch-btn st-step-btn" data-delta="1" data-item-id="' + item.id + '" data-update-url="' + item.update_url + '">+</button>' +
+                '</div>' +
+                '<div class="mt-1 small">' +
+                    '<input type="hidden" name="items[' + item.id + '][is_counted]" value="0">' +
+                    '<label class="mb-0"><input type="checkbox" class="st-counted-check" name="items[' + item.id + '][is_counted]" value="1" data-item-id="' + item.id + '" data-update-url="' + item.update_url + '"' + (item.is_counted ? ' checked' : '') + '> Đã đếm</label>' +
                 '</div>' +
             '</td>' +
             '<td class="text-right align-middle font-weight-bold st-cell-diff-qty ' + diffClass + '" data-label="Chênh lệch">' + formatSignedInt(item.difference_quantity) + '</td>' +
-            '<td class="text-right align-middle st-cell-cost" data-label="Giá vốn">' + formatCostVnd(item.unit_cost) + '</td>' +
-            '<td class="text-right align-middle font-weight-bold st-cell-diff-val ' + diffClass + '" data-label="Giá trị lệch">' + formatVnd(item.difference_value) + '</td>' +
+            (canViewCost
+                ? '<td class="text-right align-middle st-cell-cost" data-label="Giá vốn">' + formatCostVnd(item.unit_cost) + '</td>' +
+                  '<td class="text-right align-middle font-weight-bold st-cell-diff-val ' + diffClass + '" data-label="Giá trị lệch">' + formatVnd(item.difference_value) + '</td>'
+                : '') +
             '<td class="text-center align-middle" data-label="Thao tác">' +
                 '<button type="button" class="btn btn-outline-danger st-touch-btn st-remove-btn" data-remove-url="' + item.remove_url + '" data-item-id="' + item.id + '"><i class="bi bi-trash"></i></button>' +
             '</td>';
@@ -621,7 +669,7 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
-    async function pushCountUpdate(url, nextCount) {
+    async function pushCountUpdate(url, nextCount, isCounted) {
         try {
             var res = await fetch(url, {
                 method: 'PATCH',
@@ -631,7 +679,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     'X-CSRF-TOKEN': csrfToken,
                     'X-Requested-With': 'XMLHttpRequest'
                 },
-                body: JSON.stringify({ counted_quantity: Math.max(0, nextCount) })
+                body: JSON.stringify({ counted_quantity: Math.max(0, nextCount), is_counted: isCounted !== false })
             });
             var data = await res.json();
             if (res.ok && data.item) {
@@ -650,9 +698,10 @@ document.addEventListener('DOMContentLoaded', function () {
                 var input = row ? row.querySelector('.st-counted-input') : null;
                 if (!input) return;
                 var delta = parseInt(stepBtn.dataset.delta, 10) || 0;
+                // An uncounted line starts counting from 0 (never from the prefilled system quantity).
                 var nextVal = Math.max(0, (parseInt(input.value, 10) || 0) + delta);
                 input.value = nextVal;
-                pushCountUpdate(stepBtn.dataset.updateUrl, nextVal);
+                pushCountUpdate(stepBtn.dataset.updateUrl, nextVal, true);
                 return;
             }
 
@@ -680,9 +729,19 @@ document.addEventListener('DOMContentLoaded', function () {
 
         tbodyEl.addEventListener('change', function (e) {
             if (e.target.classList.contains('st-counted-input')) {
+                if (String(e.target.value).trim() === '') return;
                 var nextVal = Math.max(0, parseInt(e.target.value, 10) || 0);
                 e.target.value = nextVal;
-                pushCountUpdate(e.target.dataset.updateUrl, nextVal);
+                pushCountUpdate(e.target.dataset.updateUrl, nextVal, true);
+            }
+            if (e.target.classList.contains('st-counted-check')) {
+                var rowEl = document.getElementById('st-row-' + e.target.dataset.itemId);
+                var countInput = rowEl ? rowEl.querySelector('.st-counted-input') : null;
+                var rawVal = countInput ? String(countInput.value).trim() : '';
+                var sysQty = rowEl ? (parseInt(rowEl.dataset.sysQty, 10) || 0) : 0;
+                // Ticking "Đã đếm" on an empty line confirms the shown system quantity as the physical count.
+                var countVal = rawVal === '' ? sysQty : Math.max(0, parseInt(rawVal, 10) || 0);
+                pushCountUpdate(e.target.dataset.updateUrl, countVal, e.target.checked);
             }
         });
     }

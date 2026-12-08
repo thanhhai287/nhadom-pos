@@ -329,7 +329,7 @@ class GhtkShippingAdapter implements ShippingProvider
 
             $orderNode = is_array($json['order'] ?? null) ? $json['order'] : [];
             $rawStatus = $orderNode['status'] ?? $orderNode['status_id'] ?? $shipment->status;
-            $mappedStatus = self::mapStatus($rawStatus);
+            $mappedStatus = self::mapStatusOrNull($rawStatus) ?? (string) $shipment->status;
             $feeVnd = isset($orderNode['ship_money'])
                 ? (int) round((float) $orderNode['ship_money'])
                 : null;
@@ -405,7 +405,7 @@ class GhtkShippingAdapter implements ShippingProvider
         return new IncomingShipmentWebhook(
             provider: Shipment::PROVIDER_GHTK,
             trackingCode: $trackingCode,
-            status: self::mapStatus($rawStatus),
+            status: self::mapStatusOrNull($rawStatus) ?? '',
             providerStatus: (string) $rawStatus,
             shippingFeeVnd: $feeVnd,
             codAmountVnd: $codVnd,
@@ -429,6 +429,14 @@ class GhtkShippingAdapter implements ShippingProvider
 
     public static function mapStatus(int|string $rawStatus): string
     {
+        return self::mapStatusOrNull($rawStatus) ?? Shipment::STATUS_READY_TO_PICK;
+    }
+
+    /**
+     * Strict mapping: null for an unknown GHTK status (callers ignore it instead of regressing the shipment).
+     */
+    public static function mapStatusOrNull(int|string $rawStatus): ?string
+    {
         if (is_numeric($rawStatus)) {
             return match ((int) $rawStatus) {
                 -1 => Shipment::STATUS_CANCELLED,
@@ -439,11 +447,11 @@ class GhtkShippingAdapter implements ShippingProvider
                 5, 6, 45 => Shipment::STATUS_DELIVERED,
                 9, 13, 20, 49 => Shipment::STATUS_RETURN,
                 11, 21 => Shipment::STATUS_RETURNED,
-                default => Shipment::STATUS_READY_TO_PICK,
+                default => null,
             };
         }
 
-        return GhnShippingAdapter::mapStatus((string) $rawStatus);
+        return GhnShippingAdapter::mapStatusOrNull((string) $rawStatus);
     }
 
     /**

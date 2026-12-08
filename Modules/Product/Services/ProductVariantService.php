@@ -293,18 +293,9 @@ class ProductVariantService
                     'is_active' => $isActive,
                 ]);
 
-                if ($targetQty !== null && $targetQty !== (int) $existing->quantity) {
-                    $this->stockService->setTo(
-                        product: $product,
-                        targetQuantity: $targetQty,
-                        type: StockMovement::TYPE_ADJUSTMENT,
-                        reference: $product,
-                        note: 'Điều chỉnh tồn kho biến thể ' . $label,
-                        unitCostVnd: $costVnd,
-                        userId: $userId,
-                        variantId: (int) $existing->id
-                    );
-                }
+                // The quantity of an EXISTING variant is ignored on purpose: the value posted by the product form
+                // was rendered at page load and is stale once any sale/purchase happens; writing it back with
+                // setTo() would erase those movements. Use adjustments / stocktakes to change variant stock.
 
                 $keptVariantIds[] = (int) $existing->id;
             } else {

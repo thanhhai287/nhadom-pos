@@ -2,6 +2,7 @@
 
 namespace Modules\People\Exports;
 
+use App\Support\SpreadsheetSanitizer;
 use Illuminate\Database\Eloquent\Builder;
 use Maatwebsite\Excel\Concerns\FromQuery;
 use Maatwebsite\Excel\Concerns\ShouldAutoSize;
@@ -83,7 +84,7 @@ class CustomersExport implements FromQuery, WithHeadings, WithMapping, ShouldAut
             ? ''
             : (string) ($customer->phone_normalized ?: $customer->customer_phone ?: '');
 
-        return [
+        return SpreadsheetSanitizer::row([
             (string) $customer->customer_name,
             $phone,
             (string) ($customer->customer_email ?? ''),
@@ -91,6 +92,6 @@ class CustomersExport implements FromQuery, WithHeadings, WithMapping, ShouldAut
             (string) ($customer->ward?->name ?? ''),
             (string) ($customer->address ?? ''),
             (string) ($customer->note ?? ''),
-        ];
+        ]);
     }
 }

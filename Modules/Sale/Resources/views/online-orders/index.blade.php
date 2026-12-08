@@ -89,7 +89,7 @@
                             <thead class="thead-light">
                                 <tr>
                                     <th>Mã đơn</th>
-                                    <th>Thời gian</th>
+                                    <th>Thời gian đặt</th>
                                     <th>Khách nhận hàng</th>
                                     <th>Địa chỉ giao hàng</th>
                                     <th>Thanh toán</th>
@@ -107,7 +107,7 @@
                                             <div class="small text-muted">{{ $order->saleDetails->sum('quantity') }} sản phẩm</div>
                                         </td>
                                         <td class="small text-nowrap">
-                                            {{ \Illuminate\Support\Carbon::parse($order->date)->format('d/m/Y H:i') }}
+                                            {{ \Illuminate\Support\Carbon::parse($order->created_at ?? $order->date)->format('d/m/Y H:i') }}
                                         </td>
                                         <td>
                                             <div class="font-weight-bold">{{ $order->shipping_receiver_name ?: $order->customer_name }}</div>

@@ -32,14 +32,38 @@ class BankWebhookController extends Controller
             ], 401);
         }
 
-        $incoming = $adapter->parseTransaction($request);
-        $result = $this->reconciliationService->process($incoming);
+        $incomingList = $adapter->parseTransactions($request);
+        if (empty($incomingList)) {
+            // Only outgoing (debit) transfers in this webhook: acknowledge so the provider stops retrying.
+            return response()->json([
+                'status' => 'ignored',
+                'matched' => false,
+                'matched_sale_id' => null,
+                'payment_ref' => null,
+                'results' => [],
+            ], 200);
+        }
+
+        $results = [];
+        foreach ($incomingList as $incoming) {
+            $result = $this->reconciliationService->process($incoming);
+            $results[] = [
+                'external_id' => $result['transaction']->external_id,
+                'status' => $result['duplicate'] ? 'duplicate' : 'processed',
+                'matched' => $result['matched'],
+                'matched_sale_id' => $result['transaction']->matched_sale_id,
+                'payment_ref' => $result['transaction']->payment_ref,
+            ];
+        }
+
+        $first = $results[0];
 
         return response()->json([
-            'status' => $result['duplicate'] ? 'duplicate' : 'processed',
-            'matched' => $result['matched'],
-            'matched_sale_id' => $result['transaction']->matched_sale_id,
-            'payment_ref' => $result['transaction']->payment_ref,
+            'status' => $first['status'],
+            'matched' => $first['matched'],
+            'matched_sale_id' => $first['matched_sale_id'],
+            'payment_ref' => $first['payment_ref'],
+            'results' => $results,
         ], 200);
     }
 
@@ -50,7 +74,7 @@ class BankWebhookController extends Controller
         $normalizedRef = strtoupper(trim($paymentRef));
         $expectedAmountVnd = $request->filled('amount') ? max(0, (int) $request->query('amount')) : null;
 
-        $sale = Sale::query()->where('payment_ref', $normalizedRef)->first();
+        $sale = Sale::query()->where('payment_ref', $normalizedRef)->latest('id')->first();
 
         $txQuery = BankTransaction::query()->where('payment_ref', $normalizedRef);
         if ($expectedAmountVnd !== null && $expectedAmountVnd > 0) {

@@ -99,7 +99,10 @@
                         v-for="order in orders"
                         :key="order.client_uuid"
                         class="pos-offline-queue__card"
-                        :class="{ 'is-attention': order.status === 'needs_attention' }"
+                        :class="{
+                            'is-attention': order.status === 'needs_attention',
+                            'is-foreign': !isOwnOrder(order),
+                        }"
                         data-testid="pos-offline-order-row"
                     >
                         <div class="pos-offline-queue__card-top">
@@ -125,6 +128,15 @@
                         </div>
 
                         <div
+                            v-if="!isOwnOrder(order)"
+                            class="pos-offline-queue__foreign"
+                            data-testid="pos-offline-order-foreign"
+                        >
+                            <i class="bi bi-person-lock" aria-hidden="true"></i>
+                            <span>{{ OFFLINE_FOREIGN_ORDER_MESSAGE }}</span>
+                        </div>
+
+                        <div
                             v-if="order.status === 'needs_attention'"
                             class="pos-offline-queue__conflict"
                             data-testid="pos-offline-order-conflict"
@@ -143,25 +155,60 @@
                                     {{ order.price_delta > 0 ? '+' : '' }}{{ formatPrice(order.price_delta) }}
                                 </strong>)
                             </div>
-                            <div class="pos-offline-queue__conflict-actions">
-                                <button
-                                    v-if="order.server_total !== null"
-                                    type="button"
-                                    class="pos-btn pos-btn--primary"
-                                    :disabled="isOffline || isSyncing"
-                                    data-testid="pos-offline-confirm-adjusted"
-                                    @click="emit('confirm-adjusted', order.client_uuid)"
-                                >
-                                    Xác nhận đã thu đủ {{ formatPrice(order.server_total) }} &amp; đồng bộ
-                                </button>
-                                <button
-                                    type="button"
-                                    class="pos-btn pos-btn--outline-danger"
-                                    :disabled="isSyncing"
-                                    @click="emit('discard-order', order.client_uuid)"
-                                >
-                                    Xóa đơn khỏi hàng đợi
-                                </button>
+                            <div v-if="isOwnOrder(order)" class="pos-offline-queue__conflict-actions">
+                                <template v-if="pendingDiscardUuid === order.client_uuid">
+                                    <span class="pos-offline-queue__discard-warning" role="alert">
+                                        Đơn này chưa được ghi nhận trên máy chủ. Xóa sẽ mất vĩnh viễn — bạn chắc chắn?
+                                    </span>
+                                    <button
+                                        type="button"
+                                        class="pos-btn pos-btn--outline-danger"
+                                        :disabled="isSyncing"
+                                        data-testid="pos-offline-discard-confirm"
+                                        @click="confirmDiscard(order.client_uuid)"
+                                    >
+                                        Xác nhận xóa
+                                    </button>
+                                    <button
+                                        type="button"
+                                        class="pos-btn pos-btn--secondary"
+                                        data-testid="pos-offline-discard-cancel"
+                                        @click="pendingDiscardUuid = null"
+                                    >
+                                        Hủy
+                                    </button>
+                                </template>
+                                <template v-else>
+                                    <button
+                                        v-if="order.server_total !== null && order.server_total !== undefined"
+                                        type="button"
+                                        class="pos-btn pos-btn--primary"
+                                        :disabled="isOffline || isSyncing"
+                                        data-testid="pos-offline-confirm-adjusted"
+                                        @click="emit('confirm-adjusted', order.client_uuid)"
+                                    >
+                                        Xác nhận đã thu đủ {{ formatPrice(order.server_total) }} &amp; đồng bộ
+                                    </button>
+                                    <button
+                                        type="button"
+                                        class="pos-btn pos-btn--outline-accent"
+                                        :disabled="isOffline || isSyncing"
+                                        data-testid="pos-offline-retry"
+                                        @click="emit('retry-order', order.client_uuid)"
+                                    >
+                                        <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+                                        Thử đồng bộ lại
+                                    </button>
+                                    <button
+                                        type="button"
+                                        class="pos-btn pos-btn--outline-danger"
+                                        :disabled="isSyncing"
+                                        data-testid="pos-offline-discard"
+                                        @click="pendingDiscardUuid = order.client_uuid"
+                                    >
+                                        Xóa đơn khỏi hàng đợi
+                                    </button>
+                                </template>
                             </div>
                         </div>
                     </div>
@@ -198,9 +245,14 @@
 </template>
 
 <script setup>
+import { ref, watch } from 'vue';
 import { formatPrice } from '../composables/useMoney';
+import {
+    OFFLINE_FOREIGN_ORDER_MESSAGE,
+    isOfflineOrderOwnedBy,
+} from '../offline/useOfflineQueue';
 
-defineProps({
+const props = defineProps({
     open: {
         type: Boolean,
         default: false,
@@ -229,6 +281,10 @@ defineProps({
         type: String,
         default: '',
     },
+    currentUserId: {
+        type: [Number, String],
+        default: null,
+    },
 });
 
 const emit = defineEmits([
@@ -236,8 +292,29 @@ const emit = defineEmits([
     'sync-now',
     'confirm-adjusted',
     'discard-order',
+    'retry-order',
     'dismiss-price-alert',
 ]);
+
+const pendingDiscardUuid = ref(null);
+
+watch(
+    () => props.open,
+    (isOpen) => {
+        if (!isOpen) {
+            pendingDiscardUuid.value = null;
+        }
+    }
+);
+
+function isOwnOrder(order) {
+    return isOfflineOrderOwnedBy(order, props.currentUserId);
+}
+
+function confirmDiscard(clientUuid) {
+    pendingDiscardUuid.value = null;
+    emit('discard-order', clientUuid);
+}
 
 function formatDateTime(isoString) {
     if (!isoString) {

@@ -52,6 +52,12 @@
                         </div>
                     </div>
 
+                    @if($isCancelled)
+                        <div class="alert alert-secondary mb-3" role="status" data-testid="shop-order-cancelled">
+                            Đơn hàng này đã bị hủy. Vui lòng liên hệ cửa hàng nếu Quý khách cần hỗ trợ thêm.
+                        </div>
+                    @endif
+
                     @if($isVietQr)
                         <div class="card shadow-sm border-success mb-3" data-testid="shop-order-vietqr">
                             <div class="card-header bg-success text-white font-weight-bold">
@@ -99,7 +105,7 @@
                                                 @endif
                                                 <tr>
                                                     <td class="text-muted pl-0">Số tiền chuyển:</td>
-                                                    <td class="font-weight-bold text-success text-right pr-0">{{ format_currency($totalVnd) }}</td>
+                                                    <td class="font-weight-bold text-success text-right pr-0">{{ format_currency($transferAmountVnd) }}</td>
                                                 </tr>
                                                 <tr>
                                                     <td class="text-muted pl-0">Nội dung CK:</td>
@@ -122,9 +128,6 @@
                             <div class="mb-1"><strong>Số điện thoại:</strong> {{ $sale->shipping_receiver_phone }}</div>
                             <div class="mb-1"><strong>Địa chỉ giao hàng:</strong> {{ $sale->formatted_shipping_address }}</div>
                             <div class="mb-1"><strong>Thanh toán:</strong> {{ format_payment_method_vi($sale->payment_method) }}</div>
-                            @if($sale->note)
-                                <div class="mb-0"><strong>Ghi chú:</strong> {{ $sale->note }}</div>
-                            @endif
                         </div>
                     </div>
 

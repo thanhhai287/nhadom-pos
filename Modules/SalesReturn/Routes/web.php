@@ -14,6 +14,8 @@
 Route::group(['middleware' => 'auth'], function () {
     //Generate PDF
     Route::get('/sale-returns/pdf/{id}', function ($id) {
+        abort_if(\Illuminate\Support\Facades\Gate::denies('access_sale_returns'), 403);
+
         $saleReturn = \Modules\SalesReturn\Entities\SaleReturn::findOrFail($id);
         $customer = \Modules\People\Entities\Customer::findOrFail($saleReturn->customer_id);
 
@@ -28,8 +30,9 @@ Route::group(['middleware' => 'auth'], function () {
     // Invoice-linked Sales Return
     Route::post('/sale-returns/from-sale', 'SalesReturnController@storeFromSale')->name('sale-returns.store-from-sale');
 
-    //Sale Returns
-    Route::resource('sale-returns', 'SalesReturnController');
+    //Sale Returns — new returns are only created from an invoice (store-from-sale); the legacy
+    // free-form store/edit/update endpoints trusted client prices and were removed.
+    Route::resource('sale-returns', 'SalesReturnController')->only(['index', 'create', 'show', 'destroy']);
 
     //Payments
     Route::get('/sale-return-payments/{sale_return_id}', 'SaleReturnPaymentsController@index')

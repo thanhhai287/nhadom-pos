@@ -125,7 +125,7 @@
                             <tr>
                                 <td class="text-center font-weight-bold">4</td>
                                 <td>Giá vốn hàng xuất bán</td>
-                                <td class="text-muted small">Tính từ giá vốn ghi nhận trên từng dòng bán (sale_details.cost_price)</td>
+                                <td class="text-muted small" title="Dòng bán chưa ghi nhận giá vốn (dữ liệu cũ, giá vốn = 0) sẽ tạm lấy giá vốn hiện tại của sản phẩm, nên có thể lệch so với giá vốn thực tế lúc bán.">Tính từ giá vốn ghi nhận trên từng dòng bán (sale_details.cost_price); dòng chưa có giá vốn tạm dùng giá vốn hiện tại của sản phẩm</td>
                                 <td class="text-right">{{ format_currency($st['sold_cogs']) }}</td>
                             </tr>
                             <tr>

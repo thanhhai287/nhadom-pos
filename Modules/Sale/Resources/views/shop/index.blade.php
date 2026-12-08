@@ -236,6 +236,11 @@
                         </article>
                     @endforeach
                 </div>
+                @if($products->hasPages())
+                    <nav class="d-flex justify-content-center mt-4" aria-label="Phân trang sản phẩm" data-testid="shop-pagination">
+                        {{ $products->onEachSide(1)->links('pagination::bootstrap-4') }}
+                    </nav>
+                @endif
             @endif
         </main>
 

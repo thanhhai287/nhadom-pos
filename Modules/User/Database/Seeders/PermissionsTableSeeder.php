@@ -5,7 +5,7 @@ namespace Modules\User\Database\Seeders;
 use Illuminate\Database\Seeder;
 use Illuminate\Database\Eloquent\Model;
 use Modules\User\Entities\Role;
-use Spatie\Permission\Models\Permission;
+use Modules\User\Support\PermissionSeeding;
 
 class PermissionsTableSeeder extends Seeder
 {
@@ -99,6 +99,7 @@ class PermissionsTableSeeder extends Seeder
             'show_sales',
             'edit_sales',
             'delete_sales',
+            'view_all_sales',
             //POS Sale
             'create_pos_sales',
             'pos_discount',
@@ -164,19 +165,14 @@ class PermissionsTableSeeder extends Seeder
             'access_activity_log'
         ];
 
-        app(\Spatie\Permission\PermissionRegistrar::class)->forgetCachedPermissions();
+        // Chạy lại an toàn: chỉ tạo quyền còn thiếu; vai trò Admin đã tồn tại chỉ được bổ sung quyền
+        // mới, không bị thu hồi các chỉnh sửa tay (xem PermissionSeeding).
+        PermissionSeeding::beginRun();
+        PermissionSeeding::ensurePermissions($permissions);
 
-        foreach ($permissions as $permission) {
-            Permission::firstOrCreate([
-                'name' => $permission
-            ]);
-        }
-
-        $role = Role::firstOrCreate([
-            'name' => 'Admin'
-        ]);
-
-        $role->syncPermissions($permissions);
-        $role->revokePermissionTo('access_user_management');
+        PermissionSeeding::seedRole(
+            'Admin',
+            array_values(array_diff($permissions, ['access_user_management']))
+        );
     }
 }

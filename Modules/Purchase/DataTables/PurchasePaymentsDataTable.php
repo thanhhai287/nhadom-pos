@@ -10,6 +10,11 @@ use Yajra\DataTables\Services\DataTable;
 
 class PurchasePaymentsDataTable extends DataTable
 {
+    /**
+     * Xuất Excel phía server có chống formula injection (ô bắt đầu bằng = + - @ ...).
+     */
+    protected string $exportClass = \App\Support\SanitizedDataTablesExportHandler::class;
+
     public function dataTable($query)
     {
         return datatables()

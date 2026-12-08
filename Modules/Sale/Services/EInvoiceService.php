@@ -24,10 +24,20 @@ class EInvoiceService
     }
 
     /**
-     * Issue an e-invoice for a sale idempotently using row-level lockForUpdate.
-     * If the sale already has an 'issued' e-invoice, returns it immediately without calling external HTTP APIs.
+     * A claim older than this is considered abandoned (crashed worker) and may be re-claimed. Re-claiming
+     * reuses the same row and therefore the same idempotency key, so the provider de-duplicates.
+     */
+    public const ISSUING_CLAIM_TTL_MINUTES = 10;
+
+    /**
+     * Issue an e-invoice for a sale idempotently.
+     * - If the sale already has an 'issued' e-invoice, returns it without calling the provider.
+     * - Before calling the provider the invoice row is atomically claimed (status 'issuing') under the sale
+     *   row lock, so concurrent requests/jobs never call the provider twice for the same sale; a concurrent
+     *   caller gets `in_progress = true` back instead.
+     * - The provider receives the row's idempotency key (including the "-vN" suffix of a re-issue).
      *
-     * @return array{invoice: EInvoice, retryable: bool, skipped_idempotent: bool}
+     * @return array{invoice: EInvoice, retryable: bool, skipped_idempotent: bool, in_progress: bool}
      */
     public function issueForSale(Sale|int $saleOrId): array
     {
@@ -52,8 +62,28 @@ class EInvoiceService
 
             if ($existingIssued !== null) {
                 return [
-                    'already_issued' => true,
+                    'state' => 'already_issued',
                     'invoice' => $existingIssued,
+                    'sale' => $lockedSale,
+                ];
+            }
+
+            /** @var EInvoice|null $inFlight */
+            $inFlight = EInvoice::query()
+                ->where('sale_id', $lockedSale->id)
+                ->where('status', EInvoice::STATUS_ISSUING)
+                ->lockForUpdate()
+                ->latest('id')
+                ->first();
+
+            $claimIsFresh = $inFlight !== null
+                && $inFlight->updated_at !== null
+                && $inFlight->updated_at->greaterThan(now()->subMinutes(self::ISSUING_CLAIM_TTL_MINUTES));
+
+            if ($claimIsFresh) {
+                return [
+                    'state' => 'in_progress',
+                    'invoice' => $inFlight,
                     'sale' => $lockedSale,
                 ];
             }
@@ -61,25 +91,27 @@ class EInvoiceService
             $buyer = $this->resolveBuyerForSale($lockedSale);
             $providerName = trim((string) config('services.einvoice.provider', 'configurable_http')) ?: 'configurable_http';
 
-            /** @var EInvoice|null $reusablePendingOrFailed */
-            $reusablePendingOrFailed = EInvoice::query()
+            /** @var EInvoice|null $reusable */
+            $reusable = $inFlight ?? EInvoice::query()
                 ->where('sale_id', $lockedSale->id)
                 ->whereIn('status', [EInvoice::STATUS_PENDING, EInvoice::STATUS_FAILED])
                 ->lockForUpdate()
                 ->latest('id')
                 ->first();
 
-            if ($reusablePendingOrFailed !== null) {
-                $reusablePendingOrFailed->update([
+            if ($reusable !== null) {
+                $reusable->update([
                     'provider' => $providerName,
-                    'status' => EInvoice::STATUS_PENDING,
+                    'status' => EInvoice::STATUS_ISSUING,
                     'buyer_name' => $buyer['buyer_name'],
                     'buyer_tax_code' => $buyer['buyer_tax_code'],
                     'buyer_address' => $buyer['buyer_address'],
                     'buyer_email' => $buyer['buyer_email'],
                     'error_message' => null,
                 ]);
-                $invoice = $reusablePendingOrFailed->fresh();
+                // Refresh the claim timestamp even when no other attribute changed.
+                $reusable->touch();
+                $invoice = $reusable->fresh();
             } else {
                 $priorCount = EInvoice::query()->where('sale_id', $lockedSale->id)->count();
                 $idempotencyKey = $priorCount === 0
@@ -92,7 +124,7 @@ class EInvoiceService
                     'idempotency_key' => $idempotencyKey,
                     'template_code' => config('services.einvoice.template_code') ?: null,
                     'series' => config('services.einvoice.series') ?: null,
-                    'status' => EInvoice::STATUS_PENDING,
+                    'status' => EInvoice::STATUS_ISSUING,
                     'buyer_name' => $buyer['buyer_name'],
                     'buyer_tax_code' => $buyer['buyer_tax_code'],
                     'buyer_address' => $buyer['buyer_address'],
@@ -101,43 +133,65 @@ class EInvoiceService
             }
 
             return [
-                'already_issued' => false,
+                'state' => 'claimed',
                 'invoice' => $invoice,
                 'sale' => $lockedSale->load('saleDetails'),
             ];
         });
 
-        if ($prep['already_issued']) {
+        if ($prep['state'] !== 'claimed') {
             return [
                 'invoice' => $prep['invoice'],
                 'retryable' => false,
                 'skipped_idempotent' => true,
+                'in_progress' => $prep['state'] === 'in_progress',
             ];
         }
 
         /** @var Sale $saleModel */
         $saleModel = $prep['sale'];
-        /** @var EInvoice $pendingInvoice */
-        $pendingInvoice = $prep['invoice'];
+        /** @var EInvoice $claimedInvoice */
+        $claimedInvoice = $prep['invoice'];
 
-        $result = $this->provider->issue($saleModel);
+        try {
+            $result = $this->provider->issue($saleModel, (string) $claimedInvoice->idempotency_key);
+        } catch (\Throwable $e) {
+            // Release the claim so the invoice can be retried.
+            EInvoice::query()
+                ->whereKey($claimedInvoice->id)
+                ->where('status', EInvoice::STATUS_ISSUING)
+                ->update([
+                    'status' => EInvoice::STATUS_FAILED,
+                    'error_message' => 'Lỗi hệ thống khi phát hành hóa đơn điện tử: ' . $e->getMessage(),
+                    'updated_at' => now(),
+                ]);
 
-        $finalInvoice = DB::transaction(function () use ($saleId, $pendingInvoice, $result): EInvoice {
+            throw $e;
+        }
+
+        $finalInvoice = DB::transaction(function () use ($saleId, $claimedInvoice, $result): EInvoice {
             Sale::query()->whereKey($saleId)->lockForUpdate()->first();
+
+            $lockedInvoice = EInvoice::query()->whereKey($claimedInvoice->id)->lockForUpdate()->firstOrFail();
 
             /** @var EInvoice|null $concurrentIssued */
             $concurrentIssued = EInvoice::query()
                 ->where('sale_id', $saleId)
                 ->where('status', EInvoice::STATUS_ISSUED)
+                ->whereKeyNot($lockedInvoice->id)
                 ->lockForUpdate()
                 ->latest('id')
                 ->first();
 
-            if ($concurrentIssued !== null) {
+            if ($concurrentIssued !== null && !$result->success) {
+                // Another (re-claimed) attempt already issued this sale's invoice: just release our claim.
+                $lockedInvoice->update([
+                    'status' => EInvoice::STATUS_FAILED,
+                    'error_message' => 'Đơn hàng đã có hóa đơn điện tử khác được phát hành.',
+                ]);
+
                 return $concurrentIssued;
             }
-
-            $lockedInvoice = EInvoice::query()->whereKey($pendingInvoice->id)->lockForUpdate()->firstOrFail();
 
             if ($result->success) {
                 $lockedInvoice->update([
@@ -172,6 +226,7 @@ class EInvoiceService
             'invoice' => $finalInvoice,
             'retryable' => !$result->success && $result->retryable,
             'skipped_idempotent' => false,
+            'in_progress' => false,
         ];
     }
 

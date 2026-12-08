@@ -104,8 +104,9 @@
                             @forelse($activities as $activity)
                                 @php
                                     $props = $activity->properties ? $activity->properties->toArray() : [];
-                                    $newAttrs = $props['attributes'] ?? [];
-                                    $oldAttrs = $props['old'] ?? [];
+                                    $hiddenAttrKeys = array_flip($hiddenAttributes ?? []);
+                                    $newAttrs = array_diff_key((array) ($props['attributes'] ?? []), $hiddenAttrKeys);
+                                    $oldAttrs = array_diff_key((array) ($props['old'] ?? []), $hiddenAttrKeys);
                                     $eventKey = (string) ($activity->event ?? $activity->description);
                                     $eventText = $eventLabels[$eventKey] ?? $eventKey;
                                     $badgeClass = match ($eventKey) {

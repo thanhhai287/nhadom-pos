@@ -10,7 +10,8 @@ use Modules\Product\Entities\ProductVariant;
 
 class PosCatalogService
 {
-    public const PRODUCTS_CACHE_KEY = 'pos.catalog.products.v1';
+    // v2: payload no longer contains cost fields (never expose cost to POS clients).
+    public const PRODUCTS_CACHE_KEY = 'pos.catalog.products.v2';
     public const CATEGORIES_CACHE_KEY = 'pos.catalog.categories.v1';
     public const CACHE_TTL_SECONDS = 300; // 5 minutes
 
@@ -69,7 +70,6 @@ class PosCatalogService
                         'attributes' => $variant->getAttribute('attributes') ?: [],
                         'price' => $vBasePrice,
                         'effective_price' => $vEffectivePrice,
-                        'cost' => (int) round($variant->cost),
                         'quantity' => (int) $variant->quantity,
                     ];
                 })->values()->all();

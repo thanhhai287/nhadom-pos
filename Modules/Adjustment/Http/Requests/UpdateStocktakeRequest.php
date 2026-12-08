@@ -17,7 +17,8 @@ class UpdateStocktakeRequest extends FormRequest
         return [
             'note' => ['nullable', 'string', 'max:1000'],
             'items' => ['nullable', 'array'],
-            'items.*.counted_quantity' => ['required', 'integer', 'min:0'],
+            'items.*.counted_quantity' => ['nullable', 'integer', 'min:0'],
+            'items.*.is_counted' => ['nullable', 'boolean'],
             'items.*.note' => ['nullable', 'string', 'max:255'],
         ];
     }

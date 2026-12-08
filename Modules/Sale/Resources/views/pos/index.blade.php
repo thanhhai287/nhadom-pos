@@ -29,6 +29,7 @@
                 :receipt-config='@json($receiptConfig ?? [])'
                 :shift-config='@json($shiftConfig ?? [])'
                 :loyalty-config='@json($loyaltyConfig ?? [])'
+                :current-user-id='@json(auth()->id())'
             ></pos-app>
         </div>
     </div>

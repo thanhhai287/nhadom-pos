@@ -85,4 +85,14 @@ class SaleReturn extends Model
     {
         return $value / 100;
     }
+
+    public function getDueReductionAmountAttribute($value)
+    {
+        return ((int) $value) / 100;
+    }
+
+    public function getPointsRestoredAmountAttribute($value)
+    {
+        return ((int) $value) / 100;
+    }
 }

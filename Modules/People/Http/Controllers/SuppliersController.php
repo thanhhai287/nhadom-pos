@@ -3,7 +3,9 @@
 namespace Modules\People\Http\Controllers;
 
 use Illuminate\Routing\Controller;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Schema;
 use Modules\People\DataTables\SuppliersDataTable;
 use Modules\People\Entities\Province;
 use Modules\People\Entities\Supplier;
@@ -87,10 +89,58 @@ class SuppliersController extends Controller
     {
         abort_if(Gate::denies('delete_suppliers'), 403);
 
+        $blockReason = $this->supplierDeleteBlockReason($supplier);
+        if ($blockReason !== null) {
+            toast($blockReason, 'error');
+
+            return redirect()->route('suppliers.index');
+        }
+
         $supplier->delete();
 
         toast('Đã xóa nhà cung cấp!', 'warning');
 
         return redirect()->route('suppliers.index');
+    }
+
+    /**
+     * Không xóa nhà cung cấp còn công nợ hoặc đã có phiếu nhập / trả hàng nhập / điều chỉnh công nợ.
+     */
+    private function supplierDeleteBlockReason(Supplier $supplier): ?string
+    {
+        $debtCents = (int) ($supplier->getRawOriginal('debt_amount') ?? 0);
+        if ($debtCents !== 0) {
+            return sprintf(
+                'Không thể xóa nhà cung cấp "%s" vì còn công nợ %s. Vui lòng tất toán hoặc điều chỉnh công nợ trước.',
+                $supplier->supplier_name,
+                format_currency($debtCents / 100)
+            );
+        }
+
+        $historyChecks = [
+            ['purchases', 'supplier_id', null],
+            ['purchase_returns', 'supplier_id', null],
+            ['debt_adjustments', 'adjustable_id', $supplier->getMorphClass()],
+        ];
+
+        foreach ($historyChecks as [$table, $column, $morphType]) {
+            if (!Schema::hasTable($table)) {
+                continue;
+            }
+
+            $query = DB::table($table)->where($column, $supplier->id);
+            if ($morphType !== null) {
+                $query->where('adjustable_type', $morphType);
+            }
+
+            if ($query->exists()) {
+                return sprintf(
+                    'Không thể xóa nhà cung cấp "%s" vì đã có lịch sử giao dịch (phiếu nhập, trả hàng nhập hoặc công nợ).',
+                    $supplier->supplier_name
+                );
+            }
+        }
+
+        return null;
     }
 }

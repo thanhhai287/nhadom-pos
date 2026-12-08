@@ -23,7 +23,7 @@
                 <i class="bi bi-pencil text-primary"></i> Chỉnh sửa
             </a>
         @endcan
-        @can('delete_purchase_return')
+        @can('delete_purchase_returns')
             <button type="button" class="dropdown-item text-danger" onclick="
                 event.preventDefault();
                 if (confirm('Bạn có chắc chắn muốn xóa phiếu trả hàng nhập này?')) {

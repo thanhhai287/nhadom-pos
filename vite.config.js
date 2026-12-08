@@ -1,7 +1,33 @@
+import { copyFile } from 'node:fs/promises';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import laravel from 'laravel-vite-plugin';
 import vue from '@vitejs/plugin-vue';
 import { VitePWA } from 'vite-plugin-pwa';
+
+/**
+ * A service worker only controls pages inside the folder it is served from. Laravel's Vite
+ * build lives in /build/, so /build/sw.js could never control /app/pos. The generated worker
+ * is self-contained (inlined Workbox runtime, absolute /build/ precache URLs), so it is copied
+ * to public/sw.js and registered from the web root without any server header or route.
+ */
+const projectRoot = dirname(fileURLToPath(import.meta.url));
+
+function publishServiceWorkerAtRoot() {
+    return {
+        name: 'nhadom:publish-sw-at-root',
+        apply: 'build',
+        enforce: 'post',
+        closeBundle: {
+            sequential: true,
+            order: 'post',
+            async handler() {
+                await copyFile(resolve(projectRoot, 'public/build/sw.js'), resolve(projectRoot, 'public/sw.js'));
+            },
+        },
+    };
+}
 
 export default defineConfig({
     plugins: [
@@ -17,6 +43,21 @@ export default defineConfig({
             registerType: 'autoUpdate',
             injectRegister: false,
             manifestFilename: 'manifest.webmanifest',
+            integration: {
+                // modifyURLPrefix does not touch additionalManifestEntries (the web manifest);
+                // make them absolute too so the root-scoped worker precaches /build/manifest.webmanifest.
+                beforeBuildServiceWorker(options) {
+                    const entries = options.workbox?.additionalManifestEntries;
+                    if (!Array.isArray(entries)) {
+                        return;
+                    }
+                    const toAbsolute = (url) =>
+                        /^(?:[a-z]+:)?\/\//i.test(url) || url.startsWith('/') ? url : `/build/${url}`;
+                    options.workbox.additionalManifestEntries = entries.map((entry) =>
+                        typeof entry === 'string' ? toAbsolute(entry) : { ...entry, url: toAbsolute(entry.url) }
+                    );
+                },
+            },
             manifest: {
                 id: '/app/pos',
                 name: 'Nha Dom POS',
@@ -51,6 +92,11 @@ export default defineConfig({
                 ],
             },
             workbox: {
+                // Self-contained worker with absolute URLs so it can be served from /sw.js (root scope)
+                inlineWorkboxRuntime: true,
+                modifyURLPrefix: {
+                    '': '/build/',
+                },
                 // SECURITY: Never precache or fallback-cache Blade/HTML documents containing CSRF tokens
                 navigateFallback: null,
                 globPatterns: ['**/*.{js,css,woff,woff2,ttf,eot,svg,png,jpg,jpeg,webp,ico}'],
@@ -105,6 +151,7 @@ export default defineConfig({
                 ],
             },
         }),
+        publishServiceWorkerAtRoot(),
     ],
     resolve: {
         alias: {

@@ -10,6 +10,9 @@ class TrustProxies extends Middleware
     /**
      * The trusted proxies for this application.
      *
+     * Để null: Laravel đọc từ config('trustedproxy.proxies') (biến môi trường TRUSTED_PROXIES).
+     * Mặc định không tin proxy nào, nên header X-Forwarded-* do client tự gửi bị bỏ qua.
+     *
      * @var array|string|null
      */
     protected $proxies;

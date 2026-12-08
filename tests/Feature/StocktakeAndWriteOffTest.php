@@ -180,6 +180,14 @@ class StocktakeAndWriteOffTest extends TestCase
             ->postJson(route('stocktakes.balance', $stocktake->id))
             ->assertStatus(403);
 
+        // Staff confirms the count (only counted lines are balanced; balancing an all-uncounted
+        // prefilled stocktake is rejected because it would apply stale numbers)
+        $this->actingAs($staff)
+            ->patchJson(route('stocktakes.items.update', [$stocktake->id, $item->id]), [
+                'counted_quantity' => 15,
+            ])
+            ->assertOk();
+
         // Admin balances the stocktake
         $this->actingAs($admin)
             ->postJson(route('stocktakes.balance', $stocktake->id))

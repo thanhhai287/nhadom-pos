@@ -22,13 +22,13 @@
         @else
             @can('edit_sales')
                 <a href="{{ route('sales.edit', $data->id) }}" class="dropdown-item">
-                    <i class="bi bi-pencil text-primary"></i> Sửa đơn
+                    <i class="bi bi-pencil text-primary"></i> Sửa ghi chú
                 </a>
             @endcan
             @can('delete_sales')
                 <button type="button" class="dropdown-item text-danger" onclick="
                     event.preventDefault();
-                    if (confirm('Bạn có chắc chắn muốn xóa vĩnh viễn đơn hàng này?')) {
+                    if (confirm('Xóa vĩnh viễn đơn hàng này? Hệ thống sẽ hoàn kho, hoàn/thu hồi điểm tích lũy, hoàn lượt khuyến mãi/voucher và hủy phiếu thu liên quan.')) {
                         document.getElementById('destroy{{ $data->id }}').submit();
                     }">
                     <i class="bi bi-trash text-danger"></i> Xóa đơn

@@ -73,6 +73,24 @@ class EInvoiceController extends Controller
         $outcome = $this->eInvoiceService->issueForSale($sale);
         $invoice = $outcome['invoice'];
 
+        if ($outcome['in_progress'] ?? false) {
+            $inProgressMessage = 'Hóa đơn điện tử của đơn ' . $sale->reference . ' đang được phát hành, vui lòng thử lại sau ít phút.';
+
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'einvoice_id' => $invoice->id,
+                    'sale_id' => $sale->id,
+                    'status' => $invoice->status,
+                    'message' => $inProgressMessage,
+                    'skipped_idempotent' => true,
+                ], 409);
+            }
+
+            toast($inProgressMessage, 'warning');
+
+            return redirect()->back();
+        }
+
         if ($request->expectsJson()) {
             return response()->json([
                 'einvoice_id' => $invoice->id,

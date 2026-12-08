@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Services\DashboardService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 use Modules\Cashbook\Entities\CashAccount;
 use Modules\Cashbook\Entities\CashVoucher;
@@ -27,6 +28,45 @@ use Modules\Sale\Support\ShippingQuoteResult;
 
 class ShippingService
 {
+    /** Final shipment states: no carrier event may move a shipment out of them. */
+    public const TERMINAL_STATUSES = [
+        Shipment::STATUS_DELIVERED,
+        Shipment::STATUS_RETURNED,
+        Shipment::STATUS_CANCELLED,
+    ];
+
+    /** Progress rank of non-terminal states; an event may not move a shipment to a lower rank. */
+    private const STATUS_RANK = [
+        Shipment::STATUS_PENDING => 0,
+        Shipment::STATUS_READY_TO_PICK => 1,
+        Shipment::STATUS_PICKING => 2,
+        Shipment::STATUS_DELIVERING => 3,
+        Shipment::STATUS_RETURN => 3, // delivering <-> return both happen (failed delivery, re-delivery)
+    ];
+
+    public static function isAllowedStatusTransition(string $from, string $to): bool
+    {
+        if ($from === $to) {
+            return true;
+        }
+
+        if (in_array($from, self::TERMINAL_STATUSES, true)) {
+            return false;
+        }
+
+        if (in_array($to, self::TERMINAL_STATUSES, true)) {
+            return true;
+        }
+
+        $fromRank = self::STATUS_RANK[$from] ?? null;
+        $toRank = self::STATUS_RANK[$to] ?? null;
+        if ($fromRank === null || $toRank === null) {
+            return true;
+        }
+
+        return $toRank >= $fromRank;
+    }
+
     public function __construct(
         private readonly CashbookService $cashbookService,
         private readonly StockService $stockService,
@@ -145,9 +185,23 @@ class ShippingService
                 $feePayer = Shipment::FEE_PAYER_SHOP;
             }
 
+            $saleDueVnd = max(0, (int) round(((int) $lockedSale->getRawOriginal('due_amount')) / 100));
             $codAmountVnd = array_key_exists('cod_amount', $options) && $options['cod_amount'] !== null && $options['cod_amount'] !== ''
                 ? max(0, (int) round((float) $options['cod_amount']))
-                : max(0, (int) round((float) $lockedSale->due_amount));
+                : $saleDueVnd;
+
+            if ($codAmountVnd > $saleDueVnd) {
+                throw ValidationException::withMessages([
+                    'cod_amount' => [
+                        sprintf(
+                            'Tiền thu hộ COD (%s) không được lớn hơn số tiền khách còn phải trả của đơn %s (%s).',
+                            format_currency($codAmountVnd),
+                            $lockedSale->reference,
+                            format_currency($saleDueVnd)
+                        ),
+                    ],
+                ]);
+            }
 
             $note = isset($options['note']) && trim((string) $options['note']) !== ''
                 ? trim((string) $options['note'])
@@ -232,9 +286,13 @@ class ShippingService
                 ->firstOrFail();
 
             $history = is_array($locked->status_history) ? $locked->status_history : [];
-            if ($locked->status !== $result->status) {
+            // Polling reflects the carrier's current state, but a terminal local state is final.
+            $nextStatus = in_array((string) $locked->status, self::TERMINAL_STATUSES, true)
+                ? (string) $locked->status
+                : $result->status;
+            if ($locked->status !== $nextStatus) {
                 $history[] = [
-                    'status' => $result->status,
+                    'status' => $nextStatus,
                     'source' => 'sync',
                     'at' => now()->format('Y-m-d H:i:s'),
                     'user_id' => $actor?->id,
@@ -245,11 +303,11 @@ class ShippingService
                 $locked->shipping_fee = $result->shippingFeeVnd * 100;
             }
 
-            if ($result->status === Shipment::STATUS_DELIVERED && $locked->delivered_at === null) {
+            if ($nextStatus === Shipment::STATUS_DELIVERED && $locked->delivered_at === null) {
                 $locked->delivered_at = now();
             }
 
-            $locked->status = $result->status;
+            $locked->status = $nextStatus;
             $locked->error_message = null;
             $locked->request_payload = (array) SensitiveDataMasker::mask($result->requestPayload);
             $locked->response_payload = (array) SensitiveDataMasker::mask($result->responsePayload);
@@ -336,7 +394,7 @@ class ShippingService
     /**
      * Process an authenticated incoming carrier webhook idempotently.
      *
-     * @return array{matched: bool, duplicate: bool, shipment: ?Shipment}
+     * @return array{matched: bool, duplicate: bool, ignored?: bool, shipment: ?Shipment}
      */
     public function processWebhook(string $providerCode, Request $request): array
     {
@@ -346,6 +404,7 @@ class ShippingService
         return DB::transaction(function () use ($providerCode, $incoming): array {
             $normalizedProvider = strtolower(trim($providerCode));
 
+            // Tracking codes are only unique per carrier: never let one carrier's webhook touch another's shipment.
             /** @var Shipment|null $shipment */
             $shipment = Shipment::query()
                 ->where('provider', $normalizedProvider)
@@ -354,17 +413,25 @@ class ShippingService
                 ->first();
 
             if ($shipment === null) {
-                $shipment = Shipment::query()
-                    ->where('tracking_code', $incoming->trackingCode)
-                    ->lockForUpdate()
-                    ->first();
-            }
-
-            if ($shipment === null) {
                 return [
                     'matched' => false,
                     'duplicate' => false,
                     'shipment' => null,
+                ];
+            }
+
+            if ($incoming->status === '' || !array_key_exists($incoming->status, Shipment::STATUS_LABELS)) {
+                Log::info('Shipping webhook: bỏ qua trạng thái không xác định', [
+                    'provider' => $normalizedProvider,
+                    'tracking_code' => $incoming->trackingCode,
+                    'raw_status' => $incoming->providerStatus,
+                ]);
+
+                return [
+                    'matched' => true,
+                    'duplicate' => false,
+                    'ignored' => true,
+                    'shipment' => $shipment,
                 ];
             }
 
@@ -401,6 +468,24 @@ class ShippingService
                 return [
                     'matched' => true,
                     'duplicate' => true,
+                    'shipment' => $shipment,
+                ];
+            }
+
+            // State machine: terminal states are final and out-of-order (older) events must not move the
+            // shipment backwards (e.g. a late "picking" event after "delivering"/"delivered").
+            if (!self::isAllowedStatusTransition((string) $shipment->status, $incoming->status)) {
+                Log::info('Shipping webhook: bỏ qua chuyển trạng thái không hợp lệ', [
+                    'provider' => $normalizedProvider,
+                    'tracking_code' => $incoming->trackingCode,
+                    'from' => $shipment->status,
+                    'to' => $incoming->status,
+                ]);
+
+                return [
+                    'matched' => true,
+                    'duplicate' => false,
+                    'ignored' => true,
                     'shipment' => $shipment,
                 ];
             }
@@ -445,7 +530,7 @@ class ShippingService
      * - Optionally records a `PC-` shipping fee operating expense voucher (`affects_pnl = true`) when `record_shipping_fee` is true.
      *
      * @param array<string, mixed> $options
-     * @return array{shipment: Shipment, sale: Sale, receipt_voucher: CashVoucher, fee_voucher: ?CashVoucher}
+     * @return array{shipment: Shipment, sale: Sale, receipt_voucher: ?CashVoucher, fee_voucher: ?CashVoucher}
      */
     public function reconcileCod(Shipment $shipment, array $options = [], ?User $actor = null): array
     {
@@ -493,6 +578,19 @@ class ShippingService
                 ]);
             }
 
+            // Never record more than the customer still owes: the COD amount was fixed when the shipment was
+            // created, but the sale may have been (partly) paid since (e.g. bank transfer webhook).
+            $totalSaleCents = (int) $lockedSale->getRawOriginal('total_amount');
+            $alreadyPaidCents = (int) SalePayment::query()
+                ->where('sale_id', $lockedSale->id)
+                ->lockForUpdate()
+                ->sum('amount');
+            $outstandingVnd = max(0, (int) round(($totalSaleCents - $alreadyPaidCents) / 100));
+            $codVnd = min($codVnd, $outstandingVnd);
+            // Already fully paid (e.g. bank transfer arrived after the shipment was created): nothing to
+            // collect, but the shipment must still be closed out (order completed, shipping fee booked).
+            $collectsMoney = $codVnd > 0;
+
             if ((string) ($lockedSale->channel ?? '') === Sale::CHANNEL_ONLINE && $lockedSale->stock_deducted_at === null) {
                 $this->deductStockForOnlineSale($lockedSale, $actor?->id);
                 $lockedSale->stock_deducted_at = now();
@@ -529,34 +627,43 @@ class ShippingService
                 $userNote ? ' — ' . $userNote : ''
             );
 
-            $payment = new SalePayment([
-                'date' => now()->format('Y-m-d H:i:s'),
-                'reference' => 'COD/' . ($lockedShipment->tracking_code ?: $lockedSale->reference),
-                'amount' => $codVnd,
-                'sale_id' => $lockedSale->id,
-                'payment_method' => $resolvedMethod,
-                'note' => $paymentNote,
-            ]);
-            $payment->cashbookTypeCode = CashVoucherType::CODE_SALE_RECEIPT;
-            if ($targetAccountId !== null) {
-                $payment->cashbookAccountId = $targetAccountId;
+            /** @var CashVoucher|null $receiptVoucher */
+            $receiptVoucher = null;
+            if ($collectsMoney) {
+                $payment = new SalePayment([
+                    'date' => now()->format('Y-m-d H:i:s'),
+                    'reference' => 'COD/' . ($lockedShipment->tracking_code ?: $lockedSale->reference),
+                    'amount' => $codVnd,
+                    'sale_id' => $lockedSale->id,
+                    'payment_method' => $resolvedMethod,
+                    'note' => $paymentNote,
+                ]);
+                $payment->cashbookTypeCode = CashVoucherType::CODE_SALE_RECEIPT;
+                if ($targetAccountId !== null) {
+                    $payment->cashbookAccountId = $targetAccountId;
+                }
+                $payment->save();
+
+                $receiptVoucher = CashVoucher::query()
+                    ->where('reference_type', $payment->getMorphClass())
+                    ->where('reference_id', $payment->id)
+                    ->where('kind', CashVoucher::KIND_RECEIPT)
+                    ->firstOrFail();
             }
-            $payment->save();
 
-            /** @var CashVoucher $receiptVoucher */
-            $receiptVoucher = CashVoucher::query()
-                ->where('reference_type', $payment->getMorphClass())
-                ->where('reference_id', $payment->id)
-                ->where('kind', CashVoucher::KIND_RECEIPT)
-                ->firstOrFail();
-
-            $totalSaleCents = (int) $lockedSale->getRawOriginal('total_amount');
             $paidSumCents = (int) SalePayment::query()
                 ->where('sale_id', $lockedSale->id)
                 ->lockForUpdate()
                 ->sum('amount');
 
             $newDueCents = max(0, $totalSaleCents - $paidSumCents);
+            if (
+                (string) ($lockedSale->channel ?? '') === Sale::CHANNEL_ONLINE
+                && $lockedSale->status !== Sale::STATUS_COMPLETED
+            ) {
+                // Online order completed now: book revenue at completion time (placement time stays in created_at).
+                $lockedSale->date = now()->format('Y-m-d H:i:s');
+            }
             $lockedSale->paid_amount = min($totalSaleCents, $paidSumCents);
             $lockedSale->due_amount = $newDueCents;
             $lockedSale->payment_status = $newDueCents === 0 ? 'Paid' : 'Partial';
@@ -581,7 +688,7 @@ class ShippingService
                 $feeVoucher = $this->cashbookService->record([
                     'kind' => CashVoucher::KIND_PAYMENT,
                     'type_code' => CashVoucherType::CODE_OPERATING_EXPENSE,
-                    'cash_account_id' => $targetAccountId ?? $receiptVoucher->cash_account_id,
+                    'cash_account_id' => $targetAccountId ?? $receiptVoucher?->cash_account_id,
                     'payment_method' => $resolvedMethod,
                     'amount' => $shippingFeeVnd,
                     'reference' => $lockedShipment,
@@ -601,14 +708,14 @@ class ShippingService
             $history[] = [
                 'status' => $lockedShipment->status,
                 'source' => 'reconcile_cod',
-                'voucher_code' => $receiptVoucher->code,
+                'voucher_code' => $receiptVoucher?->code,
                 'fee_voucher_code' => $feeVoucher?->code,
                 'at' => now()->format('Y-m-d H:i:s'),
                 'user_id' => $actor?->id,
             ];
 
             $lockedShipment->cod_reconciled_at = now();
-            $lockedShipment->cash_voucher_id = $receiptVoucher->id;
+            $lockedShipment->cash_voucher_id = $receiptVoucher?->id;
             $lockedShipment->fee_voucher_id = $feeVoucher?->id;
             $lockedShipment->status_history = $history;
             $lockedShipment->save();

@@ -17,6 +17,9 @@ use Modules\Sale\Services\OnlineOrderService;
 
 class ShopController extends Controller
 {
+    /** Public storefront page size: the catalogue is public and must not be loaded unbounded. */
+    private const PRODUCTS_PER_PAGE = 48;
+
     public function __construct(
         private readonly OnlineOrderService $onlineOrderService
     ) {
@@ -55,9 +58,10 @@ class ShopController extends Controller
         $products = $productsQuery
             ->orderBy('product_name')
             ->orderBy('id')
-            ->get();
+            ->paginate(self::PRODUCTS_PER_PAGE)
+            ->withQueryString();
 
-        $catalogPayload = $products->map(static function (Product $product): array {
+        $catalogPayload = $products->getCollection()->map(static function (Product $product): array {
             $baseRetail = (int) round($product->product_price);
             $effectivePrice = $product->getEffectivePrice();
             $imageUrl = $product->getFirstMediaUrl('images');
@@ -165,14 +169,22 @@ class ShopController extends Controller
 
         $storeInfo = $this->resolveStoreInfo();
         $totalVnd = (int) round($sale->total_amount);
-        $isVietQr = strtolower((string) $sale->payment_method) === 'bank transfer';
+        $dueVnd = max(0, (int) round(((int) $sale->getRawOriginal('due_amount')) / 100));
+        $isCancelled = $sale->status === Sale::STATUS_CANCELLED;
+        // Only ask for a transfer while the order is still open and something is actually owed:
+        // never show a payment QR for a cancelled or already-paid order.
+        $isVietQr = strtolower((string) $sale->payment_method) === 'bank transfer'
+            && !$isCancelled
+            && $dueVnd > 0;
         $transferMemo = (string) ($sale->payment_ref ?: $sale->reference);
-        $vietQrUrl = $isVietQr ? vietqr_image_url($totalVnd, $transferMemo) : null;
+        $vietQrUrl = $isVietQr ? vietqr_image_url($dueVnd, $transferMemo) : null;
 
         return view('sale::shop.order-success', [
             'sale' => $sale,
             'storeInfo' => $storeInfo,
             'totalVnd' => $totalVnd,
+            'transferAmountVnd' => $dueVnd,
+            'isCancelled' => $isCancelled,
             'isVietQr' => $isVietQr,
             'transferMemo' => $transferMemo,
             'vietQrUrl' => $vietQrUrl,

@@ -239,6 +239,94 @@ class LoyaltyService
     }
 
     /**
+     * Ledger type for reversals caused by deleting a sale.
+     */
+    public const TYPE_SALE_DELETE_REVERSAL = 'sale_delete_reversal';
+
+    /**
+     * Take back the points a sale earned, because the sale is being deleted (from the ledger rows).
+     * Expects $lockedCustomer to be locked inside an active transaction. The balance may go
+     * negative when the customer has already spent those points (accurate accounting).
+     */
+    public function reverseEarnedForDeletedSale(Customer $lockedCustomer, Sale $sale, ?User $user = null): ?LoyaltyTransaction
+    {
+        $netEarned = $this->netLedgerPointsForSale($lockedCustomer, $sale, LoyaltyTransaction::TYPE_EARN);
+        if ($netEarned <= 0) {
+            return null;
+        }
+
+        return $this->writeSaleDeleteReversal(
+            $lockedCustomer,
+            $sale,
+            -$netEarned,
+            sprintf('Thu hồi %d điểm đã tích do xóa đơn %s', $netEarned, $sale->reference),
+            $user
+        );
+    }
+
+    /**
+     * Give back the points a deleted sale had redeemed as payment.
+     * Expects $lockedCustomer to be locked inside an active transaction.
+     */
+    public function restoreRedeemedForDeletedSale(Customer $lockedCustomer, Sale $sale, ?User $user = null): ?LoyaltyTransaction
+    {
+        $netRedeemed = -$this->netLedgerPointsForSale($lockedCustomer, $sale, LoyaltyTransaction::TYPE_REDEEM);
+        if ($netRedeemed <= 0) {
+            return null;
+        }
+
+        return $this->writeSaleDeleteReversal(
+            $lockedCustomer,
+            $sale,
+            $netRedeemed,
+            sprintf('Hoàn lại %d điểm đã dùng thanh toán do xóa đơn %s', $netRedeemed, $sale->reference),
+            $user
+        );
+    }
+
+    /**
+     * Signed sum of the sale's loyalty ledger rows of one type for this customer.
+     */
+    private function netLedgerPointsForSale(Customer $customer, Sale $sale, string $type): int
+    {
+        if ((int) $customer->id === 1 || !Schema::hasTable('loyalty_transactions')) {
+            return 0;
+        }
+
+        return (int) LoyaltyTransaction::query()
+            ->where('customer_id', $customer->id)
+            ->where('reference_type', $sale->getMorphClass())
+            ->where('reference_id', $sale->id)
+            ->where('type', $type)
+            ->sum('points');
+    }
+
+    private function writeSaleDeleteReversal(
+        Customer $lockedCustomer,
+        Sale $sale,
+        int $signedPoints,
+        string $note,
+        ?User $user
+    ): LoyaltyTransaction {
+        $before = (int) ($lockedCustomer->points ?? 0);
+        $after = $before + $signedPoints;
+        $lockedCustomer->update(['points' => $after]);
+
+        return LoyaltyTransaction::create([
+            'customer_id' => $lockedCustomer->id,
+            'type' => self::TYPE_SALE_DELETE_REVERSAL,
+            'points' => $signedPoints,
+            'balance_before' => $before,
+            'balance_after' => $after,
+            'reference_type' => $sale->getMorphClass(),
+            'reference_id' => $sale->id,
+            'note' => $note,
+            'user_id' => $user?->id ?? auth()->id(),
+            'created_at' => now(),
+        ]);
+    }
+
+    /**
      * Manually add or subtract loyalty points for a customer with mandatory reason note.
      */
     public function adjustManually(
@@ -300,6 +388,59 @@ class LoyaltyService
                 'created_at' => now(),
             ]);
         });
+    }
+
+    /**
+     * Ledger type for points given back because returned goods had been paid with points.
+     */
+    public const TYPE_RETURN_RESTORE = 'return_restore';
+
+    /**
+     * Give back $points loyalty points that the original sale redeemed as payment, for the value of the
+     * returned goods (amount decided by SaleReturnService). Locks the customer row; call inside the
+     * return's DB transaction.
+     */
+    public function restoreRedeemedForSaleReturn(
+        Sale $sale,
+        SaleReturn $saleReturn,
+        int $points,
+        ?User $user = null
+    ): ?LoyaltyTransaction {
+        if ($points <= 0 || !$sale->customer_id || (int) $sale->customer_id === 1) {
+            return null;
+        }
+
+        if (!Schema::hasTable('loyalty_transactions') || !Schema::hasColumn('customers', 'points')) {
+            return null;
+        }
+
+        /** @var Customer|null $customer */
+        $customer = Customer::query()->whereKey($sale->customer_id)->lockForUpdate()->first();
+        if ($customer === null) {
+            return null;
+        }
+
+        $before = (int) ($customer->points ?? 0);
+        $after = $before + $points;
+        $customer->update(['points' => $after]);
+
+        return LoyaltyTransaction::create([
+            'customer_id' => $customer->id,
+            'type' => self::TYPE_RETURN_RESTORE,
+            'points' => $points,
+            'balance_before' => $before,
+            'balance_after' => $after,
+            'reference_type' => $saleReturn->getMorphClass(),
+            'reference_id' => $saleReturn->id,
+            'note' => sprintf(
+                'Hoàn %d điểm đã dùng thanh toán do trả hàng phiếu %s (hóa đơn gốc %s)',
+                $points,
+                $saleReturn->reference,
+                $sale->reference
+            ),
+            'user_id' => $user?->id ?? auth()->id(),
+            'created_at' => now(),
+        ]);
     }
 
     /**
@@ -432,6 +573,13 @@ class LoyaltyService
 
             /** @var CustomerGroup|null $currentGroup */
             $currentGroup = $currentGroupId !== null ? $allGroups->get($currentGroupId) : null;
+
+            // Khách đang thuộc nhóm quản lý thủ công (auto_upgrade = false, vd. Đại lý / Khách sỉ / VIP
+            // do nhân viên gán) thì giữ nguyên, không bị job nâng hạng tự động chuyển sang nhóm khác.
+            if ($currentGroup !== null && !(bool) ($currentGroup->auto_upgrade ?? true)) {
+                continue;
+            }
+
             $currentMinSpendCents = $currentGroup !== null ? (int) $currentGroup->getRawOriginal('min_spend') : -1;
             $targetMinSpendCents = (int) $qualifyingTier->getRawOriginal('min_spend');
 

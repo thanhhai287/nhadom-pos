@@ -210,9 +210,15 @@
             </div>
         @endif
 
-        {{-- 2. Khối Cần chú ý & Biểu đồ 7 / 30 ngày --}}
+        {{-- 2. Khối Cần chú ý & Biểu đồ 7 / 30 ngày (ẩn theo quyền xem) --}}
+        @php
+            $showRevenueChart = (bool) ($can_view_revenue_chart ?? false);
+            $showAttention = (bool) ($can_view_notifications ?? false);
+        @endphp
+        @if($showRevenueChart || $showAttention)
         <div class="row mb-4">
-            <div class="col-xl-8 col-lg-7 mb-3 mb-lg-0">
+            @if($showRevenueChart)
+            <div class="{{ $showAttention ? 'col-xl-8 col-lg-7 mb-3 mb-lg-0' : 'col-12' }}">
                 <div class="card border-0 shadow-sm h-100 mb-0">
                     <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center py-3">
                         <div>
@@ -242,8 +248,10 @@
                     </div>
                 </div>
             </div>
+            @endif
 
-            <div class="col-xl-4 col-lg-5">
+            @if($showAttention)
+            <div class="{{ $showRevenueChart ? 'col-xl-4 col-lg-5' : 'col-12' }}">
                 <div class="card border-0 shadow-sm h-100 mb-0" data-testid="attention-block">
                     <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
                         <strong class="text-dark">
@@ -388,9 +396,12 @@
                     </div>
                 </div>
             </div>
+            @endif
         </div>
+        @endif
 
         {{-- 3. Top 10 sản phẩm & Top 10 khách hàng trong tháng --}}
+        @if($can_view_month_overview ?? false)
         <div class="row">
             <div class="col-lg-6 mb-3 mb-lg-0">
                 <div class="card border-0 shadow-sm h-100 mb-0" data-testid="top-products-card">
@@ -491,11 +502,14 @@
                 </div>
             </div>
         </div>
+        @endif
     </div>
 
+    @if(!empty($initial_chart))
     <script type="application/json" id="dashboard-initial-chart-data">
-        {!! json_encode($initial_chart, JSON_UNESCAPED_UNICODE) !!}
+        {!! json_encode($initial_chart, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) !!}
     </script>
+    @endif
 @endsection
 
 @section('third_party_scripts')

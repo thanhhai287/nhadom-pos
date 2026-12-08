@@ -21,8 +21,8 @@ class StorePurchaseRequest extends FormRequest
             'discount_percentage' => 'required|integer|min:0|max:100',
             'shipping_amount' => 'required|numeric',
             'total_amount' => 'required|numeric',
-            'paid_amount' => 'required|numeric',
-            'status' => 'required|string|max:255',
+            'paid_amount' => 'required|numeric|min:0',
+            'status' => 'required|string|in:Pending,Ordered,Completed',
             'payment_method' => 'required|string|max:255',
             'note' => 'nullable|string|max:1000'
         ];
@@ -35,6 +35,6 @@ class StorePurchaseRequest extends FormRequest
      */
     public function authorize()
     {
-        return Gate::allows('create_sales');
+        return Gate::allows('create_purchases');
     }
 }

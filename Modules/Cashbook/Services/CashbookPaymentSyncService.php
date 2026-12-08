@@ -67,7 +67,9 @@ class CashbookPaymentSyncService
             'type_code' => $typeCode,
             'counterparty' => $customer,
             'voucher_date' => $rawDate ?: now(),
-            'user_id' => $sale?->user_id ?? auth()->id(),
+            // Người thu tiền là người đang đăng nhập ghi nhận khoản thanh toán (POS: chính thu ngân bán đơn;
+            // trang thanh toán / thu nợ: người thu). Chạy từ console/webhook thì lấy người bán của đơn.
+            'user_id' => auth()->id() ?? $sale?->user_id,
             'cash_shift_id' => $shiftId,
             'note' => !empty($payment->note) ? (string) $payment->note : $defaultNote,
         ];
@@ -185,7 +187,7 @@ class CashbookPaymentSyncService
             'type_code' => CashVoucherType::CODE_CUSTOMER_REFUND,
             'counterparty' => $customer,
             'voucher_date' => $rawDate ?: now(),
-            'user_id' => $saleReturn?->user_id ?? auth()->id(),
+            'user_id' => auth()->id() ?? $saleReturn?->user_id,
             'cash_shift_id' => $saleReturn?->cash_shift_id,
             'note' => !empty($payment->note)
                 ? (string) $payment->note

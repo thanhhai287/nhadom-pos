@@ -43,9 +43,11 @@ class LoginController extends Controller
     protected function authenticated(Request $request, $user) {
         if ($user->is_active != 1) {
             Auth::logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
 
-            return back()->with([
-                'account_deactivated' => 'Your account is deactivated! Please contact with Super Admin.'
+            return redirect()->route('login')->with([
+                'account_deactivated' => \App\Http\Middleware\EnsureUserIsActive::MESSAGE,
             ]);
         }
 

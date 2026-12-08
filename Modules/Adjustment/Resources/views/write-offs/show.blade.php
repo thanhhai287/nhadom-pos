@@ -51,7 +51,7 @@
                     <div class="col-md-3 mt-2 mt-md-0">
                         <div class="border rounded p-3 bg-light text-center h-100">
                             <div class="small text-muted">Tổng giá trị hủy (theo giá vốn)</div>
-                            <div class="h4 mb-0 font-weight-bold text-danger">{{ format_currency($writeOff->total_amount) }}</div>
+                            <div class="h4 mb-0 font-weight-bold text-danger">@can('view_cost_and_profit'){{ format_currency($writeOff->total_amount) }}@else — @endcan</div>
                         </div>
                     </div>
                 </div>
@@ -95,8 +95,8 @@
                                         </div>
                                     </td>
                                     <td class="text-right font-weight-bold text-danger">-{{ number_format($item->quantity) }} {{ $item->product?->product_unit ?? '' }}</td>
-                                    <td class="text-right">{{ format_currency($item->unit_cost) }}</td>
-                                    <td class="text-right font-weight-bold text-danger">{{ format_currency($item->sub_total) }}</td>
+                                    <td class="text-right">@can('view_cost_and_profit'){{ format_currency($item->unit_cost) }}@else — @endcan</td>
+                                    <td class="text-right font-weight-bold text-danger">@can('view_cost_and_profit'){{ format_currency($item->sub_total) }}@else — @endcan</td>
                                     <td>{{ $item->item_reason ?: '—' }}</td>
                                 </tr>
                             @endforeach

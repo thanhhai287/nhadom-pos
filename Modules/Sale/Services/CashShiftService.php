@@ -19,6 +19,28 @@ class CashShiftService
             ->first();
     }
 
+    /**
+     * The user's shift that was open at the given moment (used to attribute offline-synced sales).
+     */
+    public function findShiftOpenAt(User $user, \DateTimeInterface $moment): ?CashShift
+    {
+        $at = \Illuminate\Support\Carbon::instance($moment)
+            ->setTimezone((string) config('app.timezone', 'Asia/Ho_Chi_Minh'))
+            ->format('Y-m-d H:i:s');
+
+        // Only a shift that is STILL OPEN may receive a back-dated offline sale: a closed shift has
+        // already been counted and reported (expected vs. counted cash), so it must stay immutable.
+        // Otherwise the caller falls back to the user's current open shift.
+        return CashShift::query()
+            ->where('user_id', $user->id)
+            ->where('status', 'open')
+            ->whereNull('closed_at')
+            ->where('opened_at', '<=', $at)
+            ->orderByDesc('opened_at')
+            ->orderByDesc('id')
+            ->first();
+    }
+
     public function openShift(User $user, int $openingCashVnd, ?string $note = null): CashShift
     {
         if ($openingCashVnd < 0) {

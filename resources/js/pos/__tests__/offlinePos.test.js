@@ -459,12 +459,40 @@ describe('T35 PWA, IndexedDB catalog & offline POS queue', () => {
         expect(fs.existsSync(swPath)).toBe(true);
 
         const swContent = fs.readFileSync(swPath, 'utf8');
-        // Must NOT contain any .html or .php precache entries or createHandlerBoundToURL navigateFallback
-        expect(swContent).not.toContain('createHandlerBoundToURL');
-        expect(swContent).not.toMatch(/\.html["']/);
-        expect(swContent).not.toMatch(/\.php["']/);
-        // Must explicitly route navigate / document requests to NetworkOnly
+        // Must NOT register a navigation fallback (createHandlerBoundToURL('index.html')) nor precache .html/.php.
+        // (The inlined Workbox runtime still *defines* the method, so only a call with a URL literal is forbidden.)
+        expect(swContent).not.toMatch(/createHandlerBoundToURL\(\s*["'`]/);
+        // The inlined runtime contains "index.html"/".html" defaults of PrecacheRoute, so check the manifest entries.
+        const precacheUrls = [...swContent.matchAll(/\{url:"([^"]+)",revision:/g)].map((m) => m[1]);
+        expect(precacheUrls.length).toBeGreaterThan(0);
+        for (const url of precacheUrls) {
+            expect(url).not.toMatch(/\.(html|php)(\?|$)/);
+        }
+        // Navigate / document requests are explicitly routed (to NetworkOnly, see vite.config.js)
         expect(swContent).toContain('"navigate"');
-        expect(swContent).toContain('NetworkOnly');
+
+        const viteConfig = fs.readFileSync(path.resolve(process.cwd(), 'vite.config.js'), 'utf8');
+        expect(viteConfig).toContain('navigateFallback: null');
+        expect(viteConfig).toMatch(/request\.mode === 'navigate'[\s\S]{0,120}handler: 'NetworkOnly'/);
+    });
+
+    it('publishes a self-contained root-scoped service worker with absolute precache URLs (M6)', () => {
+        const rootSw = path.resolve(process.cwd(), 'public/sw.js');
+        const buildSw = path.resolve(process.cwd(), 'public/build/sw.js');
+        expect(fs.existsSync(rootSw)).toBe(true);
+
+        const content = fs.readFileSync(rootSw, 'utf8');
+        expect(content).toBe(fs.readFileSync(buildSw, 'utf8'));
+        // No relative importScripts/define of a separate workbox-*.js chunk
+        expect(content).not.toMatch(/workbox-[0-9a-f]+["']/);
+
+        const precacheUrls = [...content.matchAll(/\{url:"([^"]+)",revision:/g)].map((m) => m[1]);
+        expect(precacheUrls.length).toBeGreaterThan(0);
+        for (const url of precacheUrls) {
+            expect(url.startsWith('/build/')).toBe(true);
+        }
+
+        const appJs = fs.readFileSync(path.resolve(process.cwd(), 'resources/js/app.js'), 'utf8');
+        expect(appJs).toContain("register('/sw.js', { scope: '/' })");
     });
 });

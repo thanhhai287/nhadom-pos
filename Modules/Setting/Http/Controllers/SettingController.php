@@ -20,6 +20,7 @@ use Modules\Setting\Http\Requests\UpdateReceiptSettingsRequest;
 use Modules\Setting\Http\Requests\UpdateTaxSettingsRequest;
 use Modules\Setting\Http\Requests\UpdateVietQrSettingsRequest;
 use Modules\Setting\Services\TaxSettingService;
+use Modules\Setting\Support\EnvFileWriter;
 use Modules\Setting\Support\VietQrBankCatalog;
 
 class SettingController extends Controller
@@ -250,29 +251,25 @@ class SettingController extends Controller
     {
         abort_if(Gate::denies('access_settings'), 403);
 
-        $toReplace = array(
-            'MAIL_MAILER='.env('MAIL_HOST'),
-            'MAIL_HOST="'.env('MAIL_HOST').'"',
-            'MAIL_PORT='.env('MAIL_PORT'),
-            'MAIL_FROM_ADDRESS="'.env('MAIL_FROM_ADDRESS').'"',
-            'MAIL_FROM_NAME="'.env('MAIL_FROM_NAME').'"',
-            'MAIL_USERNAME="'.env('MAIL_USERNAME').'"',
-            'MAIL_PASSWORD="'.env('MAIL_PASSWORD').'"',
-            'MAIL_ENCRYPTION="'.env('MAIL_ENCRYPTION').'"'
-        );
+        $validated = $request->validated();
 
-        $replaceWith = array(
-            'MAIL_MAILER='.$request->mail_mailer,
-            'MAIL_HOST="'.$request->mail_host.'"',
-            'MAIL_PORT='.$request->mail_port,
-            'MAIL_FROM_ADDRESS="'.$request->mail_from_address.'"',
-            'MAIL_FROM_NAME="'.$request->mail_from_name.'"',
-            'MAIL_USERNAME="'.$request->mail_username.'"',
-            'MAIL_PASSWORD="'.$request->mail_password.'"',
-            'MAIL_ENCRYPTION="'.$request->mail_encryption.'"');
+        $values = [
+            'MAIL_MAILER' => (string) $validated['mail_mailer'],
+            'MAIL_HOST' => (string) $validated['mail_host'],
+            'MAIL_PORT' => (string) (int) $validated['mail_port'],
+            'MAIL_USERNAME' => (string) ($validated['mail_username'] ?? '') !== '' ? (string) $validated['mail_username'] : 'null',
+            'MAIL_ENCRYPTION' => (string) ($validated['mail_encryption'] ?? '') !== '' ? (string) $validated['mail_encryption'] : 'null',
+            'MAIL_FROM_ADDRESS' => (string) ($validated['mail_from_address'] ?? '') !== '' ? (string) $validated['mail_from_address'] : 'null',
+            'MAIL_FROM_NAME' => (string) $validated['mail_from_name'],
+        ];
+
+        // Mật khẩu không hiển thị lại trên form: để trống nghĩa là giữ nguyên mật khẩu hiện tại.
+        if ((string) ($validated['mail_password'] ?? '') !== '') {
+            $values['MAIL_PASSWORD'] = (string) $validated['mail_password'];
+        }
 
         try {
-            file_put_contents(base_path('.env'), str_replace($toReplace, $replaceWith, file_get_contents(base_path('.env'))));
+            EnvFileWriter::put(app()->environmentFilePath(), $values);
             Artisan::call('cache:clear');
 
             toast('Đã cập nhật cấu hình gửi email!', 'info');

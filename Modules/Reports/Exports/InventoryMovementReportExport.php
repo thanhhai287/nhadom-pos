@@ -2,6 +2,7 @@
 
 namespace Modules\Reports\Exports;
 
+use App\Support\SpreadsheetSanitizer;
 use Maatwebsite\Excel\Concerns\FromArray;
 use Maatwebsite\Excel\Concerns\ShouldAutoSize;
 use Maatwebsite\Excel\Concerns\WithHeadings;
@@ -46,6 +47,15 @@ class InventoryMovementReportExport implements FromArray, WithHeadings, WithTitl
     }
 
     public function array(): array
+    {
+        // Chống formula injection: ô chuỗi bắt đầu bằng = + - @ được thêm dấu ' (số giữ nguyên).
+        return array_map(
+            static fn (array $row): array => SpreadsheetSanitizer::row($row),
+            $this->buildRows()
+        );
+    }
+
+    private function buildRows(): array
     {
         $canViewCost = !empty($this->report['can_view_cost']);
         $rows = [];

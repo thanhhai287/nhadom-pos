@@ -16,9 +16,9 @@ class CurrencyDatabaseSeeder extends Seeder
      * @return void
      */
     public function run() {
-        Currency::create([
+        // Chạy lại an toàn: không tạo trùng tiền tệ đã có.
+        Currency::firstOrCreate(['code' => Str::upper('USD')], [
             'currency_name'      => 'US Dollar',
-            'code'               => Str::upper('USD'),
             'symbol'             => '$',
             'thousand_separator' => ',',
             'decimal_separator'  => '.',

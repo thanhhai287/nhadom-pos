@@ -82,11 +82,25 @@ const videoRef = ref(null);
 const cameraError = ref('');
 
 let scannerControls = null;
+// Incremented on every open/close: an async start that resolves after the modal was closed
+// (or re-opened) is stale and must release the camera immediately.
+let scannerSession = 0;
 let lastCode = '';
 let lastScanAt = 0;
 const DUPLICATE_COOLDOWN_MS = 1200;
 
+function stopControls(controls) {
+    if (controls && typeof controls.stop === 'function') {
+        try {
+            controls.stop();
+        } catch (error) {
+            // ignore cleanup errors
+        }
+    }
+}
+
 function stopScanner() {
+    scannerSession += 1;
     if (scannerControls && typeof scannerControls.stop === 'function') {
         try {
             scannerControls.stop();
@@ -106,6 +120,9 @@ function stopScanner() {
 }
 
 async function startScanner() {
+    stopScanner();
+    const session = scannerSession;
+    const isStale = () => session !== scannerSession || !props.open;
     cameraError.value = '';
     lastCode = '';
     lastScanAt = 0;
@@ -116,15 +133,18 @@ async function startScanner() {
     }
 
     await nextTick();
-    if (!props.open || !videoRef.value) {
+    if (isStale() || !videoRef.value) {
         return;
     }
 
     try {
         const { BrowserMultiFormatReader } = await import('@zxing/browser');
+        if (isStale() || !videoRef.value) {
+            return;
+        }
         const codeReader = new BrowserMultiFormatReader();
 
-        scannerControls = await codeReader.decodeFromConstraints(
+        const controls = await codeReader.decodeFromConstraints(
             {
                 audio: false,
                 video: {
@@ -143,6 +163,9 @@ async function startScanner() {
                     return;
                 }
 
+                if (isStale()) {
+                    return;
+                }
                 const now = Date.now();
                 if (cleaned === lastCode && now - lastScanAt < DUPLICATE_COOLDOWN_MS) {
                     return;
@@ -153,8 +176,17 @@ async function startScanner() {
                 emit('scanned', cleaned);
             }
         );
+
+        if (isStale()) {
+            // Modal closed while the camera permission prompt / stream was starting
+            stopControls(controls);
+            return;
+        }
+        scannerControls = controls;
     } catch (error) {
-        cameraError.value = 'Không thể mở camera. Vui lòng cấp quyền truy cập camera cho trình duyệt.';
+        if (!isStale()) {
+            cameraError.value = 'Không thể mở camera. Vui lòng cấp quyền truy cập camera cho trình duyệt.';
+        }
     }
 }
 

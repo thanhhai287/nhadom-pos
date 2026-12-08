@@ -117,9 +117,30 @@
                         <table class="table table-sm">
                             <tbody>
                                 <tr>
-                                    <td><strong>Tổng tiền hoàn trả</strong></td>
+                                    <td><strong>Tổng giá trị hàng trả</strong></td>
                                     <td class="text-right"><strong>{{ format_currency($sale_return->total_amount) }}</strong></td>
                                 </tr>
+                                @if($sale_return->sale_id)
+                                    @php
+                                        $cashRefunded = $sale_return->saleReturnPayments->sum('amount');
+                                    @endphp
+                                    @if((float) $sale_return->due_reduction_amount > 0)
+                                        <tr>
+                                            <td>Trừ vào công nợ hóa đơn gốc</td>
+                                            <td class="text-right">{{ format_currency($sale_return->due_reduction_amount) }}</td>
+                                        </tr>
+                                    @endif
+                                    @if((int) $sale_return->points_restored > 0)
+                                        <tr>
+                                            <td>Hoàn điểm tích lũy ({{ number_format((int) $sale_return->points_restored, 0, ',', '.') }} điểm)</td>
+                                            <td class="text-right">{{ format_currency($sale_return->points_restored_amount) }}</td>
+                                        </tr>
+                                    @endif
+                                    <tr>
+                                        <td>Tiền hoàn cho khách</td>
+                                        <td class="text-right">{{ format_currency($cashRefunded) }}</td>
+                                    </tr>
+                                @endif
                             </tbody>
                         </table>
                     </div>

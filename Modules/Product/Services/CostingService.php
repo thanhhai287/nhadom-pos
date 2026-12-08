@@ -167,6 +167,126 @@ class CostingService
     }
 
     /**
+     * Pure inverse of {@see calculateWeightedAverageCost()}: remove a previously received lot from the average.
+     * cost_before = (qty_now * cost_now - removed_qty * removed_cost) / (qty_now - removed_qty)
+     * Falls back to the current cost when the remaining quantity is <= 0 or the result would be negative.
+     */
+    public static function calculateCostAfterRemovingReceipt(
+        int $currentQty,
+        int $currentCostVnd,
+        int $removedBaseQty,
+        int $removedBaseUnitCostVnd
+    ): int {
+        $safeCurrentCost = max(0, $currentCostVnd);
+        $remainingQty = $currentQty - $removedBaseQty;
+
+        if ($removedBaseQty <= 0 || $currentQty <= 0 || $remainingQty <= 0) {
+            return $safeCurrentCost;
+        }
+
+        $value = ($currentQty * $safeCurrentCost) - ($removedBaseQty * max(0, $removedBaseUnitCostVnd));
+        if ($value < 0) {
+            return $safeCurrentCost;
+        }
+
+        return (int) round($value / $remainingQty);
+    }
+
+    /**
+     * Undo the weighted-average effect of a purchase receipt BEFORE StockService removes the received stock
+     * (purchase edited or deleted). Without this, editing a purchase re-applies the receipt on top of itself
+     * and the average cost drifts. Must be called inside the purchase DB transaction.
+     */
+    public function reversePurchaseReceiptBeforeStockMove(
+        Product|int $product,
+        int $removedBaseQty,
+        int $removedBaseUnitCostVnd,
+        ?int $variantId = null
+    ): void {
+        $callback = function () use ($product, $removedBaseQty, $removedBaseUnitCostVnd, $variantId): void {
+            if ($removedBaseQty <= 0 || $this->getCurrentMethod() !== self::METHOD_WEIGHTED_AVERAGE) {
+                return;
+            }
+
+            $productId = $product instanceof Product ? (int) $product->id : (int) $product;
+
+            /** @var Product $lockedProduct */
+            $lockedProduct = Product::without(['media'])
+                ->whereKey($productId)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($variantId !== null && Schema::hasTable('product_variants')) {
+                /** @var ProductVariant|null $lockedVariant */
+                $lockedVariant = ProductVariant::query()
+                    ->where('product_id', $lockedProduct->id)
+                    ->whereKey($variantId)
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($lockedVariant !== null) {
+                    $currentVariantCost = ((float) $lockedVariant->cost) > 0
+                        ? (int) round($lockedVariant->cost)
+                        : (int) round($lockedProduct->product_cost);
+
+                    $newVariantCost = self::calculateCostAfterRemovingReceipt(
+                        currentQty: (int) $lockedVariant->quantity,
+                        currentCostVnd: $currentVariantCost,
+                        removedBaseQty: $removedBaseQty,
+                        removedBaseUnitCostVnd: $removedBaseUnitCostVnd
+                    );
+
+                    $lockedVariant->update(['cost' => $newVariantCost]);
+
+                    $allVariants = ProductVariant::query()
+                        ->where('product_id', $lockedProduct->id)
+                        ->where('is_active', true)
+                        ->lockForUpdate()
+                        ->get();
+
+                    $weightedSum = 0;
+                    $qtySum = 0;
+                    foreach ($allVariants as $var) {
+                        $isTarget = (int) $var->id === (int) $lockedVariant->id;
+                        $vQty = $isTarget
+                            ? max(0, (int) $var->quantity - $removedBaseQty)
+                            : max(0, (int) $var->quantity);
+                        $vCost = $isTarget
+                            ? $newVariantCost
+                            : (int) round(((float) $var->cost) > 0 ? $var->cost : $lockedProduct->product_cost);
+
+                        $weightedSum += $vQty * max(0, $vCost);
+                        $qtySum += $vQty;
+                    }
+
+                    if ($qtySum > 0) {
+                        $lockedProduct->update(['product_cost' => (int) round($weightedSum / $qtySum)]);
+                    }
+
+                    return;
+                }
+            }
+
+            $newProductCost = self::calculateCostAfterRemovingReceipt(
+                currentQty: (int) $lockedProduct->product_quantity,
+                currentCostVnd: max(0, (int) round($lockedProduct->product_cost)),
+                removedBaseQty: $removedBaseQty,
+                removedBaseUnitCostVnd: $removedBaseUnitCostVnd
+            );
+
+            $lockedProduct->update(['product_cost' => $newProductCost]);
+        };
+
+        if (DB::transactionLevel() > 0) {
+            $callback();
+
+            return;
+        }
+
+        DB::transaction($callback);
+    }
+
+    /**
      * Resolve current unit cost (in whole VND) for a sale line at the moment of sale, scaled by unitRatio.
      */
     public function resolveLineCostAtSaleTime(Product $product, ?ProductVariant $variant = null, int $unitRatio = 1): int

@@ -181,7 +181,7 @@
                     <input
                         id="pos-order-discount-input"
                         type="text"
-                        inputmode="numeric"
+                        :inputmode="orderDiscountType === 'percent' ? 'decimal' : 'numeric'"
                         class="pos-input pos-cart-panel__order-discount-input"
                         :placeholder="orderDiscountType === 'percent' ? '0 - 100%' : 'Số tiền ₫'"
                         :value="formattedOrderDiscountInput"
@@ -260,7 +260,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
 import { isDiscountInvalid } from '../composables/useCart';
-import { formatNumber, formatPrice, parseMoney } from '../composables/useMoney';
+import { formatNumber, formatPrice, parseMoney, parsePercentInput } from '../composables/useMoney';
 import CartLine from './CartLine.vue';
 
 const props = defineProps({
@@ -463,8 +463,7 @@ function changeOrderDiscountType(type) {
 
 function handleOrderDiscountInput(rawInput) {
     if (orderDiscountType.value === 'percent') {
-        const cleaned = String(rawInput ?? '').replace(/[^0-9.]/g, '');
-        const numeric = cleaned === '' ? 0 : Number.parseFloat(cleaned);
+        const numeric = parsePercentInput(rawInput);
         emit('update:orderDiscount', {
             type: 'percent',
             value: Number.isFinite(numeric) && numeric >= 0 ? numeric : 0,

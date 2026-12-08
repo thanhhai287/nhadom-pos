@@ -80,8 +80,12 @@ class ReceiptPrintTest extends TestCase
         $checkout->assertStatus(201);
         $sale = Sale::findOrFail($checkout->json('sale_id'));
 
-        // Delete original product -> receipt must still render cleanly using $detail->product_name
-        $product->delete();
+        // Products with sales history can no longer be deleted (inventory history is protected by
+        // ON DELETE RESTRICT). Simulate a legacy orphan line (product removed before that rule existed,
+        // sale_details.product_id nulled by its FK) -> receipt must still render using $detail->product_name
+        \Illuminate\Support\Facades\DB::table('sale_details')
+            ->where('sale_id', $sale->id)
+            ->update(['product_id' => null]);
 
         // Unprivileged user without access_sales or create_pos_sales -> 403
         $unprivileged = User::factory()->create(['is_active' => 1]);

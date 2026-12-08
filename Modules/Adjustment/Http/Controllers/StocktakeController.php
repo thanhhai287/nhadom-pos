@@ -209,7 +209,8 @@ class StocktakeController extends Controller
                 $stocktake,
                 $item,
                 (int) $validated['counted_quantity'],
-                $request->has('note') ? (string) ($validated['note'] ?? '') : null
+                $request->has('note') ? (string) ($validated['note'] ?? '') : null,
+                $request->has('is_counted') ? $request->boolean('is_counted') : true
             );
 
             if ($request->expectsJson()) {
@@ -334,7 +335,7 @@ class StocktakeController extends Controller
      */
     private function serializeItem(StocktakeItem $item): array
     {
-        return [
+        $data = [
             'id' => (int) $item->id,
             'product_id' => (int) $item->product_id,
             'product_name' => (string) ($item->product?->product_name ?? ''),
@@ -347,6 +348,8 @@ class StocktakeController extends Controller
             'system_quantity' => (int) $item->system_quantity,
             'in_progress_delta' => (int) $item->in_progress_delta,
             'counted_quantity' => (int) $item->counted_quantity,
+            'is_counted' => (bool) $item->is_counted,
+            'counted_at' => $item->counted_at?->format('d/m/Y H:i'),
             'difference_quantity' => (int) $item->difference_quantity,
             'unit_cost' => (int) round($item->unit_cost),
             'difference_value' => (int) round($item->difference_value),
@@ -354,6 +357,12 @@ class StocktakeController extends Controller
             'update_url' => route('stocktakes.items.update', ['stocktake' => $item->stocktake_id, 'item' => $item->id], false),
             'remove_url' => route('stocktakes.items.destroy', ['stocktake' => $item->stocktake_id, 'item' => $item->id], false),
         ];
+
+        if (Gate::denies('view_cost_and_profit')) {
+            unset($data['unit_cost'], $data['difference_value']);
+        }
+
+        return $data;
     }
 
     /**
@@ -361,7 +370,7 @@ class StocktakeController extends Controller
      */
     private function serializeHeader(Stocktake $stocktake): array
     {
-        return [
+        $data = [
             'id' => (int) $stocktake->id,
             'reference' => (string) $stocktake->reference,
             'status' => (string) $stocktake->status,
@@ -370,5 +379,11 @@ class StocktakeController extends Controller
             'total_difference_qty' => (int) $stocktake->total_difference_qty,
             'total_difference_value' => (int) round($stocktake->total_difference_value),
         ];
+
+        if (Gate::denies('view_cost_and_profit')) {
+            unset($data['total_difference_value']);
+        }
+
+        return $data;
     }
 }

@@ -26,7 +26,7 @@ class SaleReceiptController extends Controller
 
     public function show(Request $request, Sale $sale)
     {
-        abort_if(!Gate::any(['access_sales', 'create_pos_sales']), 403);
+        $this->authorizeSaleDocument($request, $sale);
 
         $setting = settings();
         $defaultSize = strtolower((string) ($setting->receipt_paper_size ?: 'k80'));
@@ -71,14 +71,8 @@ class SaleReceiptController extends Controller
         $qrAddInfo = (string) ($sale->payment_ref ?: $sale->reference);
 
         if ((bool) ($setting->receipt_show_qr ?? true) && (bool) ($setting->vietqr_enabled ?? true)) {
-            if ($dueVnd > 0) {
-                $qrAmountVnd = $dueVnd;
-            } else {
-                $bankPaid = collect($paymentLines)
-                    ->where('method', 'Bank Transfer')
-                    ->sum('amount');
-                $qrAmountVnd = $bankPaid > 0 ? (int) $bankPaid : 0;
-            }
+            // A payment QR only makes sense while money is still owed; a fully paid sale shows none.
+            $qrAmountVnd = $dueVnd > 0 ? $dueVnd : 0;
 
             if ($qrAmountVnd > 0) {
                 $qrImageUrl = vietqr_image_url($qrAmountVnd, $qrAddInfo);
@@ -138,5 +132,52 @@ class SaleReceiptController extends Controller
             'issuedEInvoice' => $issuedEInvoice,
             'einvoiceQrSvg' => $einvoiceQrSvg,
         ]);
+    }
+
+    /**
+     * Legacy A4 PDF invoice (wkhtmltopdf).
+     */
+    public function pdf(Request $request, $id)
+    {
+        $sale = Sale::findOrFail($id);
+        $this->authorizeSaleDocument($request, $sale);
+
+        $customer = Customer::findOrFail($sale->customer_id);
+
+        $pdf = \PDF::loadView('sale::print', [
+            'sale' => $sale,
+            'customer' => $customer,
+        ])->setPaper('a4');
+
+        return $pdf->stream('sale-' . $sale->reference . '.pdf');
+    }
+
+    /**
+     * Legacy POS-size PDF receipt (wkhtmltopdf).
+     */
+    public function posPdf(Request $request, $id)
+    {
+        $sale = Sale::findOrFail($id);
+        $this->authorizeSaleDocument($request, $sale);
+
+        $pdf = \PDF::loadView('sale::print-pos', [
+            'sale' => $sale,
+        ])->setPaper('a7')
+            ->setOption('margin-top', 8)
+            ->setOption('margin-bottom', 8)
+            ->setOption('margin-left', 5)
+            ->setOption('margin-right', 5);
+
+        return $pdf->stream('sale-' . $sale->reference . '.pdf');
+    }
+
+    /**
+     * Sale documents require access_sales or create_pos_sales; users without `view_all_sales`
+     * (e.g. cashiers) may only open documents of the sales they created.
+     */
+    private function authorizeSaleDocument(Request $request, Sale $sale): void
+    {
+        abort_if(!Gate::any(['access_sales', 'create_pos_sales']), 403);
+        abort_if(!$sale->isVisibleTo($request->user()), 403);
     }
 }

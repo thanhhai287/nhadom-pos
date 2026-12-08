@@ -184,7 +184,7 @@
                     @select-product="handleAddProduct"
                     @increase-product="handleIncreaseProduct"
                     @decrease-product="handleDecreaseProduct"
-                    @retry="loadCatalog"
+                    @retry="loadCatalog()"
                 />
             </div>
 
@@ -371,9 +371,11 @@
             :price-alerts="priceDiscrepancyAlerts"
             :session-expired="offlineSessionExpired"
             :session-expired-message="offlineSessionExpiredMessage"
+            :current-user-id="resolvedCurrentUserId"
             @close="isShowOfflineQueueModal = false"
             @sync-now="handleSyncOfflineNow"
             @confirm-adjusted="handleConfirmAdjustedOfflineOrder"
+            @retry-order="handleRetryOfflineOrder"
             @discard-order="handleDiscardOfflineOrder"
             @dismiss-price-alert="dismissPriceAlert"
         />
@@ -446,6 +448,7 @@ import {
     fetchPosPriceLists,
     fetchPosProducts,
     fetchPosPromotions,
+    isNetworkError,
     openPosCashShift,
     submitPosCheckout,
     validatePosVoucher,
@@ -469,6 +472,7 @@ import { useUsbScanner } from './composables/useBarcodeScanner';
 import { useMedia } from './composables/useMedia';
 import { buildQuickCashSuggestions, formatPrice } from './composables/useMoney';
 import { MAX_POS_TABS, useOrderTabs } from './composables/useOrderTabs';
+import { isActivationTarget, isEditableTarget } from './composables/useShortcutGuard';
 import {
     findCatalogMatchByExactCode,
     matchesProductQuery,
@@ -615,6 +619,19 @@ const props = defineProps({
         type: Object,
         default: null,
     },
+    current_user_id: {
+        type: [Number, String],
+        default: null,
+    },
+    currentUserId: {
+        type: [Number, String],
+        default: null,
+    },
+});
+
+const resolvedCurrentUserId = computed(() => {
+    const raw = props.currentUserId ?? props.current_user_id;
+    return raw === null || raw === undefined || raw === '' ? null : raw;
 });
 
 const resolvedProductsUrl = computed(() => props.productsUrl || props.products_url || '/app/pos/products');
@@ -717,12 +734,13 @@ const {
     setAppliedVoucher,
     clearAppliedVoucher,
     buildVoucherCodePayload,
+    reconcileCartWithCatalog,
     setCustomer,
     resetCustomerToWalkIn,
     ensureClientUuid,
     buildCheckoutItemsPayload,
     buildOrderDiscountPayload,
-} = useOrderTabs();
+} = useOrderTabs({ userId: resolvedCurrentUserId.value });
 
 const isSmallDevice = useMedia('only screen and (max-width: 767.98px)');
 
@@ -751,6 +769,14 @@ const einvoiceBuyer = ref({
     company_address: '',
     email: '',
 });
+function resetEinvoiceBuyer() {
+    einvoiceBuyer.value = {
+        tax_code: '',
+        company_name: '',
+        company_address: '',
+        email: '',
+    };
+}
 const isSubmitting = ref(false);
 const checkoutError = ref('');
 const isApplyingVoucher = ref(false);
@@ -787,6 +813,7 @@ const {
     queueOfflineSale,
     syncOfflineOrders,
     confirmAdjustedTotalAndSync,
+    retryQueuedOrder,
     discardQueuedOrder,
     dismissPriceAlert,
     setOnlineState,
@@ -794,6 +821,13 @@ const {
 } = useOfflineQueue({
     checkoutUrl: () => resolvedCheckoutUrl.value,
     csrfTokenUrl: () => resolvedCsrfTokenUrl.value,
+    currentUserId: () => resolvedCurrentUserId.value,
+    onReconnected: () => {
+        pushToast('Đã kết nối lại máy chủ. Đang đồng bộ đơn ngoại tuyến...', 'info', 3500);
+        if (catalogLoadedFromCache) {
+            loadCatalog({ silent: true });
+        }
+    },
     onOrderSynced: (order, response) => {
         pushToast(
             `Đã đồng bộ đơn ngoại tuyến ${order.temp_reference} → ${response?.reference || 'thành công'}.`,
@@ -974,9 +1008,27 @@ function handleCustomerCreated(created) {
     pushToast(`Đã thêm và chọn khách hàng "${created.customer_name}".`, 'info');
 }
 
+let catalogLoadedFromCache = false;
+let catalogLoadSeq = 0;
+
+function notifyCartPriceChanges(changes) {
+    if (!Array.isArray(changes) || changes.length === 0) {
+        return;
+    }
+    const preview = changes
+        .slice(0, 3)
+        .map((entry) => {
+            const variantPart = entry.variant_label ? ` (${entry.variant_label})` : '';
+            return `${entry.product_name}${variantPart}: ${formatPrice(entry.old_price)} → ${formatPrice(entry.new_price)}`;
+        })
+        .join('; ');
+    const more = changes.length > 3 ? ` và ${changes.length - 3} dòng khác` : '';
+    pushToast(`Giá bán đã thay đổi, giỏ hàng được cập nhật theo giá mới: ${preview}${more}.`, 'info', 8000);
+}
+
 async function applyCachedCatalogFallback(announce = false) {
     try {
-        const cached = await loadCatalogFromIndexedDb();
+        const cached = await loadCatalogFromIndexedDb({ ownerUserId: resolvedCurrentUserId.value });
         if (cached.hasCachedCatalog) {
             allProducts.value = cached.products;
             categoriesList.value = cached.categories;
@@ -984,6 +1036,7 @@ async function applyCachedCatalogFallback(announce = false) {
             setPriceLists(cached.priceLists);
             setPromotions(cached.promotions);
             catalogError.value = '';
+            catalogLoadedFromCache = true;
             if (announce) {
                 pushToast('Đang ngoại tuyến: đã nạp danh mục sản phẩm lưu trên thiết bị.', 'info', 4500);
             }
@@ -995,18 +1048,30 @@ async function applyCachedCatalogFallback(announce = false) {
     return false;
 }
 
-async function loadCatalog() {
-    isLoadingCatalog.value = true;
-    catalogError.value = '';
+/**
+ * Load the catalog. On a successful online load every cart line is re-priced from the fresh
+ * catalog (the persisted carts may hold stale prices) and the cashier is notified.
+ * Returns the list of re-priced cart lines, or null when the catalog could not be refreshed.
+ */
+async function loadCatalog({ silent = false } = {}) {
+    const seq = ++catalogLoadSeq;
+    if (!silent) {
+        isLoadingCatalog.value = true;
+        catalogError.value = '';
+    }
 
     if (isOffline.value) {
-        const loadedOffline = await applyCachedCatalogFallback(true);
-        if (!loadedOffline) {
-            catalogError.value =
-                'Thiết bị đang ngoại tuyến và chưa có danh mục lưu trữ trên máy. Vui lòng kết nối mạng để tải lần đầu.';
+        if (!silent || allProducts.value.length === 0) {
+            const loadedOffline = await applyCachedCatalogFallback(true);
+            if (!loadedOffline && seq === catalogLoadSeq) {
+                catalogError.value =
+                    'Thiết bị đang ngoại tuyến và chưa có danh mục lưu trữ trên máy. Vui lòng kết nối mạng để tải lần đầu.';
+            }
         }
-        isLoadingCatalog.value = false;
-        return;
+        if (seq === catalogLoadSeq) {
+            isLoadingCatalog.value = false;
+        }
+        return null;
     }
 
     try {
@@ -1016,25 +1081,45 @@ async function loadCatalog() {
             fetchPosPriceLists(resolvedPriceListsUrl.value).catch(() => []),
             fetchPosPromotions(resolvedPromotionsUrl.value).catch(() => []),
         ]);
+        if (seq !== catalogLoadSeq) {
+            return null;
+        }
         allProducts.value = products;
         categoriesList.value = categories;
+        catalogError.value = '';
+        catalogLoadedFromCache = false;
         setCatalogProductsForPromotions(products);
-        setPriceLists(activePriceLists);
+        const changes = reconcileCartWithCatalog(products, { priceLists: activePriceLists });
         setPromotions(activePromotions);
+        notifyCartPriceChanges(changes);
 
         saveCatalogToIndexedDb({
             products,
             categories,
             priceLists: activePriceLists,
             promotions: activePromotions,
+            ownerUserId: resolvedCurrentUserId.value,
         }).catch(() => {});
+        return changes;
     } catch (error) {
+        if (seq !== catalogLoadSeq) {
+            return null;
+        }
+        if (isNetworkError(error)) {
+            setOnlineState(false);
+        }
+        if (silent && allProducts.value.length > 0) {
+            return null;
+        }
         const usedFallback = await applyCachedCatalogFallback(true);
         if (!usedFallback) {
             catalogError.value = 'Không thể tải danh sách sản phẩm. Vui lòng kiểm tra kết nối mạng và thử lại.';
         }
+        return null;
     } finally {
-        isLoadingCatalog.value = false;
+        if (seq === catalogLoadSeq) {
+            isLoadingCatalog.value = false;
+        }
     }
 }
 
@@ -1130,6 +1215,7 @@ async function handleApplyVoucher(rawCode) {
 
     isApplyingVoucher.value = true;
     voucherError.value = '';
+    const voucherTabId = activeTabId.value;
 
     try {
         const payableBeforeVoucher = Math.max(
@@ -1146,10 +1232,14 @@ async function handleApplyVoucher(rawCode) {
             resolvedVoucherValidateUrl.value
         );
 
-        setAppliedVoucher(result);
-        pushToast(`Đã áp dụng mã giảm giá "${result.code}"!`, 'info');
+        // Apply to the tab the code was entered on, even if the cashier switched tabs meanwhile
+        if (setAppliedVoucher(result, voucherTabId)) {
+            pushToast(`Đã áp dụng mã giảm giá "${result.code}"!`, 'info');
+        }
     } catch (err) {
-        voucherError.value = extractApiError(err, 'Mã giảm giá không hợp lệ hoặc không đủ điều kiện.');
+        if (activeTabId.value === voucherTabId) {
+            voucherError.value = extractApiError(err, 'Mã giảm giá không hợp lệ hoặc không đủ điều kiện.');
+        }
     } finally {
         isApplyingVoucher.value = false;
     }
@@ -1477,6 +1567,11 @@ watch(
     }
 );
 
+// E-invoice buyer info belongs to ONE order: never carry it over to another tab/order.
+watch(activeTabId, () => {
+    resetEinvoiceBuyer();
+});
+
 watch(
     [isShowCheckout, bankTransferPaymentTotal, currentPaymentRef],
     () => {
@@ -1562,6 +1657,7 @@ async function submitSale() {
     checkoutError.value = '';
 
     const checkoutTabId = activeTabId.value;
+    const submittedTotal = totalPrice.value;
     const clientUuid = ensureClientUuid();
     const itemsSnapshot = items.value.map((entry) => ({ ...entry }));
     const giftItemsSnapshot = promotionGiftItems.value.map((entry) => ({ ...entry }));
@@ -1643,12 +1739,7 @@ async function submitSale() {
     const finalizeLocalCheckoutUi = () => {
         clearTabAfterCheckout(checkoutTabId);
         voucherError.value = '';
-        einvoiceBuyer.value = {
-            tax_code: '',
-            company_name: '',
-            company_address: '',
-            email: '',
-        };
+        resetEinvoiceBuyer();
     };
 
     const completeAsOfflineQueuedSale = async () => {
@@ -1717,6 +1808,17 @@ async function submitSale() {
             pushToast(response.credit_warning, 'info', 5500);
         }
 
+        const successPriceDelta = Number(response?.price_delta) || 0;
+        if (response && response.price_changed && successPriceDelta !== 0) {
+            const sign = successPriceDelta > 0 ? '+' : '';
+            pushToast(
+                `Giá trên máy chủ khác tạm tính: tổng thực tế ${formatPrice(response.total)} (${sign}${formatPrice(successPriceDelta)}). Đang cập nhật lại danh mục giá.`,
+                'error',
+                7000
+            );
+            loadCatalog({ silent: true });
+        }
+
         completedSale.value = {
             is_offline: false,
             sale_id: response.sale_id,
@@ -1769,10 +1871,51 @@ async function submitSale() {
             checkoutError.value = OFFLINE_CASH_ONLY_MESSAGE;
             return;
         }
+        const errData = error?.response?.data || {};
+        if (error?.response?.status === 422 && errData.price_changed) {
+            await handleServerPriceChanged(errData, submittedTotal);
+            return;
+        }
         checkoutError.value = extractApiError(error);
     } finally {
         isSubmitting.value = false;
     }
+}
+
+/**
+ * The server rejected the checkout because its total differs from the cart (stale prices).
+ * Refresh the catalog (re-pricing the cart), adjust an exact single cash row to the new total
+ * and ask the cashier to review and confirm again.
+ */
+async function handleServerPriceChanged(errData, submittedTotal) {
+    const serverTotal = Number(errData.server_total);
+    const previousTotal = Number(errData.client_expected_total ?? submittedTotal) || 0;
+    const rows = paymentRows.value;
+    const wasExactSingleCash =
+        rows.length === 1 &&
+        rows[0].method === 'cash' &&
+        Math.round(Number(rows[0].amount) || 0) === Math.round(Number(submittedTotal) || 0);
+
+    const changes = await loadCatalog({ silent: true });
+    const newTotal = totalPrice.value;
+
+    if (wasExactSingleCash && paymentRows.value.length === 1) {
+        paymentRows.value[0].amount = newTotal;
+    }
+
+    const parts = [
+        `Giá đã thay đổi trên máy chủ: tổng cần thu ${formatPrice(Number.isFinite(serverTotal) ? serverTotal : newTotal)} (tạm tính trước đó ${formatPrice(previousTotal)}).`,
+    ];
+    if (Array.isArray(changes) && changes.length > 0) {
+        parts.push(`Đã cập nhật giá mới cho ${changes.length} dòng hàng trong giỏ.`);
+    }
+    if (Number.isFinite(serverTotal) && serverTotal !== newTotal) {
+        parts.push(
+            `Tổng tạm tính hiện tại là ${formatPrice(newTotal)}, vẫn khác tổng trên máy chủ — vui lòng kiểm tra khuyến mãi, mã giảm giá hoặc tải lại trang.`
+        );
+    }
+    parts.push('Vui lòng kiểm tra lại giỏ hàng, thu đủ tiền và bấm Xác nhận lần nữa.');
+    checkoutError.value = parts.join(' ');
 }
 
 function buildReceiptPrintUrl(sale, paperSize) {
@@ -1894,15 +2037,36 @@ function printReceipt(paperSize = resolvedPaperSize.value) {
 }
 
 async function handleSyncOfflineNow() {
-    await syncOfflineOrders();
+    try {
+        await syncOfflineOrders();
+    } catch (err) {
+        pushToast('Không thể đồng bộ đơn ngoại tuyến. Vui lòng thử lại.', 'error', 5000);
+    }
 }
 
 async function handleConfirmAdjustedOfflineOrder(clientUuid) {
-    await confirmAdjustedTotalAndSync(clientUuid);
+    try {
+        await confirmAdjustedTotalAndSync(clientUuid);
+    } catch (err) {
+        pushToast(err?.message || 'Không thể đồng bộ đơn ngoại tuyến.', 'error', 5000);
+    }
+}
+
+async function handleRetryOfflineOrder(clientUuid) {
+    try {
+        await retryQueuedOrder(clientUuid);
+    } catch (err) {
+        pushToast(err?.message || 'Không thể đồng bộ lại đơn ngoại tuyến.', 'error', 5000);
+    }
 }
 
 async function handleDiscardOfflineOrder(clientUuid) {
-    await discardQueuedOrder(clientUuid);
+    try {
+        await discardQueuedOrder(clientUuid);
+        pushToast('Đã xóa đơn khỏi hàng đợi đồng bộ.', 'info');
+    } catch (err) {
+        pushToast(err?.message || 'Không thể xóa đơn khỏi hàng đợi.', 'error', 5000);
+    }
 }
 
 function startNewOrder() {
@@ -1947,11 +2111,22 @@ async function captureAndSave() {
 }
 
 function isEditableElement(target) {
-    if (!target || !(target instanceof HTMLElement)) {
-        return false;
-    }
-    const tag = target.tagName;
-    return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable;
+    return isEditableTarget(target);
+}
+
+/**
+ * Dialogs with their own inputs/buttons: global navigation shortcuts (F2/F4/F9/Alt+…)
+ * must not act behind them.
+ */
+function isBlockingDialogOpen() {
+    return Boolean(
+        isShowShiftModal.value ||
+            isShowQuickCustomerModal.value ||
+            isShowOfflineQueueModal.value ||
+            variantPickerProduct.value ||
+            isShowCameraScanner.value ||
+            pendingCloseTab.value
+    );
 }
 
 function focusCustomerField() {
@@ -1969,13 +2144,26 @@ function focusCustomerField() {
 }
 
 function handleGlobalKeydown(event) {
-    if (completedSale.value && event.key === 'Enter') {
+    if (event.defaultPrevented || event.isComposing) {
+        return;
+    }
+
+    const typingInField = isEditableElement(event.target);
+    const blockingDialog = isBlockingDialogOpen();
+
+    // Enter on a focused button/link/field keeps its native meaning (e.g. "In hóa đơn").
+    if (completedSale.value && event.key === 'Enter' && !isActivationTarget(event.target)) {
         event.preventDefault();
         startNewOrder();
         return;
     }
 
-    if (event.altKey && !event.ctrlKey && !event.metaKey) {
+    if (event.key !== 'Escape' && blockingDialog) {
+        return;
+    }
+
+    // Alt+digit is used for Alt-codes while typing; Alt+T/N must not fire inside a text field.
+    if (event.altKey && !event.ctrlKey && !event.metaKey && !typingInField) {
         const lowerKey = String(event.key || '').toLowerCase();
         if (lowerKey === 't' || lowerKey === 'n') {
             event.preventDefault();
@@ -2116,7 +2304,7 @@ onMounted(async () => {
     await refreshOfflineQueue();
     loadCatalog();
     if (!isOffline.value && pendingOfflineCount.value > 0) {
-        syncOfflineOrders();
+        syncOfflineOrders().catch(() => {});
     }
     window.addEventListener('keydown', handleGlobalKeydown);
 });

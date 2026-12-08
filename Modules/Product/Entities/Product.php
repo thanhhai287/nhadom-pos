@@ -197,4 +197,33 @@ class Product extends Model implements HasMedia
     protected static function newFactory() {
         return \Modules\Product\Database\factories\ProductFactory::new();
     }
+    /**
+     * Tables whose rows are business/inventory history for a product. A product referenced by any of them
+     * must not be deleted (deactivate it instead), otherwise stock cards and documents lose their history.
+     *
+     * @var array<int, string>
+     */
+    public const HISTORY_TABLES = [
+        'stock_movements',
+        'sale_details',
+        'purchase_details',
+        'sale_return_details',
+        'purchase_return_details',
+        'quotation_details',
+        'adjusted_products',
+        'stocktake_items',
+        'stock_write_off_items',
+    ];
+
+    public function hasTransactionHistory(): bool
+    {
+        foreach (self::HISTORY_TABLES as $table) {
+            if (\Illuminate\Support\Facades\Schema::hasTable($table)
+                && \Illuminate\Support\Facades\DB::table($table)->where('product_id', $this->id)->exists()) {
+                return true;
+            }
+        }
+
+        return false;
+    }
 }

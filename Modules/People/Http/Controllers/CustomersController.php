@@ -3,7 +3,9 @@
 namespace Modules\People\Http\Controllers;
 
 use Illuminate\Routing\Controller;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Schema;
 use Modules\People\DataTables\CustomersDataTable;
 use Modules\People\Entities\Customer;
 use Modules\People\Entities\Province;
@@ -105,10 +107,61 @@ class CustomersController extends Controller
             return redirect()->route('customers.index');
         }
 
+        $blockReason = $this->customerDeleteBlockReason($customer);
+        if ($blockReason !== null) {
+            toast($blockReason, 'error');
+
+            return redirect()->route('customers.index');
+        }
+
         $customer->delete();
 
         toast('Đã xóa khách hàng!', 'warning');
 
         return redirect()->route('customers.index');
+    }
+
+    /**
+     * Không xóa khách hàng còn công nợ hoặc đã có lịch sử giao dịch: xóa sẽ làm mất dư nợ và
+     * cắt liên kết khách hàng khỏi hóa đơn, phiếu trả, báo giá, lịch sử điểm.
+     */
+    private function customerDeleteBlockReason(Customer $customer): ?string
+    {
+        $debtCents = (int) ($customer->getRawOriginal('debt_amount') ?? 0);
+        if ($debtCents !== 0) {
+            return sprintf(
+                'Không thể xóa khách hàng "%s" vì còn công nợ %s. Vui lòng tất toán hoặc điều chỉnh công nợ trước.',
+                $customer->customer_name,
+                format_currency($debtCents / 100)
+            );
+        }
+
+        $historyChecks = [
+            ['sales', 'customer_id', null],
+            ['sale_returns', 'customer_id', null],
+            ['quotations', 'customer_id', null],
+            ['loyalty_transactions', 'customer_id', null],
+            ['debt_adjustments', 'adjustable_id', $customer->getMorphClass()],
+        ];
+
+        foreach ($historyChecks as [$table, $column, $morphType]) {
+            if (!Schema::hasTable($table)) {
+                continue;
+            }
+
+            $query = DB::table($table)->where($column, $customer->id);
+            if ($morphType !== null) {
+                $query->where('adjustable_type', $morphType);
+            }
+
+            if ($query->exists()) {
+                return sprintf(
+                    'Không thể xóa khách hàng "%s" vì đã có lịch sử giao dịch (hóa đơn, trả hàng, báo giá, điểm tích lũy hoặc công nợ).',
+                    $customer->customer_name
+                );
+            }
+        }
+
+        return null;
     }
 }

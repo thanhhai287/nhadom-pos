@@ -1,8 +1,14 @@
 <template>
-    <div v-if="open && items.length > 0" class="pos-modal-backdrop" role="dialog" aria-modal="true" aria-label="Xác nhận thanh toán">
-        <div class="pos-modal-drawer pos-checkout-drawer">
+    <div
+        v-if="open && items.length > 0"
+        class="pos-modal-backdrop"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="pos-checkout-dialog-title"
+    >
+        <div ref="dialogRef" class="pos-modal-drawer pos-checkout-drawer" tabindex="-1">
             <header class="pos-modal-drawer__header">
-                <h2 class="pos-modal-drawer__title">Xác nhận thanh toán</h2>
+                <h2 id="pos-checkout-dialog-title" class="pos-modal-drawer__title">Xác nhận thanh toán</h2>
                 <button
                     type="button"
                     class="pos-btn pos-btn--icon pos-modal-drawer__close"
@@ -424,7 +430,8 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
+import { useFocusTrap } from '../composables/useFocusTrap';
 import { formatNumber, formatPrice, parseMoney } from '../composables/useMoney';
 import VietQrBox from './VietQrBox.vue';
 
@@ -569,6 +576,19 @@ const emit = defineEmits([
 ]);
 
 const manualEInvoiceToggle = ref(null);
+const dialogRef = ref(null);
+
+useFocusTrap(dialogRef, () => Boolean(props.open && props.items.length > 0));
+
+watch(
+    () => props.open,
+    (isOpen) => {
+        if (!isOpen) {
+            // Next order starts with the e-invoice section in its default (collapsed) state
+            manualEInvoiceToggle.value = null;
+        }
+    }
+);
 const BUYER_TAX_CODE_REGEX = /^\d{10}(?:-\d{3})?$/;
 
 const normalizedBuyer = computed(() => ({

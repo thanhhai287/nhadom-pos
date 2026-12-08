@@ -880,19 +880,19 @@
                                 <div class="col-lg-4">
                                     <div class="form-group">
                                         <label for="mail_mailer">Trình gửi thư (SMTP) <span class="text-danger">*</span></label>
-                                        <input id="mail_mailer" type="text" class="form-control" name="mail_mailer" value="{{ env('MAIL_MAILER') }}" required>
+                                        <input id="mail_mailer" type="text" class="form-control" name="mail_mailer" value="{{ config('mail.default') }}" required>
                                     </div>
                                 </div>
                                 <div class="col-lg-4">
                                     <div class="form-group">
                                         <label for="mail_host">Máy chủ SMTP (HOST) <span class="text-danger">*</span></label>
-                                        <input id="mail_host" type="text" class="form-control" name="mail_host" value="{{ env('MAIL_HOST') }}" required>
+                                        <input id="mail_host" type="text" class="form-control" name="mail_host" value="{{ config('mail.mailers.smtp.host') }}" required>
                                     </div>
                                 </div>
                                 <div class="col-lg-4">
                                     <div class="form-group">
                                         <label for="mail_port">Cổng kết nối (PORT) <span class="text-danger">*</span></label>
-                                        <input id="mail_port" type="number" class="form-control" name="mail_port" value="{{ env('MAIL_PORT') }}" required>
+                                        <input id="mail_port" type="number" class="form-control" name="mail_port" value="{{ config('mail.mailers.smtp.port') }}" required>
                                     </div>
                                 </div>
                             </div>
@@ -901,19 +901,19 @@
                                 <div class="col-lg-4">
                                     <div class="form-group">
                                         <label for="mail_username">Tài khoản đăng nhập SMTP</label>
-                                        <input id="mail_username" type="text" class="form-control" name="mail_username" value="{{ env('MAIL_USERNAME') }}">
+                                        <input id="mail_username" type="text" class="form-control" name="mail_username" value="{{ config('mail.mailers.smtp.username') }}">
                                     </div>
                                 </div>
                                 <div class="col-lg-4">
                                     <div class="form-group">
                                         <label for="mail_password">Mật khẩu ứng dụng SMTP</label>
-                                        <input id="mail_password" type="password" class="form-control" name="mail_password" value="{{ env('MAIL_PASSWORD') }}">
+                                        <input id="mail_password" type="password" class="form-control" name="mail_password" value="" autocomplete="new-password" placeholder="Để trống nếu giữ nguyên mật khẩu hiện tại">
                                     </div>
                                 </div>
                                 <div class="col-lg-4">
                                     <div class="form-group">
                                         <label for="mail_encryption">Chuẩn mã hóa (TLS / SSL)</label>
-                                        <input id="mail_encryption" type="text" class="form-control" name="mail_encryption" value="{{ env('MAIL_ENCRYPTION') }}">
+                                        <input id="mail_encryption" type="text" class="form-control" name="mail_encryption" value="{{ config('mail.mailers.smtp.encryption') }}" placeholder="tls hoặc ssl">
                                     </div>
                                 </div>
                             </div>
@@ -922,13 +922,13 @@
                                 <div class="col-lg-6">
                                     <div class="form-group">
                                         <label for="mail_from_address">Địa chỉ Email người gửi</label>
-                                        <input id="mail_from_address" type="email" class="form-control" name="mail_from_address" value="{{ env('MAIL_FROM_ADDRESS') }}">
+                                        <input id="mail_from_address" type="email" class="form-control" name="mail_from_address" value="{{ config('mail.from.address') }}">
                                     </div>
                                 </div>
                                 <div class="col-lg-6">
                                     <div class="form-group">
                                         <label for="mail_from_name">Tên hiển thị người gửi <span class="text-danger">*</span></label>
-                                        <input id="mail_from_name" type="text" class="form-control" name="mail_from_name" value="{{ env('MAIL_FROM_NAME') }}" required>
+                                        <input id="mail_from_name" type="text" class="form-control" name="mail_from_name" value="{{ config('mail.from.name') }}" required>
                                     </div>
                                 </div>
                             </div>

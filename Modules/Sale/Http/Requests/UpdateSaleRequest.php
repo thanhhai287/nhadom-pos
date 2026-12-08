@@ -33,19 +33,21 @@ class UpdateSaleRequest extends FormRequest
         }
     }
 
+    /**
+     * Only non-financial fields are editable on an existing sale (lines, customer, amounts,
+     * status and payments are immutable here; use Sale Returns / Sale Payments / delete instead).
+     */
     public function rules()
     {
         return [
-            'customer_id' => 'nullable|numeric',
-            'reference' => 'nullable|string|max:255',
-            'tax_percentage' => 'nullable|integer|min:0|max:100',
-            'discount_percentage' => 'nullable|integer|min:0|max:100',
-            'shipping_amount' => 'nullable|numeric',
-            'total_amount' => 'required|numeric',
-            'paid_amount' => 'required|numeric:',
-            'status' => 'required|string|max:255',
-            'payment_method' => 'required|string|max:255',
             'note' => 'nullable|string|max:1000',
+        ];
+    }
+
+    public function messages()
+    {
+        return [
+            'note.max' => 'Ghi chú đơn hàng không được vượt quá 1000 ký tự.',
         ];
     }
 

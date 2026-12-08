@@ -1,5 +1,6 @@
 const DB_NAME = 'nhadom_pos_offline_db';
-const DB_VERSION = 1;
+// v2: catalog cache no longer stores variant cost; cached v1 catalog data is wiped on upgrade.
+const DB_VERSION = 2;
 
 const STORE_PRODUCTS = 'products';
 const STORE_CATEGORIES = 'categories';
@@ -40,8 +41,9 @@ function openPosDb() {
     dbPromise = new Promise((resolve, reject) => {
         const request = globalThis.indexedDB.open(DB_NAME, DB_VERSION);
 
-        request.onupgradeneeded = () => {
+        request.onupgradeneeded = (event) => {
             const db = request.result;
+            const oldVersion = Number(event && event.oldVersion) || 0;
 
             if (!db.objectStoreNames.contains(STORE_PRODUCTS)) {
                 db.createObjectStore(STORE_PRODUCTS, { keyPath: 'id' });
@@ -55,6 +57,14 @@ function openPosDb() {
             if (!db.objectStoreNames.contains(STORE_ORDERS)) {
                 const orderStore = db.createObjectStore(STORE_ORDERS, { keyPath: 'client_uuid' });
                 orderStore.createIndex('by_created_at', 'created_at', { unique: false });
+            }
+
+            // Wipe catalog caches written by older versions (they may contain variant cost data).
+            // Offline orders are NEVER touched here: they are unsynced sales.
+            if (oldVersion > 0 && oldVersion < 2 && request.transaction) {
+                request.transaction.objectStore(STORE_PRODUCTS).clear();
+                request.transaction.objectStore(STORE_CATEGORIES).clear();
+                request.transaction.objectStore(STORE_META).clear();
             }
         };
 
@@ -91,12 +101,21 @@ function transactionDone(tx) {
     });
 }
 
+function normalizeOwnerId(value) {
+    if (value === null || value === undefined || value === '') {
+        return null;
+    }
+    return String(value);
+}
+
 export async function saveCatalogToIndexedDb({
     products = [],
     categories = [],
     priceLists = [],
     promotions = [],
+    ownerUserId = null,
 } = {}) {
+    const owner = normalizeOwnerId(ownerUserId);
     const plainProducts = toPlainObject(Array.isArray(products) ? products : []) || [];
     const plainCategories = toPlainObject(Array.isArray(categories) ? categories : []) || [];
     const plainPriceLists = toPlainObject(Array.isArray(priceLists) ? priceLists : []) || [];
@@ -121,6 +140,7 @@ export async function saveCatalogToIndexedDb({
         memoryFallback.meta.set('price_lists', plainPriceLists);
         memoryFallback.meta.set('promotions', plainPromotions);
         memoryFallback.meta.set('updated_at', updatedAt);
+        memoryFallback.meta.set('owner_user_id', owner);
         return { updatedAt };
     }
 
@@ -148,6 +168,7 @@ export async function saveCatalogToIndexedDb({
     metaStore.put({ key: 'price_lists', value: plainPriceLists });
     metaStore.put({ key: 'promotions', value: plainPromotions });
     metaStore.put({ key: 'updated_at', value: updatedAt });
+    metaStore.put({ key: 'owner_user_id', value: owner });
 
     await transactionDone(tx);
 
@@ -200,10 +221,30 @@ function restoreOrderedList(records, orderedIds) {
     return ordered;
 }
 
-export async function loadCatalogFromIndexedDb() {
+const EMPTY_CATALOG = Object.freeze({
+    products: [],
+    categories: [],
+    priceLists: [],
+    promotions: [],
+    updatedAt: null,
+    hasCachedCatalog: false,
+});
+
+function emptyCatalog() {
+    return { ...EMPTY_CATALOG, products: [], categories: [], priceLists: [], promotions: [] };
+}
+
+/**
+ * When `ownerUserId` is given, a catalog cached by a different user is treated as absent.
+ */
+export async function loadCatalogFromIndexedDb({ ownerUserId = null } = {}) {
+    const owner = normalizeOwnerId(ownerUserId);
     const db = await openPosDb();
 
     if (!db) {
+        if (owner !== null && normalizeOwnerId(memoryFallback.meta.get('owner_user_id')) !== owner) {
+            return emptyCatalog();
+        }
         const products = restoreOrderedList(
             Array.from(memoryFallback.products.values()),
             memoryFallback.meta.get('product_order')
@@ -237,6 +278,10 @@ export async function loadCatalogFromIndexedDb() {
     const metaMap = new Map(
         (Array.isArray(rawMeta) ? rawMeta : []).map((entry) => [entry.key, entry.value])
     );
+
+    if (owner !== null && normalizeOwnerId(metaMap.get('owner_user_id')) !== owner) {
+        return emptyCatalog();
+    }
 
     const products = restoreOrderedList(rawProducts || [], metaMap.get('product_order'));
     const categories = restoreOrderedList(rawCategories || [], metaMap.get('category_order'));
@@ -365,6 +410,31 @@ export async function removeOfflineOrder(clientUuid) {
     await transactionDone(tx);
 }
 
+/**
+ * Remove the cached catalog (products, categories, price lists, promotions) but keep
+ * the offline order queue: queued orders are unsynced sales and must survive logout.
+ */
+export async function clearCatalogCache() {
+    memoryFallback.products.clear();
+    memoryFallback.categories.clear();
+    memoryFallback.meta.clear();
+
+    const db = await openPosDb();
+    if (!db) {
+        return;
+    }
+
+    const tx = db.transaction([STORE_PRODUCTS, STORE_CATEGORIES, STORE_META], 'readwrite');
+    tx.objectStore(STORE_PRODUCTS).clear();
+    tx.objectStore(STORE_CATEGORIES).clear();
+    tx.objectStore(STORE_META).clear();
+    await transactionDone(tx);
+}
+
+/**
+ * Deletes the WHOLE offline database including unsynced orders. Test/maintenance helper only:
+ * do not call on logout (use clearCatalogCache instead).
+ */
 export async function resetPosIndexedDb() {
     sequenceCounter = 1;
     memoryFallback.products.clear();

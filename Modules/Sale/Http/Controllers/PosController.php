@@ -7,17 +7,7 @@ use Illuminate\Contracts\Support\Renderable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
-use Modules\People\Entities\Customer;
-use Modules\Product\Entities\Category;
-use Modules\Product\Entities\Product;
-use Modules\Product\Entities\StockMovement;
-use Modules\Product\Services\StockService;
-use Modules\Sale\Entities\Sale;
-use Modules\Sale\Entities\SaleDetails;
-use Modules\Sale\Entities\SalePayment;
-use Modules\Sale\Http\Requests\StorePosSaleRequest;
 
 class PosController extends Controller
 {
@@ -118,78 +108,21 @@ class PosController extends Controller
     }
 
 
-    public function store(StorePosSaleRequest $request) {
-        DB::transaction(function () use ($request) {
-            $due_amount = $request->total_amount - $request->paid_amount;
+    /**
+     * Retired legacy Livewire POS checkout (it trusted client-computed totals and prices).
+     * The POS now checks out through POST /app/pos/checkout (PosCheckoutController@store),
+     * which recomputes every amount server-side.
+     */
+    public function store(Request $request)
+    {
+        abort_if(Gate::denies('create_pos_sales'), 403);
 
-            if ($due_amount == $request->total_amount) {
-                $payment_status = 'Unpaid';
-            } elseif ($due_amount > 0) {
-                $payment_status = 'Partial';
-            } else {
-                $payment_status = 'Paid';
-            }
+        $message = 'Chức năng thanh toán POS cũ đã ngừng sử dụng. Vui lòng tải lại màn hình bán hàng (POS) để thanh toán.';
 
-            $sale = Sale::create([
-                'date' => now()->format('Y-m-d'),
-                'reference' => 'PSL',
-                'customer_id' => 1,
-                'customer_name' => Customer::findOrFail(1)->customer_name,
-                'tax_percentage' => 0,
-                'discount_percentage' => 0,
-                'shipping_amount' => 0 * 100,
-                'paid_amount' => $request->paid_amount * 100,
-                'total_amount' => $request->total_amount * 100,
-                'due_amount' => $due_amount * 100,
-                'status' => 'Completed',
-                'payment_status' => $payment_status,
-                'payment_method' => 'Cash',
-                'note' => $request->note,
-                'tax_amount' => Cart::instance('sale')->tax() * 100,
-                'discount_amount' => Cart::instance('sale')->discount() * 100,
-            ]);
+        if ($request->expectsJson()) {
+            return response()->json(['message' => $message], 410);
+        }
 
-            foreach (Cart::instance('sale')->content() as $cart_item) {
-                SaleDetails::create([
-                    'sale_id' => $sale->id,
-                    'product_id' => $cart_item->id,
-                    'product_name' => $cart_item->name,
-                    'product_code' => '',
-                    'quantity' => $cart_item->qty,
-                    'price' => $cart_item->price * 100,
-                    'unit_price' => 0,
-                    'sub_total' => $cart_item->options->sub_total * 100,
-                    'product_discount_amount' => $cart_item->options->product_discount * 100,
-                    'product_discount_type' => $cart_item->options->product_discount_type,
-                    'product_tax_amount' => $cart_item->options->product_tax != null ? $cart_item->options->product_tax : 0 * 100,
-                ]);
-
-                app(StockService::class)->move(
-                    product: (int) $cart_item->id,
-                    quantityDelta: -((int) $cart_item->qty),
-                    type: StockMovement::TYPE_SALE,
-                    reference: $sale,
-                    note: 'Xuất bán POS đơn ' . $sale->reference,
-                    userId: auth()->id(),
-                    enforceStockCheck: true
-                );
-            }
-
-            Cart::instance('sale')->destroy();
-
-            if ($sale->paid_amount > 0) {
-                SalePayment::create([
-                    'date' => now()->format('Y-m-d'),
-                    'reference' => 'INV/'.$sale->reference,
-                    'amount' => $sale->paid_amount,
-                    'sale_id' => $sale->id,
-                    'payment_method' => 'Cash'
-                ]);
-            }
-        });
-
-        toast('Thành công', 'success');
-
-        return redirect()->route('app.pos.index');
+        abort(410, $message);
     }
 }

@@ -138,9 +138,23 @@ export function initDashboardChart() {
         });
     };
 
+    // Only the latest requested range may update the chart: a slow 30-day response arriving
+    // after a later 7-day click must not overwrite it (out-of-order responses).
+    let latestRequestId = 0;
+    const applyPayload = (requestId, payload) => {
+        if (requestId !== latestRequestId || !payload) {
+            return;
+        }
+        chart.data.labels = Array.isArray(payload.labels) ? payload.labels : [];
+        chart.data.datasets = buildDashboardChartDatasets(payload);
+        chart.update();
+    };
+
     const loadRange = (days) => {
         const normalizedDays = Number(days) === 30 ? 30 : 7;
         setActiveButton(normalizedDays);
+        latestRequestId += 1;
+        const requestId = latestRequestId;
 
         const url = `${endpoint}?days=${normalizedDays}`;
         if (typeof window.fetch === 'function') {
@@ -152,18 +166,10 @@ export function initDashboardChart() {
                 credentials: 'same-origin',
             })
                 .then((res) => (res.ok ? res.json() : Promise.reject(new Error('Chart load failed'))))
-                .then((payload) => {
-                    chart.data.labels = Array.isArray(payload.labels) ? payload.labels : [];
-                    chart.data.datasets = buildDashboardChartDatasets(payload);
-                    chart.update();
-                })
+                .then((payload) => applyPayload(requestId, payload))
                 .catch(() => {});
         } else if (typeof window.$ !== 'undefined' && typeof window.$.getJSON === 'function') {
-            window.$.getJSON(url, (payload) => {
-                chart.data.labels = Array.isArray(payload.labels) ? payload.labels : [];
-                chart.data.datasets = buildDashboardChartDatasets(payload);
-                chart.update();
-            });
+            window.$.getJSON(url, (payload) => applyPayload(requestId, payload));
         }
     };
 

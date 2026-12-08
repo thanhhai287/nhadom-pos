@@ -32,7 +32,7 @@ class ShippingWebhookController extends Controller
         $outcome = $this->shippingService->processWebhook($provider, $request);
 
         return response()->json([
-            'status' => !$outcome['matched']
+            'status' => (!$outcome['matched'] || ($outcome['ignored'] ?? false))
                 ? 'ignored'
                 : ($outcome['duplicate'] ? 'duplicate' : 'processed'),
             'matched' => $outcome['matched'],

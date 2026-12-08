@@ -83,7 +83,7 @@
                                     <td>{{ $wo->reason }}</td>
                                     <td class="text-right">{{ number_format($wo->items_count ?? 0) }}</td>
                                     <td class="text-right font-weight-bold text-danger">-{{ number_format($wo->total_quantity) }}</td>
-                                    <td class="text-right font-weight-bold text-danger">{{ format_currency($wo->total_amount) }}</td>
+                                    <td class="text-right font-weight-bold text-danger">@can('view_cost_and_profit'){{ format_currency($wo->total_amount) }}@else — @endcan</td>
                                     <td>{{ $wo->user?->name ?? '—' }}</td>
                                     <td class="text-center">
                                         <a href="{{ route('write-offs.show', $wo->id) }}" class="btn btn-sm btn-outline-primary">

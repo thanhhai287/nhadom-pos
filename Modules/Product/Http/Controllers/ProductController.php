@@ -15,6 +15,7 @@ use Modules\Product\Http\Requests\UpdateProductRequest;
 use Modules\Product\Services\ProductUnitService;
 use Modules\Product\Services\ProductVariantService;
 use Modules\Product\Services\StockService;
+use Modules\Upload\Support\DropzoneFile;
 
 class ProductController extends Controller
 {
@@ -56,7 +57,9 @@ class ProductController extends Controller
 
     public function store(StoreProductRequest $request)
     {
-        $payload = $request->except([
+        // Chỉ lấy các trường đã qua FormRequest (Product dùng $guarded = []): khoá lạ như id, created_at,
+        // product_discount_* (khi tạo) hay cột không tồn tại không được lọt vào create()/update().
+        $payload = collect($request->validated())->except([
             'document',
             'units',
             'units_submitted',
@@ -65,7 +68,7 @@ class ProductController extends Controller
             'auto_generate_variants',
             'variant_attributes',
             'variants',
-        ]);
+        ])->all();
 
         $hasUnitsInput = $request->has('units') || $request->boolean('units_submitted');
         $submittedUnits = $hasUnitsInput ? (array) $request->input('units', []) : null;
@@ -143,9 +146,7 @@ class ProductController extends Controller
         });
 
         if ($request->has('document')) {
-            foreach ($request->input('document', []) as $file) {
-                $product->addMedia(Storage::path('temp/dropzone/' . $file))->toMediaCollection('images');
-            }
+            $this->attachDropzoneImages($product, (array) $request->input('document', []));
         }
 
         toast('Đã tạo sản phẩm thành công!', 'success');
@@ -173,7 +174,9 @@ class ProductController extends Controller
 
     public function update(UpdateProductRequest $request, Product $product)
     {
-        $productUpdate = $request->except([
+        // Chỉ lấy các trường đã qua FormRequest (Product dùng $guarded = []): khoá lạ như id, created_at,
+        // product_discount_* (khi tạo) hay cột không tồn tại không được lọt vào create()/update().
+        $productUpdate = collect($request->validated())->except([
             'document',
             'units',
             'units_submitted',
@@ -182,7 +185,7 @@ class ProductController extends Controller
             'auto_generate_variants',
             'variant_attributes',
             'variants',
-        ]);
+        ])->all();
 
         $hasUnitsInput = $request->has('units') || $request->boolean('units_submitted');
         $submittedUnits = $hasUnitsInput ? (array) $request->input('units', []) : null;
@@ -198,13 +201,10 @@ class ProductController extends Controller
         $submittedVariants = $variantsEnabled ? (array) $request->input('variants', []) : [];
         $autoGenerate = $request->boolean('auto_generate_variants');
 
-        $requestedQuantity = null;
-        if (array_key_exists('product_quantity', $productUpdate)) {
-            if ($productUpdate['product_quantity'] !== null && $productUpdate['product_quantity'] !== '') {
-                $requestedQuantity = (int) $productUpdate['product_quantity'];
-            }
-            unset($productUpdate['product_quantity']);
-        }
+        // Stock is never changed from the product edit form: a quantity rendered at page load is stale as soon
+        // as any sale/purchase happens, and writing it back would erase those movements. Stock changes go through
+        // adjustments, stocktakes, write-offs and documents (all via StockService).
+        unset($productUpdate['product_quantity']);
 
         if (array_key_exists('product_code', $productUpdate) && trim((string) $productUpdate['product_code']) === '') {
             $productUpdate['product_code'] = null;
@@ -237,7 +237,6 @@ class ProductController extends Controller
         DB::transaction(function () use (
             $product,
             $productUpdate,
-            $requestedQuantity,
             $submittedUnits,
             $hasVariantsInput,
             $variantsEnabled,
@@ -261,21 +260,6 @@ class ProductController extends Controller
                     autoGenerateWhenVariantsEmpty: $variantsEnabled && $autoGenerate
                 );
             }
-
-            $freshAfterVariants = $product->fresh();
-            $currentlyHasVariants = $freshAfterVariants->variants()->exists();
-
-            if (!$currentlyHasVariants && $requestedQuantity !== null && $requestedQuantity !== (int) $freshAfterVariants->product_quantity) {
-                $this->stockService->setTo(
-                    product: $freshAfterVariants,
-                    targetQuantity: $requestedQuantity,
-                    type: StockMovement::TYPE_ADJUSTMENT,
-                    reference: $freshAfterVariants,
-                    note: 'Điều chỉnh tồn kho khi cập nhật sản phẩm',
-                    unitCostVnd: (int) round($freshAfterVariants->product_cost),
-                    userId: $request->user()?->id
-                );
-            }
         });
 
         if ($request->has('document')) {
@@ -289,11 +273,12 @@ class ProductController extends Controller
 
             $media = $product->getMedia('images')->pluck('file_name')->toArray();
 
-            foreach ($request->input('document', []) as $file) {
-                if (count($media) === 0 || !in_array($file, $media)) {
-                    $product->addMedia(Storage::path('temp/dropzone/' . $file))->toMediaCollection('images');
-                }
-            }
+            $newFiles = array_filter(
+                (array) $request->input('document', []),
+                fn ($file) => !in_array($file, $media, true)
+            );
+
+            $this->attachDropzoneImages($product, $newFiles);
         }
 
         toast('Đã cập nhật sản phẩm!', 'info');
@@ -304,6 +289,18 @@ class ProductController extends Controller
     public function destroy(Product $product)
     {
         abort_if(Gate::denies('delete_products'), 403);
+
+        if ($product->hasTransactionHistory()) {
+            toast(
+                sprintf(
+                    'Không thể xóa "%s" vì sản phẩm đã có lịch sử kho hoặc chứng từ (thẻ kho, bán, nhập, trả, kiểm kho...). Hãy tắt bán trên cửa hàng hoặc đổi tên thành "Ngừng kinh doanh" thay vì xóa.',
+                    $product->product_name
+                ),
+                'error'
+            );
+
+            return redirect()->route('products.index');
+        }
 
         $product->delete();
 
@@ -336,5 +333,24 @@ class ProductController extends Controller
         toast($message, 'success');
 
         return redirect()->back();
+    }
+
+    /**
+     * Gắn ảnh đã tải lên qua Dropzone vào sản phẩm.
+     *
+     * Chỉ chấp nhận tên file do server sinh ra trong thư mục tạm (DropzoneFile);
+     * tên lạ hoặc path traversal bị bỏ qua để không thể gắn/xóa file tùy ý trên server.
+     */
+    private function attachDropzoneImages(Product $product, array $fileNames): void
+    {
+        foreach (array_unique($fileNames) as $fileName) {
+            $path = DropzoneFile::existingPath($fileName);
+
+            if ($path === null) {
+                continue;
+            }
+
+            $product->addMedia($path)->toMediaCollection('images');
+        }
     }
 }

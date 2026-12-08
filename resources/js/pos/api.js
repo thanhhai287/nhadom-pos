@@ -33,8 +33,15 @@ export function setCsrfToken(token) {
     return trimmed;
 }
 
+// Requests that hang (captive portal, half-open TCP, overloaded server) must fail
+// fast so the POS can switch to offline mode instead of spinning forever.
+export const POS_HTTP_TIMEOUT_MS = 15000;
+export const POS_CHECKOUT_TIMEOUT_MS = 30000;
+export const POS_PROBE_TIMEOUT_MS = 5000;
+
 export const posHttp = axios.create({
     withCredentials: true,
+    timeout: POS_HTTP_TIMEOUT_MS,
     headers: {
         Accept: 'application/json',
         'X-Requested-With': 'XMLHttpRequest',
@@ -102,7 +109,6 @@ export function normalizeCatalogVariant(rawVariant) {
                 : {},
         price: basePrice,
         effective_price: effectivePrice,
-        cost: Number(rawVariant.cost) || 0,
         quantity: typeof rawVariant.quantity === 'number' ? rawVariant.quantity : Number(rawVariant.quantity) || 0,
     };
 }
@@ -163,8 +169,37 @@ export async function validatePosVoucher(payload, url = '/app/pos/vouchers/valid
 }
 
 export async function submitPosCheckout(payload, url = '/app/pos/checkout') {
-    const response = await posHttp.post(url, payload);
+    const response = await posHttp.post(url, payload, { timeout: POS_CHECKOUT_TIMEOUT_MS });
     return response.data;
+}
+
+/**
+ * Lightweight connectivity probe used to leave offline mode.
+ * Resolves `true` when the server answered (any HTTP status below 500, including
+ * 401/419 for an expired session), `false` on network error / timeout / 5xx.
+ * A fresh CSRF token returned by the probe endpoint is written to the meta tag.
+ */
+export async function probePosServer(url = '/app/pos/csrf-token') {
+    try {
+        const response = await posHttp.get(url, {
+            timeout: POS_PROBE_TIMEOUT_MS,
+            headers: {
+                'Cache-Control': 'no-cache',
+                Pragma: 'no-cache',
+            },
+        });
+        if (response && response.data && typeof response.data.csrf_token === 'string') {
+            setCsrfToken(response.data.csrf_token);
+        }
+        return true;
+    } catch (error) {
+        const status = error && error.response ? Number(error.response.status) || 0 : 0;
+        return status > 0 && status < 500;
+    }
+}
+
+export function isNetworkError(error) {
+    return !error || !error.response || Number(error.response.status) === 0;
 }
 
 export async function fetchPosCsrfToken(url = '/app/pos/csrf-token') {

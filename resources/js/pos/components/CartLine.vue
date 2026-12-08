@@ -76,7 +76,7 @@
             </div>
             <input
                 type="text"
-                inputmode="numeric"
+                :inputmode="manualDiscountType === 'percent' ? 'decimal' : 'numeric'"
                 class="pos-input pos-cart-line__discount-input"
                 :placeholder="manualDiscountType === 'percent' ? '0 - 100%' : 'Số tiền ₫'"
                 :value="formattedDiscountInput"
@@ -186,7 +186,7 @@ import {
     calculateLineSubtotal,
     isDiscountInvalid,
 } from '../composables/useCart';
-import { formatNumber, formatPrice, parseMoney } from '../composables/useMoney';
+import { formatNumber, formatPrice, parseMoney, parsePercentInput } from '../composables/useMoney';
 
 const props = defineProps({
     item: {
@@ -283,8 +283,7 @@ function changeDiscountType(type) {
 
 function handleDiscountValueInput(rawInput) {
     if (manualDiscountType.value === 'percent') {
-        const cleaned = String(rawInput ?? '').replace(/[^0-9.]/g, '');
-        const numeric = cleaned === '' ? 0 : Number.parseFloat(cleaned);
+        const numeric = parsePercentInput(rawInput);
         emit('update-discount', {
             item: props.item,
             discount: {

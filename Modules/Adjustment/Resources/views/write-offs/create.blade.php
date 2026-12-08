@@ -60,6 +60,7 @@
                             <label for="wo-item-picker" class="small font-weight-bold">Chọn sản phẩm / biến thể cần xuất hủy</label>
                             <select id="wo-item-picker" class="form-control" style="min-height: 44px;">
                                 <option value="">-- Tìm &amp; chọn sản phẩm --</option>
+                                @php $canViewCost = auth()->user()?->can('view_cost_and_profit') ?? false; @endphp
                                 @foreach($products as $prod)
                                     @if($prod->activeVariants->isNotEmpty())
                                         @foreach($prod->activeVariants as $var)
@@ -74,9 +75,9 @@
                                                 data-code="{{ $var->sku }}"
                                                 data-unit="{{ $prod->product_unit ?: 'Cái' }}"
                                                 data-stock="{{ (int) $var->quantity }}"
-                                                data-cost="{{ $vCost }}"
+                                                data-cost="{{ $canViewCost ? $vCost : 0 }}"
                                             >
-                                                {{ $prod->product_name }} — {{ $var->variant_label }} ({{ $var->sku }}) | Tồn: {{ $var->quantity }} | Giá vốn: {{ format_currency($vCost) }}
+                                                {{ $prod->product_name }} — {{ $var->variant_label }} ({{ $var->sku }}) | Tồn: {{ $var->quantity }}@if($canViewCost) | Giá vốn: {{ format_currency($vCost) }}@endif
                                             </option>
                                         @endforeach
                                     @else
@@ -91,9 +92,9 @@
                                             data-code="{{ $prod->product_code ?: '—' }}"
                                             data-unit="{{ $prod->product_unit ?: 'Cái' }}"
                                             data-stock="{{ (int) $prod->product_quantity }}"
-                                            data-cost="{{ $pCost }}"
+                                            data-cost="{{ $canViewCost ? $pCost : 0 }}"
                                         >
-                                            {{ $prod->product_name }} ({{ $prod->product_code ?: '—' }}) | Tồn: {{ $prod->product_quantity }} | Giá vốn: {{ format_currency($pCost) }}
+                                            {{ $prod->product_name }} ({{ $prod->product_code ?: '—' }}) | Tồn: {{ $prod->product_quantity }}@if($canViewCost) | Giá vốn: {{ format_currency($pCost) }}@endif
                                         </option>
                                     @endif
                                 @endforeach
@@ -128,7 +129,7 @@
                                 <tr class="bg-light font-weight-bold">
                                     <td colspan="3" class="text-right">Tổng cộng xuất hủy:</td>
                                     <td class="text-center text-danger" id="wo-total-qty">0</td>
-                                    <td class="text-right text-danger" id="wo-total-amount">0 ₫</td>
+                                    <td class="text-right text-danger" id="wo-total-amount">{{ (auth()->user()?->can('view_cost_and_profit') ?? false) ? '0 ₫' : '—' }}</td>
                                     <td colspan="2"></td>
                                 </tr>
                             </tfoot>
@@ -158,8 +159,10 @@ document.addEventListener('DOMContentLoaded', function () {
     var totalAmtEl = document.getElementById('wo-total-amount');
     var vndFmt = new Intl.NumberFormat('vi-VN');
     var rowIdx = 0;
+    var canViewCost = @json(auth()->user()?->can('view_cost_and_profit') ?? false);
 
     function fmtVnd(val) {
+        if (!canViewCost) return '—';
         return vndFmt.format(Math.round(Number(val) || 0)) + ' ₫';
     }
 

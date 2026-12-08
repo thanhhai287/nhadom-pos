@@ -25,9 +25,22 @@ class ProductCart extends Component
     public $item_discount = [];
     public $data;
 
+    /**
+     * Cart instances a page may mount, and the permissions that allow it. Purchase carts price lines at
+     * purchase cost, so they are only available to users who may create/edit purchases (returns).
+     *
+     * @var array<string, array<int, string>>
+     */
+    private const ALLOWED_INSTANCES = [
+        'sale' => ['create_sales', 'edit_sales', 'create_quotation_sales'],
+        'quotation' => ['create_quotations', 'edit_quotations', 'create_quotation_sales'],
+        'purchase' => ['create_purchases', 'edit_purchases'],
+        'purchase_return' => ['create_purchase_returns', 'edit_purchase_returns'],
+    ];
+
     public function mount($cartInstance, $data = null)
     {
-        $this->cart_instance = $cartInstance;
+        $this->cart_instance = $this->assertAllowedInstance((string) $cartInstance);
 
         if ($data) {
             $this->data = $data;
@@ -68,6 +81,31 @@ class ProductCart extends Component
             $this->discount_type = [];
             $this->item_discount = [];
         }
+    }
+
+    /**
+     * Livewire 2 public properties can be changed by the browser (wire:model / $set). The cart instance
+     * decides which session cart and which price source (sale price vs purchase cost) is used, so it is
+     * immutable after mount and re-validated on every request.
+     */
+    public function updating($name, $value)
+    {
+        if ($name === 'cart_instance' || str_starts_with((string) $name, 'cart_instance.')) {
+            abort(403, 'Không được thay đổi loại giỏ hàng.');
+        }
+    }
+
+    public function hydrate()
+    {
+        $this->assertAllowedInstance((string) $this->cart_instance);
+    }
+
+    private function assertAllowedInstance(string $instance): string
+    {
+        abort_unless(array_key_exists($instance, self::ALLOWED_INSTANCES), 403, 'Loại giỏ hàng không hợp lệ.');
+        abort_unless(\Illuminate\Support\Facades\Gate::any(self::ALLOWED_INSTANCES[$instance]), 403);
+
+        return $instance;
     }
 
     public function render()

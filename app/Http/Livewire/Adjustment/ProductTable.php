@@ -2,9 +2,7 @@
 
 namespace App\Http\Livewire\Adjustment;
 
-use Illuminate\Support\Collection;
 use Livewire\Component;
-use Modules\Product\Entities\Product;
 
 class ProductTable extends Component
 {
@@ -19,7 +17,18 @@ class ProductTable extends Component
 
         if ($adjustedProducts) {
             $this->hasAdjustments = true;
-            $this->products = $adjustedProducts;
+            // Public Livewire props are sent to the browser: keep only what the table needs (no cost/price).
+            $this->products = array_values(array_map(function ($adjustment) {
+                $adjustment = (array) $adjustment;
+
+                return [
+                    'id' => $adjustment['id'] ?? null,
+                    'product_id' => $adjustment['product_id'] ?? null,
+                    'quantity' => $adjustment['quantity'] ?? 1,
+                    'type' => $adjustment['type'] ?? 'add',
+                    'product' => self::publicProductFields((array) ($adjustment['product'] ?? [])),
+                ];
+            }, (array) $adjustedProducts));
         } else {
             $this->hasAdjustments = false;
         }
@@ -30,21 +39,17 @@ class ProductTable extends Component
     }
 
     public function productSelected($product) {
-        switch ($this->hasAdjustments) {
-            case true:
-                if (in_array($product, array_map(function ($adjustment) {
-                    return $adjustment['product'];
-                }, $this->products))) {
-                    return session()->flash('message', 'Sản phẩm này đã có trong danh sách!');
-                }
-                break;
-            case false:
-                if (in_array($product, $this->products)) {
-                    return session()->flash('message', 'Sản phẩm này đã có trong danh sách!');
-                }
-                break;
-            default:
-                return session()->flash('message', 'Đã xảy ra lỗi, vui lòng thử lại!');
+        $product = self::publicProductFields((array) $product);
+        $productId = (int) ($product['id'] ?? 0);
+        if ($productId <= 0) {
+            return;
+        }
+
+        foreach ($this->products as $row) {
+            $rowProductId = (int) ($row['product']['id'] ?? $row['id'] ?? 0);
+            if ($rowProductId === $productId) {
+                return session()->flash('message', 'Sản phẩm này đã có trong danh sách!');
+            }
         }
 
         array_push($this->products, $product);
@@ -52,5 +57,20 @@ class ProductTable extends Component
 
     public function removeProduct($key) {
         unset($this->products[$key]);
+    }
+
+    /**
+     * @param array<string, mixed> $product
+     * @return array<string, mixed>
+     */
+    private static function publicProductFields(array $product): array
+    {
+        return [
+            'id' => isset($product['id']) ? (int) $product['id'] : null,
+            'product_name' => (string) ($product['product_name'] ?? ''),
+            'product_code' => (string) ($product['product_code'] ?? ''),
+            'product_quantity' => (int) ($product['product_quantity'] ?? 0),
+            'product_unit' => (string) ($product['product_unit'] ?? ''),
+        ];
     }
 }

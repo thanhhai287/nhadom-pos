@@ -25,6 +25,9 @@ class Kernel extends ConsoleKernel
     protected function schedule(Schedule $schedule)
     {
         $schedule->command('loyalty:upgrade-groups')->dailyAt('01:00');
+
+        // Dọn nhật ký hoạt động cũ hơn config('activitylog.delete_records_older_than_days') ngày.
+        $schedule->command('activitylog:clean', ['--force' => true])->dailyAt('02:30');
     }
 
     /**

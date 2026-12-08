@@ -107,10 +107,9 @@ class CashbookController extends Controller
         $accounts = CashAccount::query()->orderBy('id')->get();
         $activeAccounts = $accounts->where('is_active', true)->values();
         $voucherTypes = CashVoucherType::query()->orderBy('kind')->orderBy('id')->get();
-        $manualVoucherTypes = $voucherTypes->whereNotIn('code', [
-            CashVoucherType::CODE_INTERNAL_TRANSFER_IN,
-            CashVoucherType::CODE_INTERNAL_TRANSFER_OUT,
-        ])->values();
+        $manualVoucherTypes = $voucherTypes
+            ->filter(static fn (CashVoucherType $type): bool => $type->allowsManualVoucher())
+            ->values();
 
         $customers = Customer::query()->orderBy('customer_name')->limit(200)->get(['id', 'customer_name', 'customer_phone']);
         $suppliers = Supplier::query()->orderBy('supplier_name')->limit(200)->get(['id', 'supplier_name', 'supplier_phone']);
@@ -234,6 +233,8 @@ class CashbookController extends Controller
             ]);
         }
 
+        $this->ensureVoucherCanBeVoidedManually($voucher);
+
         $voided = $this->cashbookService->voidVoucher($voucher, $request->validated()['void_reason']);
 
         if ($request->expectsJson()) {
@@ -270,5 +271,39 @@ class CashbookController extends Controller
             'amountInWords',
             'autoPrint'
         ));
+    }
+
+    /**
+     * Phiếu sinh tự động từ chứng từ gốc còn tồn tại (thanh toán đơn bán/nhập, trả hàng, thu nợ,
+     * vận đơn...) không được hủy trực tiếp trên Sổ quỹ — nếu không chứng từ gốc vẫn ghi nhận đã
+     * thu/chi trong khi quỹ không còn phiếu. Phải hủy/sửa từ chứng từ gốc để hai bên luôn khớp.
+     * Riêng phiếu chuyển từ module Chi phí cũ (Expense) vẫn được hủy tại đây vì module đó đã ngừng ghi.
+     */
+    private function ensureVoucherCanBeVoidedManually(CashVoucher $voucher): void
+    {
+        $referenceType = $voucher->reference_type;
+        $referenceId = $voucher->reference_id;
+
+        if ($referenceType === null || $referenceId === null) {
+            return;
+        }
+
+        if ($referenceType === (new \Modules\Expense\Entities\Expense())->getMorphClass()) {
+            return;
+        }
+
+        $modelClass = \Illuminate\Database\Eloquent\Relations\Relation::getMorphedModel($referenceType) ?? $referenceType;
+        $referenceExists = class_exists($modelClass)
+            && is_subclass_of($modelClass, \Illuminate\Database\Eloquent\Model::class)
+            && $modelClass::query()->whereKey($referenceId)->exists();
+
+        if ($referenceExists) {
+            throw ValidationException::withMessages([
+                'voucher' => [sprintf(
+                    'Phiếu %s được tạo tự động từ chứng từ gốc nên không thể hủy trực tiếp trên Sổ quỹ. Hãy hủy hoặc điều chỉnh chứng từ gốc (thanh toán, trả hàng, công nợ, vận đơn).',
+                    $voucher->code
+                )],
+            ]);
+        }
     }
 }

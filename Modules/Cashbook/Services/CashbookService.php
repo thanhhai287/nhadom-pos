@@ -562,7 +562,7 @@ class CashbookService
      * Compute Opening Balance, Total Receipts, Total Payments, and Closing Balance for a period.
      *
      * @param array<string, mixed> $filters
-     * @return array{opening_balance: int, total_receipts: int, total_payments: int, closing_balance: int}
+     * @return array{opening_balance: int, total_receipts: int, total_payments: int, closing_balance: int, is_filtered: bool}
      */
     public function periodSummary(array $filters = []): array
     {
@@ -632,13 +632,46 @@ class CashbookService
 
         $receiptCents = (int) ($periodSums->receipt_cents ?? 0);
         $paymentCents = (int) ($periodSums->payment_cents ?? 0);
-        $closingCents = $openingCents + $receiptCents - $paymentCents;
+
+        // Tồn cuối kỳ là số dư thật của quỹ tại cuối kỳ: luôn tính trên TOÀN BỘ phát sinh của quỹ
+        // trong kỳ, không phụ thuộc bộ lọc loại phiếu / nhóm lý do / từ khóa (bộ lọc chỉ áp cho danh sách
+        // và hai ô Tổng thu / Tổng chi).
+        $isFiltered = !empty($filters['type_id'])
+            || (!empty($filters['kind']) && in_array($filters['kind'], [CashVoucher::KIND_RECEIPT, CashVoucher::KIND_PAYMENT], true))
+            || (!empty($filters['q']) && trim((string) $filters['q']) !== '');
+
+        if ($isFiltered) {
+            $fullPeriodQuery = DB::table('cash_vouchers')->whereNull('deleted_at');
+            if ($cashAccountId !== null) {
+                $fullPeriodQuery->where('cash_account_id', $cashAccountId);
+            }
+            if ($startDate !== null) {
+                $fullPeriodQuery->where('voucher_date', '>=', $startDate);
+            }
+            if ($endDate !== null) {
+                $fullPeriodQuery->where('voucher_date', '<=', $endDate);
+            }
+
+            $fullSums = $fullPeriodQuery
+                ->selectRaw("
+                    COALESCE(SUM(CASE WHEN kind = 'receipt' THEN amount ELSE 0 END), 0) as receipt_cents,
+                    COALESCE(SUM(CASE WHEN kind = 'payment' THEN amount ELSE 0 END), 0) as payment_cents
+                ")
+                ->first();
+
+            $closingCents = $openingCents
+                + (int) ($fullSums->receipt_cents ?? 0)
+                - (int) ($fullSums->payment_cents ?? 0);
+        } else {
+            $closingCents = $openingCents + $receiptCents - $paymentCents;
+        }
 
         return [
             'opening_balance' => (int) round($openingCents / 100),
             'total_receipts' => (int) round($receiptCents / 100),
             'total_payments' => (int) round($paymentCents / 100),
             'closing_balance' => (int) round($closingCents / 100),
+            'is_filtered' => $isFiltered,
         ];
     }
 
@@ -733,10 +766,52 @@ class CashbookService
         return [null, null];
     }
 
+    /**
+     * Sinh mã phiếu PT-/PC- duy nhất toàn hệ thống (mọi quỹ dùng chung một dãy số).
+     *
+     * Khóa dòng bộ đếm theo tiền tố (SELECT ... FOR UPDATE) nên hai giao dịch đồng thời — kể cả trên
+     * hai quỹ khác nhau — luôn được tuần tự hóa và không thể nhận cùng một số. Phải được gọi bên trong
+     * DB::transaction (record() đã bọc sẵn) để khóa được giữ tới lúc phiếu được ghi.
+     */
     private function generateNextVoucherCode(string $kind): string
     {
         $prefix = $kind === CashVoucher::KIND_RECEIPT ? 'PT' : 'PC';
 
+        if (!Schema::hasTable('cash_voucher_sequences')) {
+            return $this->generateNextVoucherCodeWithoutSequence($kind, $prefix);
+        }
+
+        DB::table('cash_voucher_sequences')->insertOrIgnore([
+            'prefix' => $prefix,
+            'last_number' => 0,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $sequence = DB::table('cash_voucher_sequences')
+            ->where('prefix', $prefix)
+            ->lockForUpdate()
+            ->first();
+
+        $nextNum = ((int) ($sequence->last_number ?? 0)) + 1;
+
+        // Phòng trường hợp bộ đếm đi sau dữ liệu cũ (vd. phiếu nhập tay trước khi có bộ đếm).
+        while (CashVoucher::withTrashed()->where('code', make_reference_id($prefix, $nextNum))->exists()) {
+            $nextNum++;
+        }
+
+        DB::table('cash_voucher_sequences')
+            ->where('prefix', $prefix)
+            ->update(['last_number' => $nextNum, 'updated_at' => now()]);
+
+        return make_reference_id($prefix, $nextNum);
+    }
+
+    /**
+     * Cách sinh mã cũ, chỉ dùng khi chưa chạy migration bộ đếm.
+     */
+    private function generateNextVoucherCodeWithoutSequence(string $kind, string $prefix): string
+    {
         $latest = CashVoucher::withTrashed()
             ->where('kind', $kind)
             ->orderByDesc('id')

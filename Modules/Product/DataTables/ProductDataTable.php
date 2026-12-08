@@ -12,6 +12,11 @@ use Yajra\DataTables\Services\DataTable;
 
 class ProductDataTable extends DataTable
 {
+    /**
+     * Xuất Excel phía server có chống formula injection (ô bắt đầu bằng = + - @ ...).
+     */
+    protected string $exportClass = \App\Support\SanitizedDataTablesExportHandler::class;
+
 
     public function dataTable($query)
     {
@@ -63,7 +68,16 @@ class ProductDataTable extends DataTable
                     . '<i class="bi ' . $icon . ' mr-1" aria-hidden="true"></i>' . $label
                     . '</button></form>';
             })
-            ->rawColumns(['product_image', 'product_stock', 'online_status']);
+            ->rawColumns(['product_image', 'product_stock', 'online_status'])
+            // Chỉ cho phép tìm kiếm/sắp xếp trên các cột hiển thị công khai: client có thể gửi
+            // columns[][data]=product_cost để dò giá vốn qua kết quả lọc/sắp xếp.
+            ->whitelist([
+                'product_name',
+                'product_code',
+                'product_barcode',
+                'category.category_name',
+                'created_at',
+            ]);
 
         if (Gate::allows('view_cost_and_profit')) {
             $table->addColumn('product_cost', function ($data) {

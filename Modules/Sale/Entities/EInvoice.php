@@ -14,6 +14,8 @@ class EInvoice extends Model
     public const DEFAULT_BUYER_NAME = 'Người mua không lấy hóa đơn';
 
     public const STATUS_PENDING = 'pending';
+    /** Claimed by a request/job that is currently calling the provider (prevents concurrent double issuing). */
+    public const STATUS_ISSUING = 'issuing';
     public const STATUS_ISSUED = 'issued';
     public const STATUS_FAILED = 'failed';
     public const STATUS_CANCELLED = 'cancelled';
@@ -21,6 +23,7 @@ class EInvoice extends Model
 
     public const STATUS_LABELS = [
         self::STATUS_PENDING => 'Đang chờ phát hành',
+        self::STATUS_ISSUING => 'Đang phát hành',
         self::STATUS_ISSUED => 'Đã phát hành',
         self::STATUS_FAILED => 'Phát hành lỗi',
         self::STATUS_CANCELLED => 'Đã hủy',

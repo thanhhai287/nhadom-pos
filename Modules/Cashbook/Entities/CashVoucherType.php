@@ -27,6 +27,21 @@ class CashVoucherType extends Model
     public const CODE_OTHER_EXPENSE = 'OTHER_EXPENSE';
     public const CODE_INTERNAL_TRANSFER_OUT = 'INTERNAL_TRANSFER_OUT';
 
+    /**
+     * Loại phiếu chỉ do hệ thống sinh tự động từ chứng từ gốc (thanh toán đơn, công nợ, trả hàng,
+     * chuyển quỹ). Không cho lập phiếu thủ công với các loại này vì sẽ lệch công nợ / chứng từ.
+     */
+    public const SYSTEM_GENERATED_CODES = [
+        self::CODE_SALE_RECEIPT,
+        self::CODE_CUSTOMER_DEBT_COLLECTION,
+        self::CODE_SUPPLIER_REFUND,
+        self::CODE_INTERNAL_TRANSFER_IN,
+        self::CODE_PURCHASE_PAYMENT,
+        self::CODE_SUPPLIER_DEBT_PAYMENT,
+        self::CODE_CUSTOMER_REFUND,
+        self::CODE_INTERNAL_TRANSFER_OUT,
+    ];
+
     protected $table = 'cash_voucher_types';
 
     protected $guarded = [];
@@ -35,6 +50,11 @@ class CashVoucherType extends Model
         'affects_pnl' => 'boolean',
         'is_system' => 'boolean',
     ];
+
+    public function allowsManualVoucher(): bool
+    {
+        return !in_array((string) $this->code, self::SYSTEM_GENERATED_CODES, true);
+    }
 
     public function vouchers(): HasMany
     {
