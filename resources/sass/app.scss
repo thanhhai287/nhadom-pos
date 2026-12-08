@@ -1092,11 +1092,25 @@ a:hover {
     transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
-.form-control:not(.form-control-sm):not(textarea),
-.custom-select:not(.custom-select-sm) {
+/*
+ * Base control sizing. Kept at single-class specificity via :where() so component rules
+ * (icon inputs like .nd-auth-input, .is-invalid feedback icons, .input-group-sm, password
+ * toggles) can still set their own padding. A `:not()` chain here would weigh (0,2,1) and
+ * silently override them, putting icons and the eye button on top of the typed text.
+ */
+.form-control:where(:not(.form-control-sm):not(textarea)) {
     min-height: var(--nd-control-height);
     height: auto;
     padding: 0.5rem 0.75rem;
+}
+
+/* padding-right is left to Bootstrap (1.75rem) so option text never runs under the arrow. */
+.custom-select:where(:not(.custom-select-sm)) {
+    min-height: var(--nd-control-height);
+    height: auto;
+    padding-top: 0.5rem;
+    padding-bottom: 0.5rem;
+    padding-left: 0.75rem;
 }
 
 .form-control:hover:not(:focus):not(:disabled):not([readonly]),
