@@ -7,38 +7,43 @@
         <div class="pos-cart-line__header">
             <div class="pos-cart-line__title-wrap">
                 <span class="pos-cart-line__name">{{ item.product_name }}</span>
-                <span v-if="item.variant_label" class="pos-cart-line__variant-badge">
-                    {{ item.variant_label }}
-                </span>
-                <select
-                    v-if="hasMultipleUnits"
-                    class="pos-input pos-cart-line__unit-select"
-                    :value="item.product_unit_id"
-                    :aria-label="`Đơn vị tính cho ${item.product_name}`"
-                    @click.stop
-                    @change="handleUnitChange($event.target.value)"
+                <div
+                    v-if="item.variant_label || hasMultipleUnits || item.unit_name || item.unit || item.is_wholesale || catalogDiscountDescription"
+                    class="pos-cart-line__meta-tags"
                 >
-                    <option
-                        v-for="unitOpt in item.units"
-                        :key="unitOpt.id"
-                        :value="unitOpt.id"
+                    <span v-if="item.variant_label" class="pos-cart-line__variant-badge">
+                        {{ item.variant_label }}
+                    </span>
+                    <select
+                        v-if="hasMultipleUnits"
+                        class="pos-input pos-cart-line__unit-select"
+                        :value="item.product_unit_id"
+                        :aria-label="`Đơn vị tính cho ${item.product_name}`"
+                        @click.stop
+                        @change="handleUnitChange($event.target.value)"
                     >
-                        {{ unitOpt.unit_name }}{{ unitOpt.ratio > 1 ? ` (x${unitOpt.ratio})` : '' }}
-                    </option>
-                </select>
-                <span v-else-if="item.unit_name || item.unit" class="pos-cart-line__unit-tag">
-                    {{ item.unit_name || item.unit }}
-                </span>
-                <span
-                    v-if="item.is_wholesale"
-                    class="pos-cart-line__wholesale-badge"
-                    :title="item.price_list_name || 'Đang áp dụng bảng giá sỉ'"
-                >
-                    Giá sỉ
-                </span>
-                <span v-else-if="catalogDiscountDescription" class="pos-cart-line__discount">
-                    (Đã giảm giá {{ catalogDiscountDescription }})
-                </span>
+                        <option
+                            v-for="unitOpt in item.units"
+                            :key="unitOpt.id"
+                            :value="unitOpt.id"
+                        >
+                            {{ unitOpt.unit_name }}{{ unitOpt.ratio > 1 ? ` (x${unitOpt.ratio})` : '' }}
+                        </option>
+                    </select>
+                    <span v-else-if="item.unit_name || item.unit" class="pos-cart-line__unit-tag">
+                        {{ item.unit_name || item.unit }}
+                    </span>
+                    <span
+                        v-if="item.is_wholesale"
+                        class="pos-cart-line__wholesale-badge"
+                        :title="item.price_list_name || 'Đang áp dụng bảng giá sỉ'"
+                    >
+                        Giá sỉ
+                    </span>
+                    <span v-else-if="catalogDiscountDescription" class="pos-cart-line__discount">
+                        (Đã giảm giá {{ catalogDiscountDescription }})
+                    </span>
+                </div>
             </div>
             <div class="pos-cart-line__subtotal-wrap">
                 <span v-if="manualLineDiscountAmount > 0" class="pos-cart-line__subtotal-old">

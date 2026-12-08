@@ -1,4 +1,4 @@
-<div class="c-sidebar c-sidebar-light c-sidebar-fixed c-sidebar-lg-show nd-sidebar" id="sidebar" data-testid="app-sidebar">
+<div class="c-sidebar c-sidebar-light c-sidebar-fixed c-sidebar-lg-show nd-sidebar{{ request()->routeIs('app.pos.*') ? ' c-sidebar-minimized' : '' }}" id="sidebar" data-testid="app-sidebar">
     <div class="c-sidebar-brand nd-sidebar__brand d-md-down-none">
         <a href="{{ route('home') }}" class="nd-sidebar__brand-link" aria-label="Về trang chủ Nha Dom POS">
             <img class="c-sidebar-brand-full nd-sidebar__logo-full" src="{{ asset('images/logo-dark.png') }}" alt="Logo Nha Dom POS" width="112">

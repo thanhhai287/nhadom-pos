@@ -230,7 +230,10 @@
             </div>
 
             <div class="pos-cart-panel__summary">
-                <span>Tổng {{ totalQuantity }} sản phẩm</span>
+                <div class="pos-cart-panel__summary-meta">
+                    <span class="pos-cart-panel__summary-label">Tổng phải trả</span>
+                    <span class="pos-cart-panel__summary-count">Tổng {{ totalQuantity }} sản phẩm</span>
+                </div>
                 <strong class="pos-cart-panel__total">{{ formatPrice(totalPrice) }}</strong>
             </div>
 
@@ -249,8 +252,8 @@
                     :disabled="orderDiscountInvalid"
                     @click="emit('open-checkout')"
                 >
-                    <span>Thanh toán</span>
-                    <strong>{{ formatPrice(totalPrice) }}</strong>
+                    <i class="bi bi-check2-circle" aria-hidden="true"></i>
+                    <span>THANH TOÁN (F9)</span>
                 </button>
             </div>
         </div>

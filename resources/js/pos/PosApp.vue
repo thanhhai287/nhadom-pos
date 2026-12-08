@@ -60,6 +60,22 @@
                 </button>
                 <button
                     type="button"
+                    class="pos-btn pos-shift-pill pos-focus-pill"
+                    :class="{ 'is-active': isFocusMode }"
+                    data-testid="pos-toggle-focus-mode"
+                    :aria-pressed="isFocusMode ? 'true' : 'false'"
+                    :title="isFocusMode ? 'Thu về khung chuẩn — hiện lại thanh điều hướng' : 'Mở rộng toàn màn hình quầy thu ngân'"
+                    @click="toggleFocusMode"
+                >
+                    <i
+                        class="bi"
+                        :class="isFocusMode ? 'bi-fullscreen-exit' : 'bi-arrows-fullscreen'"
+                        aria-hidden="true"
+                    ></i>
+                    <span>{{ isFocusMode ? 'Thu chuẩn' : 'Mở rộng quầy' }}</span>
+                </button>
+                <button
+                    type="button"
                     class="pos-btn pos-btn--outline-accent pos-shift-pill"
                     data-testid="pos-open-customer-display"
                     title="Mở màn hình phụ hướng về khách hàng"
@@ -472,6 +488,7 @@ import { useUsbScanner } from './composables/useBarcodeScanner';
 import { useMedia } from './composables/useMedia';
 import { buildQuickCashSuggestions, formatPrice } from './composables/useMoney';
 import { MAX_POS_TABS, useOrderTabs } from './composables/useOrderTabs';
+import { usePosFocusMode } from './composables/usePosFocusMode';
 import { isActivationTarget, isEditableTarget } from './composables/useShortcutGuard';
 import {
     findCatalogMatchByExactCode,
@@ -744,6 +761,7 @@ const {
 } = useOrderTabs({ userId: resolvedCurrentUserId.value });
 
 const isSmallDevice = useMedia('only screen and (max-width: 767.98px)');
+const { isFocusMode, toggleFocusMode } = usePosFocusMode();
 
 const allProducts = ref([]);
 const categoriesList = ref([]);

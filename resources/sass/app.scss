@@ -1556,12 +1556,12 @@ a:hover {
 @import '../js/pos/pos.scss';
 @import './storefront';
 
-// Sync POS shell & drawer top offset with 60px Smart Header height
-.c-app .pos-page-shell {
+// Sync POS shell & drawer top offset with 60px Smart Header height (when not in full-bleed Focus Mode)
+.c-app:not(.pos-focus-mode) .pos-page-shell {
     top: var(--nd-header-height, 60px);
 }
 
-.c-app .pos-modal-drawer {
+.c-app:not(.pos-focus-mode) .pos-modal-drawer {
     height: calc(100% - var(--nd-header-height, 60px));
     margin-top: var(--nd-header-height, 60px);
 }

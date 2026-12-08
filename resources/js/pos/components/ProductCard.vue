@@ -7,8 +7,12 @@
             @click="emit('add', product)"
         >
             <div class="pos-product-card__media">
-                <span class="pos-product-card__price">
-                    {{ formatPrice(product.product_price) }}
+                <span
+                    v-if="cartQuantity > 0"
+                    class="pos-product-card__cart-badge"
+                    aria-hidden="true"
+                >
+                    {{ cartQuantity }}
                 </span>
                 <span
                     v-if="hasVariants"
@@ -32,6 +36,11 @@
 
             <div class="pos-product-card__body">
                 <h3 class="pos-product-card__title">{{ product.product_name }}</h3>
+                <div class="pos-product-card__price-row">
+                    <span class="pos-product-card__price">
+                        {{ formatPrice(product.product_price) }}
+                    </span>
+                </div>
                 <div class="pos-product-card__meta">
                     <span v-if="product.product_code" class="pos-product-card__code">
                         {{ product.product_code }}

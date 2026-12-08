@@ -173,6 +173,28 @@
                         </div>
 
                         <div
+                            v-if="payments.length === 1"
+                            class="pos-payment-methods"
+                            role="radiogroup"
+                            aria-label="Chọn nhanh phương thức thanh toán"
+                        >
+                            <button
+                                v-for="option in paymentMethodOptions"
+                                :key="`tile-${option.value}`"
+                                type="button"
+                                role="radio"
+                                :aria-checked="payments[0].method === option.value ? 'true' : 'false'"
+                                class="pos-btn pos-payment-methods__option"
+                                :class="{ 'is-active': payments[0].method === option.value }"
+                                :data-testid="`pos-payment-tile-${option.value}`"
+                                @click="handleRowMethodChange(payments[0], option.value)"
+                            >
+                                <i class="bi" :class="option.icon || 'bi-wallet2'" aria-hidden="true"></i>
+                                <span>{{ option.label }}</span>
+                            </button>
+                        </div>
+
+                        <div
                             v-for="(row, idx) in payments"
                             :key="row.id ?? idx"
                             class="pos-multi-payments__row-wrap"
@@ -436,10 +458,10 @@ import { formatNumber, formatPrice, parseMoney } from '../composables/useMoney';
 import VietQrBox from './VietQrBox.vue';
 
 const basePaymentMethodOptions = [
-    { value: 'cash', label: 'Tiền mặt' },
-    { value: 'bank_transfer', label: 'Chuyển khoản' },
-    { value: 'card', label: 'Thẻ' },
-    { value: 'ewallet', label: 'Ví điện tử' },
+    { value: 'cash', label: 'Tiền mặt', icon: 'bi-cash-coin' },
+    { value: 'bank_transfer', label: 'Chuyển khoản', icon: 'bi-qr-code-scan' },
+    { value: 'card', label: 'Thẻ', icon: 'bi-credit-card-2-front' },
+    { value: 'ewallet', label: 'Ví điện tử', icon: 'bi-phone' },
 ];
 
 const props = defineProps({
@@ -708,11 +730,11 @@ const pointsRedeemedCount = computed(() => Math.floor(pointsPaymentAmount.value 
 
 const paymentMethodOptions = computed(() => {
     if (props.isOffline) {
-        return [{ value: 'cash', label: 'Tiền mặt' }];
+        return [{ value: 'cash', label: 'Tiền mặt', icon: 'bi-cash-coin' }];
     }
     const hasExistingPointsRow = normalizedRows.value.some((row) => row.method === 'points');
     if ((isRealCustomer.value && loyaltyEnabled.value && customerPoints.value > 0) || hasExistingPointsRow) {
-        return [...basePaymentMethodOptions, { value: 'points', label: 'Điểm tích lũy' }];
+        return [...basePaymentMethodOptions, { value: 'points', label: 'Điểm tích lũy', icon: 'bi-stars' }];
     }
     return basePaymentMethodOptions;
 });

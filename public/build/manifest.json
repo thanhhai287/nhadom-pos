@@ -133,7 +133,7 @@
     "src": "node_modules/bootstrap-icons/font/fonts/bootstrap-icons.woff2"
   },
   "resources/js/app.js": {
-    "file": "assets/app-CMA03EcQ.js",
+    "file": "assets/app-Dno4vqcx.js",
     "src": "resources/js/app.js",
     "isEntry": true,
     "dynamicImports": [
@@ -147,7 +147,7 @@
     "isEntry": true
   },
   "resources/sass/app.scss": {
-    "file": "assets/app-BlOJetod.css",
+    "file": "assets/app-C1VKtYtW.css",
     "src": "resources/sass/app.scss",
     "isEntry": true
   }
