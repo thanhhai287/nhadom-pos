@@ -467,6 +467,11 @@ export function initCommandPalette(doc = document, options = {}) {
             return;
         }
 
+        // Vietnamese IME (Telex/VNI) uses Enter/arrows to commit or pick candidates.
+        if (event.isComposing || event.keyCode === 229) {
+            return;
+        }
+
         if (event.key === 'Escape') {
             event.preventDefault();
             close();
@@ -494,6 +499,10 @@ export function initCommandPalette(doc = document, options = {}) {
         }
 
         if (event.key === 'Enter') {
+            // Let a focused control (e.g. the close button) handle its own activation.
+            if (event.target?.closest?.('button, a[href]')) {
+                return;
+            }
             event.preventDefault();
             if (filteredItems.length > 0) {
                 selectIndex(activeIndex);

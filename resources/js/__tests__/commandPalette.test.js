@@ -199,4 +199,35 @@ describe('Ctrl+K Vietnamese Command Palette (U2)', () => {
         expect(navigate).toHaveBeenCalledTimes(1);
         expect(navigate.mock.calls[0][0]).toBe('/reports/profit-loss');
     });
+
+    it('ignores Enter/arrows while a Vietnamese IME is composing and lets focused buttons handle Enter', () => {
+        mountSampleAppShell();
+        const navigate = vi.fn();
+        paletteApi = initCommandPalette(document, { navigate });
+
+        paletteApi.open();
+        const input = document.querySelector('[data-testid="command-palette-input"]');
+        input.value = 'bao cao';
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        const options = document.querySelectorAll('[data-testid="command-palette-results"] li[role="option"]');
+
+        // IME commit (isComposing) must not move the highlight or navigate
+        input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', isComposing: true, bubbles: true }));
+        expect(options[0].getAttribute('aria-selected')).toBe('true');
+        input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', isComposing: true, bubbles: true }));
+        expect(navigate).not.toHaveBeenCalled();
+        expect(paletteApi.isOpen()).toBe(true);
+
+        // Enter on a focused button (e.g. close) is left to the button, not hijacked into navigation
+        const closeButton = document.querySelector('[data-testid="command-palette-modal"] button');
+        const enterOnButton = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+        closeButton.dispatchEvent(enterOnButton);
+        expect(enterOnButton.defaultPrevented).toBe(false);
+        expect(navigate).not.toHaveBeenCalled();
+
+        // Plain Enter from the input still navigates to the highlighted item
+        input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+        expect(navigate).toHaveBeenCalledTimes(1);
+        expect(navigate.mock.calls[0][0]).toBe('/reports/end-of-day');
+    });
 });

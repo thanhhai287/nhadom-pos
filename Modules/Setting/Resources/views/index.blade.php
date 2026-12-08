@@ -1071,28 +1071,31 @@
                                 Thiết lập các nhóm ngành thuế để gắn cho Danh mục hoặc Sản phẩm. Sản phẩm để trống sẽ kế thừa từ Danh mục của nó, nếu vẫn trống sẽ dùng nhóm được đánh dấu <strong>Mặc định</strong>.
                             </p>
 
+                            @php($taxGroupFormMarker = old('_tax_group_form'))
                             <form action="{{ route('settings.tax-groups.store') }}" method="POST" class="border rounded p-3 bg-light mb-3">
                                 @csrf
+                                {{-- Identifies which tax-group form failed validation (all of them share field names). --}}
+                                <input type="hidden" name="_tax_group_form" value="store">
                                 <div class="form-row align-items-end">
                                     <div class="col-lg-2 col-md-4 mb-2">
                                         <label class="small font-weight-bold mb-1">Mã nhóm <span class="text-danger">*</span></label>
-                                        <input type="text" name="code" class="form-control form-control-sm text-uppercase @error('code') is-invalid @enderror" placeholder="VD: NHOM_01" required>
+                                        <input type="text" name="code" value="{{ $taxGroupFormMarker === 'store' ? old('code') : '' }}" class="form-control form-control-sm text-uppercase {{ $taxGroupFormMarker === 'store' && $errors->has('code') ? 'is-invalid' : '' }}" placeholder="VD: NHOM_01" required>
                                     </div>
                                     <div class="col-lg-3 col-md-8 mb-2">
                                         <label class="small font-weight-bold mb-1">Tên nhóm ngành <span class="text-danger">*</span></label>
-                                        <input type="text" name="name" class="form-control form-control-sm @error('name') is-invalid @enderror" placeholder="Tên nhóm ngành cấu hình" required>
+                                        <input type="text" name="name" value="{{ $taxGroupFormMarker === 'store' ? old('name') : '' }}" class="form-control form-control-sm {{ $taxGroupFormMarker === 'store' && $errors->has('name') ? 'is-invalid' : '' }}" placeholder="Tên nhóm ngành cấu hình" required>
                                     </div>
                                     <div class="col-lg-2 col-md-4 mb-2">
                                         <label class="small font-weight-bold mb-1">% GTGT <span class="text-danger">*</span></label>
-                                        <input type="number" name="vat_rate" min="0" max="100" step="0.01" class="form-control form-control-sm @error('vat_rate') is-invalid @enderror" value="0" required>
+                                        <input type="number" name="vat_rate" min="0" max="100" step="0.01" class="form-control form-control-sm {{ $taxGroupFormMarker === 'store' && $errors->has('vat_rate') ? 'is-invalid' : '' }}" value="{{ $taxGroupFormMarker === 'store' ? old('vat_rate', 0) : 0 }}" required>
                                     </div>
                                     <div class="col-lg-2 col-md-4 mb-2">
                                         <label class="small font-weight-bold mb-1">% TNCN <span class="text-danger">*</span></label>
-                                        <input type="number" name="pit_rate" min="0" max="100" step="0.01" class="form-control form-control-sm @error('pit_rate') is-invalid @enderror" value="0" required>
+                                        <input type="number" name="pit_rate" min="0" max="100" step="0.01" class="form-control form-control-sm {{ $taxGroupFormMarker === 'store' && $errors->has('pit_rate') ? 'is-invalid' : '' }}" value="{{ $taxGroupFormMarker === 'store' ? old('pit_rate', 0) : 0 }}" required>
                                     </div>
                                     <div class="col-lg-3 col-md-4 mb-2">
                                         <label class="small font-weight-bold mb-1">Ghi chú</label>
-                                        <input type="text" name="note" class="form-control form-control-sm" placeholder="Ghi chú tùy chọn">
+                                        <input type="text" name="note" value="{{ $taxGroupFormMarker === 'store' ? old('note') : '' }}" class="form-control form-control-sm" placeholder="Ghi chú tùy chọn">
                                     </div>
                                 </div>
                                 <div class="d-flex flex-wrap justify-content-between align-items-center mt-1">
@@ -1130,18 +1133,19 @@
                                     </thead>
                                     <tbody>
                                         @forelse($taxIndustryGroups ?? [] as $tGroup)
+                                            @php($tGroupFailed = $taxGroupFormMarker === 'update-' . $tGroup->id)
                                             <tr>
                                                 <td>
-                                                    <input type="text" name="code" form="tax-group-update-{{ $tGroup->id }}" class="form-control form-control-sm text-uppercase" value="{{ $tGroup->code }}" required>
+                                                    <input type="text" name="code" form="tax-group-update-{{ $tGroup->id }}" class="form-control form-control-sm text-uppercase{{ $tGroupFailed && $errors->has('code') ? ' is-invalid' : '' }}" value="{{ $tGroupFailed ? old('code', $tGroup->code) : $tGroup->code }}" required>
                                                 </td>
                                                 <td>
-                                                    <input type="text" name="name" form="tax-group-update-{{ $tGroup->id }}" class="form-control form-control-sm" value="{{ $tGroup->name }}" required>
+                                                    <input type="text" name="name" form="tax-group-update-{{ $tGroup->id }}" class="form-control form-control-sm{{ $tGroupFailed && $errors->has('name') ? ' is-invalid' : '' }}" value="{{ $tGroupFailed ? old('name', $tGroup->name) : $tGroup->name }}" required>
                                                 </td>
                                                 <td>
-                                                    <input type="number" name="vat_rate" form="tax-group-update-{{ $tGroup->id }}" min="0" max="100" step="0.01" class="form-control form-control-sm text-right" value="{{ $tGroup->vat_rate }}" required>
+                                                    <input type="number" name="vat_rate" form="tax-group-update-{{ $tGroup->id }}" min="0" max="100" step="0.01" class="form-control form-control-sm text-right{{ $tGroupFailed && $errors->has('vat_rate') ? ' is-invalid' : '' }}" value="{{ $tGroupFailed ? old('vat_rate', $tGroup->vat_rate) : $tGroup->vat_rate }}" required>
                                                 </td>
                                                 <td>
-                                                    <input type="number" name="pit_rate" form="tax-group-update-{{ $tGroup->id }}" min="0" max="100" step="0.01" class="form-control form-control-sm text-right" value="{{ $tGroup->pit_rate }}" required>
+                                                    <input type="number" name="pit_rate" form="tax-group-update-{{ $tGroup->id }}" min="0" max="100" step="0.01" class="form-control form-control-sm text-right{{ $tGroupFailed && $errors->has('pit_rate') ? ' is-invalid' : '' }}" value="{{ $tGroupFailed ? old('pit_rate', $tGroup->pit_rate) : $tGroup->pit_rate }}" required>
                                                 </td>
                                                 <td class="text-center align-middle">
                                                     <input type="hidden" name="is_default" form="tax-group-update-{{ $tGroup->id }}" value="0">
@@ -1154,12 +1158,13 @@
                                                     </span>
                                                 </td>
                                                 <td>
-                                                    <input type="text" name="note" form="tax-group-update-{{ $tGroup->id }}" class="form-control form-control-sm" value="{{ $tGroup->note }}">
+                                                    <input type="text" name="note" form="tax-group-update-{{ $tGroup->id }}" class="form-control form-control-sm" value="{{ $tGroupFailed ? old('note', $tGroup->note) : $tGroup->note }}">
                                                 </td>
                                                 <td class="text-center align-middle text-nowrap">
                                                     <form id="tax-group-update-{{ $tGroup->id }}" action="{{ route('settings.tax-groups.update', $tGroup->id) }}" method="POST" class="d-inline">
                                                         @csrf
                                                         @method('patch')
+                                                        <input type="hidden" name="_tax_group_form" value="update-{{ $tGroup->id }}">
                                                         <button type="submit" class="btn btn-sm btn-primary" title="Lưu cập nhật">
                                                             <i class="bi bi-save"></i> Lưu
                                                         </button>

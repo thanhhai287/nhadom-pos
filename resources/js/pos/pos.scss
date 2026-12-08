@@ -2471,6 +2471,23 @@ body.pos-focus-mode .pos-toast-stack {
     gap: 0.4rem;
 }
 
+/* Phones: .pos-app is overflow:hidden, so a non-wrapping toolbar pushes the shift pill
+   (the only entry to close/inspect a shift) off-screen. Stack tabs and actions instead. */
+@media (max-width: 767.98px) {
+    .pos-tabs-bar {
+        flex-wrap: wrap;
+    }
+
+    .pos-tabs-bar__scroll {
+        flex: 1 1 100%;
+    }
+
+    .pos-tabs-bar__actions {
+        flex: 1 1 100%;
+        flex-wrap: wrap;
+    }
+}
+
 .pos-app .pos-shift-pill {
     min-height: 38px;
     padding: 0.35rem 0.75rem;

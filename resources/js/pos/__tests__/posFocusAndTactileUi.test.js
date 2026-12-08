@@ -151,6 +151,8 @@ describe('U3 — POS Focus Mode, Auto-Minimized Sidebar, Tactile Product/Cart Ca
         const bankTile = modal.get('[data-testid="pos-payment-tile-bank_transfer"]');
         expect(cashTile.classes()).toContain('is-active');
         expect(bankTile.classes()).not.toContain('is-active');
+        expect(cashTile.attributes('aria-pressed')).toBe('true');
+        expect(bankTile.attributes('aria-pressed')).toBe('false');
 
         const quickBtns = modal.findAll('.pos-quick-cash__btn');
         expect(quickBtns[0].classes()).toContain('is-selected');

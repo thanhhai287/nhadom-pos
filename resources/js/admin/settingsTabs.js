@@ -140,11 +140,6 @@ export function initSettingsTabs(
 
     const doc = root.ownerDocument || root;
     const win = options.window || doc.defaultView || (typeof window !== 'undefined' ? window : null);
-    const storage =
-        options.storage !== undefined
-            ? options.storage
-            : win?.sessionStorage || globalThis?.sessionStorage || null;
-
     const shell =
         typeof root.matches === 'function' && root.matches('[data-settings-shell]')
             ? root
@@ -152,6 +147,19 @@ export function initSettingsTabs(
 
     if (!shell) {
         return null;
+    }
+
+    // Accessing sessionStorage throws (SecurityError) when storage is blocked; this runs from the
+    // shared app.js init block, so a throw here would also skip the initializers that follow it.
+    let storage = null;
+    if (options.storage !== undefined) {
+        storage = options.storage;
+    } else {
+        try {
+            storage = win?.sessionStorage || globalThis?.sessionStorage || null;
+        } catch (_err) {
+            storage = null;
+        }
     }
 
     const tabs = Array.from(shell.querySelectorAll('[data-settings-tab]'));

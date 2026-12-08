@@ -1,11 +1,13 @@
 import { clearCatalogCache } from './offline/posDb';
 import { CART_STORAGE_KEY, LEGACY_CART_STORAGE_KEY } from './composables/useCart';
 import { TABS_STORAGE_KEY } from './composables/useOrderTabs';
+import { POS_FOCUS_MODE_STORAGE_KEY } from './composables/usePosFocusMode';
 
 const LOGOUT_CLEANUP_TIMEOUT_MS = 1500;
 
 /**
- * Remove every POS cart/tab snapshot (all users) from localStorage.
+ * Remove every POS cart/tab snapshot (all users) and the focus-mode preference from localStorage,
+ * so the next cashier on a shared terminal starts with the normal layout (header + logout visible).
  */
 export function clearPosLocalStorage(storage = typeof window !== 'undefined' ? window.localStorage : null) {
     if (!storage || typeof storage.removeItem !== 'function') {
@@ -20,7 +22,8 @@ export function clearPosLocalStorage(storage = typeof window !== 'undefined' ? w
                 key === TABS_STORAGE_KEY ||
                 (typeof key === 'string' && key.startsWith(`${TABS_STORAGE_KEY}:`)) ||
                 key === CART_STORAGE_KEY ||
-                key === LEGACY_CART_STORAGE_KEY
+                key === LEGACY_CART_STORAGE_KEY ||
+                key === POS_FOCUS_MODE_STORAGE_KEY
             ) {
                 keysToRemove.push(key);
             }

@@ -21,6 +21,7 @@ import { isActivationTarget, isEditableTarget } from '../composables/useShortcut
 import { buildTabsStorageKey, TABS_STORAGE_KEY } from '../composables/useOrderTabs';
 import { enqueueOfflineOrder, getOfflineOrders, resetPosIndexedDb, saveCatalogToIndexedDb, loadCatalogFromIndexedDb } from '../offline/posDb';
 import { clearPosLocalStorage, installPosLogoutCleanup } from '../session';
+import { POS_FOCUS_MODE_STORAGE_KEY } from '../composables/usePosFocusMode';
 
 describe('Review fixes — POS UI (camera, shortcuts, focus trap, logout)', () => {
     beforeEach(async () => {
@@ -154,5 +155,14 @@ describe('Review fixes — POS UI (camera, shortcuts, focus trap, logout)', () =
         expect(await getOfflineOrders()).toHaveLength(1);
 
         expect(clearPosLocalStorage(window.localStorage)).toEqual([]);
+    });
+
+    it('logout clears the POS focus-mode preference so the next cashier sees the header', () => {
+        window.localStorage.setItem(POS_FOCUS_MODE_STORAGE_KEY, '1');
+        window.localStorage.setItem('nhadom.shop.cart.v1', '[]');
+
+        expect(clearPosLocalStorage(window.localStorage)).toContain(POS_FOCUS_MODE_STORAGE_KEY);
+        expect(window.localStorage.getItem(POS_FOCUS_MODE_STORAGE_KEY)).toBeNull();
+        expect(window.localStorage.getItem('nhadom.shop.cart.v1')).toBe('[]');
     });
 });

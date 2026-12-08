@@ -175,15 +175,14 @@
                         <div
                             v-if="payments.length === 1"
                             class="pos-payment-methods"
-                            role="radiogroup"
+                            role="group"
                             aria-label="Chọn nhanh phương thức thanh toán"
                         >
                             <button
                                 v-for="option in paymentMethodOptions"
                                 :key="`tile-${option.value}`"
                                 type="button"
-                                role="radio"
-                                :aria-checked="payments[0].method === option.value ? 'true' : 'false'"
+                                :aria-pressed="payments[0].method === option.value ? 'true' : 'false'"
                                 class="pos-btn pos-payment-methods__option"
                                 :class="{ 'is-active': payments[0].method === option.value }"
                                 :data-testid="`pos-payment-tile-${option.value}`"

@@ -82,7 +82,7 @@
                     data-testid="header-pos-cta"
                 >
                     <i class="bi bi-shop" aria-hidden="true"></i>
-                    <span>Bán hàng POS</span>
+                    <span class="d-none d-sm-inline">Bán hàng POS</span>
                 </a>
             @endif
         </li>
